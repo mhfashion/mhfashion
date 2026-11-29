@@ -650,6 +650,92 @@ photo-box sizes; do not re-specify them.
 - Keep the Reviews heading and rating summary visible, but collapse the review
   cards by default so they do not dominate the page height.
 
+### 4.7 Product page: the buy panel  *(decided 2026-11-27; not built)*
+
+Scope: the right-hand column of the product page, from the brand line to the action buttons. The gallery and the tabs
+stay as 4.6 settles them.
+
+**What the code does today (checked in `components/ProductDetailClient.tsx`, 2026-11-27).**
+- Option chips are 8 px text and group titles 9 px; colour swatches are 20 px. Nothing reaches a readable or touchable
+  size, and Myanmar script at 8 px cannot be read.
+- The option groups sit in `xl:grid-cols-2`, so groups of different heights flow into two columns in the order they
+  arrive: Size beside Colour, Material beside Fit Type, and the Size Guide link floats in the middle. That is the
+  staggered look on the page.
+- Every group title shows its chosen value, but only Fit and Sleeve are preselected (`PRESELECTED_GROUPS`), so only
+  they read "Fit Type: Oversized" while Size, Material, Colour and GSM look unanswered.
+- A green "New" pill is wired to the Material group (`group.key === "material"`), not to a product; next to Fit Type
+  it reads as a label for it.
+- The price comes from four fixed delta tables (`sizePrice`, `colorPrice`, `materialPrice`, `gsmPrice`) added to the
+  product's minimum and maximum. That is the base-plus-delta model the owner rejected; the page does not use the price
+  table of Pricing Management. The price line also shows the total for the quantity, not the unit price.
+- These texts are written into the component and are not data: "↓ 15%", the struck-through "28,000 Ks", "4.9",
+  "126 sold", "Reviews (126)", "Based on 126 reviews" and "In Stock · Ready to ship".
+- The group called Material offers Cotton, Premium Cotton, Polyester and Blend, while the owner's names are Fabric
+  Type (Combed Cotton, Compact Combed Cotton, Polyester), Knit Structure, MH Cuttings, GSM, Fit Type and Print Method.
+- Choosing nothing and pressing a button shows "Choose each option" without naming the missing groups or marking them.
+- Three equal buttons (Buy now, Add to cart, Edit Design) squeeze the long Myanmar labels.
+
+**Decisions** (top to bottom; one column, one rhythm).
+1. **Title block.** Brand line, product name (h1), and wishlist and share on the same row. The rating row appears only
+   when the product has real reviews, and "sold" only when real order data exists; otherwise the row is absent.
+2. **Price block.** One price line. While a required group is open it shows the range of the combinations still
+   possible, which narrows as choices are made; when every required group is chosen it shows the exact unit price. A
+   struck-through price and a discount badge appear only when the post has a real compare-at price entered in the
+   admin. When the quantity is more than 1 a "Total" line sits beside the quantity.
+3. **Option groups.** One column. Fixed order: Colour, Size, then the other groups in the managed chain's order
+   (Part II, E15): Fabric Type, Knit Structure, GSM, MH Cuttings, Fit Type, Print Method, and any other the shop has
+   switched on (Sleeve only if it is on). Each group is a row: the label on the left, the chosen value or "Choose" on
+   the right, written the same way for every group, with the chips below. A group with a single possible value is not a
+   choice: it is chosen automatically and shown as a fixed line under the options ("Print method: DTF"). A group with
+   several values starts unselected; the rule is the same for every group, so nothing is preselected. The Size Guide link
+   sits on the Size row.
+4. **Chips and swatches.** Text at least 13 px (Myanmar at least 14 px); a touch area of at least 44 px on a phone and 36 px
+   on a desktop; round colour swatches of at least 32 px with the colour's name in the row's value slot and as a tooltip;
+   a chip wraps its text and never shrinks it. The chosen chip has a check, an accent border and a tint. A chip that would
+   lead to no priced combination, given the other choices, is shown disabled, not hidden, with its reason on tap ("not
+   available with Polyester"), worked out from the price table the same way the editor's cascade works. The "New" pill
+   leaves the options; the product's NEW badge stays on the photo.
+5. **Vocabulary.** Labels and values come from the managed chain with the owner's names (Fabric Type, not Material), so
+   the page and the editor header use the same words.
+6. **Quantity and availability.** A 44 px stepper and one availability line: "Printed to order · ships in N days", where
+   N is a setting the owner supplies. A print-on-demand item is never "Ready to ship". When the shop has hidden the item or
+   the chosen combination (the Availability module), the buttons are replaced by "Unavailable".
+7. **Actions.** Row 1: Buy now (filled) and Add to cart (outline), equal width, labels wrapping to two lines instead of
+   clipping, at least 48 px high. Row 2: Edit design, full width with the pencil icon, only for a design-editable product.
+   On a phone a sticky bar at the bottom holds the price (or "From …") and Buy now.
+8. **Missing choices.** Pressing either button with a group open shows a notice that names every open group ("Choose Size,
+   Fabric Type"), outlines those rows, scrolls the first into view and focuses it. The notice is `role="status"` in English
+   and Myanmar and clears as the groups are chosen. It is the same rule as the editor's Buy gate (Part II, E12): one rule
+   across the site.
+9. **Price source.** The price is the entry of the price table for the chosen combination (one hand-entered price per
+   full combination), never an amount written in the page. The cart line stores the combination and the unit price, and the
+   server repeats the check at checkout (Part II, E1 item 8). The four fixed delta tables are removed.
+10. **Nothing about T-shirts is written into the panel.** A hoodie or a football jersey differs only by the attributes in its
+    managed chain and by its mockups, so adding a product type needs no change here.
+11. **Honest content.** The fixed texts listed above are removed or replaced by real data (items 1, 2, 6). Until a review
+    module exists the Reviews tab says "No reviews yet". An invented discount or review count misleads customers and can
+    be a legal risk, so it is on the list for the legal review (section 13).
+
+**Phone.** One column under the gallery; the sticky action bar of item 7; chips wrap; the page leaves room for the bottom
+navigation and the safe area; Myanmar labels wrap instead of clipping.
+
+**Accessibility.** Each group is a `radiogroup` with its label; a chip is a radio with `aria-checked`; the arrow keys move
+inside a group; the focus ring is visible; swatches have text names; the notice is announced; contrast meets AA in dark
+and light.
+
+**Acceptance.** A post with four groups shows them in the fixed order in one column at 1440 × 900 and 390 × 844; no group
+is preselected unless it has one value; every chip and swatch has a 44 px touch area on a phone and text of 13 px or more;
+the price equals the price-table entry for the chosen combination and the range narrows with partial choices; a chip with
+no priced combination is disabled with a reason; Buy now and Add to cart with open groups name every open group and outline
+them; a test fails if the old literals ("↓ 15%", "28,000 Ks", "126 sold", "Ready to ship") come back into the component;
+Sleeve appears only when the post has it on; Myanmar labels do not clip in dark and light; the existing product page tests
+still pass.
+
+**Football jerseys (next scope, owner 2026-11-27).** To be discussed in detail; the editor's mockup part differs (the Jersey
+mapping zones). The panel must need no change for them (item 10). One likely need to settle in that discussion: a jersey
+asks the customer for a name and a number, which are typed text with limits, not chips, so the panel will need a second
+kind of group (a text field) next to chips and swatches.
+
 ## 5. Mockup / Preview System
 
 - Grayscale recolor: one base image per style/angle; colors applied
@@ -840,6 +926,39 @@ closed and no `/admin/register` route exists. This
 client-only gate is bypassable and is not a security boundary. Replace it with
 Supabase Auth and server-side role checks before handling real admin accounts or
 data; connect live analytics only after that secure foundation exists.
+
+### 10.1 Search tags on posts  *(owner, 2026-11-27)*
+
+**What it is for.** A shop-only field so that a customer who searches "rock" or "k-pop" finds a product whose name does
+not contain the word. Customers never see tags: not on the product page, the cards, the structured data, the share text
+or the search results.
+
+**The field.** In the T-shirt post form and the ready-made (Nyein) product form, "Search tags (customers do not see
+these)": a chip input. Type a word and press Enter or comma; remove one with its ×. The field suggests tags already used,
+most used first, so "rock", "Rock" and "rocks" do not become three tags. Rules: 1 to 30 characters each, at most 20 per
+post, duplicates dropped after the shared search normaliser (section 17, S1), English, Myanmar or both (for example
+"rock" and "ရော့ခ်" as two tags), no commas and no `#`.
+
+**Where it is stored and used.** The database already has `products.tags text[]` and the folded `search_text` column
+(`SQL/0009_search_text.sql`), whose trigger builds `search_text` from the names, aliases, tags, brand and type, and the
+ranked search already reads tags below the name. Until posts live in Supabase the field is part of the post in the admin
+store and moves to `products.tags` with the rest of the post.
+
+**Where it is shown.** Only in the admin: the post form, a tag chip on the posts list, and a filter by tag in the posts list.
+
+**What "hidden" means here.** Tags are not shown anywhere on the site and are not sent in the page data: the product
+queries select named columns and none of them is `tags` or `search_text`. The database's public read policy still lets
+anyone who calls the database API directly read the column, so tags are not secrets. If the owner wants them unreadable,
+a later step revokes read of both columns from the public role and moves every search into database functions
+(`search_products_fuzzy` already is one). That step is not planned now.
+
+**Later.** A tag overview in the admin (how many posts use each tag, rename or merge a tag across posts, delete an unused
+one), and the weekly list of searches that found nothing (section 17, S8) as the source of new tags.
+
+**Acceptance.** A post tagged "rock" is found by searching "rock" and "Rock" and by its Myanmar tag; the tags appear
+nowhere in the product page source, the product card, the structured data or the share text; a 21st tag or a 31-character
+tag is refused with a message; "Rock" and "rock" collapse into one; the chip input works with a keyboard and at a 44 px
+touch size on a phone, in English and Myanmar.
 
 ## 11. Growth & Notifications
 
@@ -1822,6 +1941,7 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
   defects (S1–S7). Two register items were added from it: P1-12 (security headers) and P1-13 (configuration
   truth). Nothing there is approved to start.
 - 2026-11-26: §12.2 now covers the editor's Photos and Patterns libraries (`photos/`, `patterns/`) and moves customers' files to `users/<account-uuid>/` and `tmp/<account-uuid>/`; decisions R2-10 to R2-14; the code changes this needs are listed in §12.2.12; Part II (II.2, E1, E10, the inputs list) and §17 search follow.
+- 2026-11-27: Added 4.7, the product page buy panel (one column, fixed group order, no preselected groups, readable and touchable chips, price from the price table, honest content, shared missing-choice rule), and 10.1, search tags on posts (hidden from customers, folded into the search column). Football jerseys recorded as the next scope.
 
 
 
@@ -4931,6 +5051,7 @@ The plan author has decided every open design question above. These are facts th
 9. The legal review of the terms, privacy and cookie pages (Part I §13).
 10. The place outside the Cloudflare account for the monthly backup of order files and licences (R2-8), and the legal retention period for order files (Part I §12.2.7).
 11. The licensed photos and the patterns for the Photos and Patterns sections, with the licence document of each photo (Part I §12.2, R2-11 to R2-14).
+12. For the product page (4.7): the production and delivery lead time to show as "ships in N days", whether a compare-at price (a real discount) exists for any product, and where real reviews will come from.
 
 #### Owner decisions recorded (2026-11-21)
 
@@ -4955,6 +5076,7 @@ The plan author has decided every open design question above. These are facts th
 16. Files in R2 are read through a Worker that turns them into JSON, not by the browser directly (owner, 2026-11-22). The design is Part I §12.1; E10, E17 and E20 use it.
 17. 2026-11-23: the owner asked the plan author to decide every remaining open question and write it all down. The decisions are in II.6 (D1, D2, D4 to D9, D14, D15), Part I §12.1 (R2-1 to R2-3), and the order of work in II.5.1. What only the owner can supply is listed under "Inputs only the owner can supply". Nothing is approved to start by this entry; each item still begins on the owner's word.
 18. 2026-11-26: the owner added the Photos and Patterns sections to the Edit sidebar and asked for advice on the R2 folders; the plan author decided R2-10 to R2-14 in Part I §12.2.14 (`designs/` stays; `photos/` and `patterns/` folders; customers' files under `users/<account-uuid>/` and `tmp/<account-uuid>/`; a photo needs a licence record).
+19. 2026-11-27: the owner asked to put the product page's buy panel in order (the red-circled part of the page) and to add hidden search tags to posts; football jerseys are the next product scope and are to be discussed (the editor's mockup part differs). The plan author wrote 4.7 (the buy panel) and 10.1 (post search tags).
 
 ### II.7 Verification and change policy
 
