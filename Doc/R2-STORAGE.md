@@ -240,11 +240,13 @@ Rules the editor enforces (a bad entry is skipped and named, never fatal — the
   (`designExportFontCss`), so the PNG and the SVG both paint the chosen font without a network. The press
   bundle still has to do the same, or convert the text to outlines — open in Part II of `Plan/PLAN.md`, E17.
 
-### 3.3 Posts — `posts/<post-slug>.svg`
+### 3.3 Posts — `posts/<post-id>.svg`
 
-- the SVG the admin uploads on `/admin/posts`; today it is stored inline as a data URL in the
-  browser, and moves here when the upload is wired
-- ≤ 2 MB (`MAX_POST_SVG_BYTES`)
+- the SVG the admin uploads on `/admin/posts`; `POST /api/admin/post-artwork` checks the staff
+  guard and writes it to `MH_FASHION_ASSETS`, while `/api/assets/posts/[...key]` serves the stored
+  artwork back through the same origin
+- an existing post uses its ID; an unsaved post receives a generated safe ID
+- ≤ 2 MB (`MAX_POST_SVG_BYTES`), with the limit enforced in both the browser helper and the server route
 
 ### 3.4 Orders — `orders/<order-id>/...`
 

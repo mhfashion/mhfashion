@@ -16,6 +16,16 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-02 — Post SVG uploads use the R2 server route
+
+- `apps/web/src/app/api/admin/post-artwork/route.ts` authorizes the admin request with the existing server guard, enforces the 2 MB limit, and writes `posts/<post-id>.svg` to the `MH_FASHION_ASSETS` R2 binding. Existing post IDs are reused; unsaved posts receive a safe generated ID.
+- `apps/web/src/app/api/assets/posts/[...key]/route.ts` serves stored post SVGs through a same-origin GET route.
+- `apps/web/src/lib/post-assets.ts` keeps the `StoredPostSvg` shape, validates the file before upload, and returns the R2 URL, file name and size.
+- `AdminPosts.tsx` replaces the stale “R2 upload replaces the local copy once the bucket is live” hint with a live R2 upload hint and shows `Uploading to R2…` while the request is pending.
+- `tests/admin-posts.test.cjs` now covers the R2 URL response shape rather than a data URL.
+
+The route requires the R2 binding and the existing admin credentials. If the binding is absent it returns `503 assets_unbound`; SVGs above 2 MB return `413 too_large`.
+
 ### 2026-11-21 — Advanced Price Table: MMK + USD, availability, stock
 
 - Every variant now carries two prices, an availability state and optional stock, all edited in

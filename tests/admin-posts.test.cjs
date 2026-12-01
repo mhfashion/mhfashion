@@ -195,17 +195,28 @@ test("posts saved with per-size prices are converted to combinations", () => {
   assert.equal(admin.normalizeTshirtPost(current), current);
 });
 
-test("SVG uploads accept only .svg files and hand back a data URL", async () => {
+test("SVG uploads accept only .svg files and hand back the R2 asset URL", async () => {
   assert.equal(assets.isSvgFile({ name: "print.svg", type: "" }), true);
   assert.equal(assets.isSvgFile({ name: "print.SVG", type: "" }), true);
   assert.equal(assets.isSvgFile({ name: "print.png", type: "image/png" }), false);
 
+  const originalFetch = global.fetch;
+  global.fetch = async (_url, options) => {
+    const file = options.body.get("file");
+    return new Response(JSON.stringify({ url: "/api/assets/posts/post-1.svg", fileName: file.name, sizeBytes: file.size }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
   const file = new File(["<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"], "peacock.svg", { type: "image/svg+xml" });
-  const stored = await assets.storePostSvg(file);
-  assert.equal(stored.fileName, "peacock.svg");
-  assert.match(stored.url, /^data:image\/svg\+xml;utf8,/);
-  assert.equal(decodeURIComponent(stored.url.split(",")[1]), "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>");
-  assert.equal(stored.sizeBytes, file.size);
+  try {
+    const stored = await assets.storePostSvg(file, "post-1");
+    assert.equal(stored.fileName, "peacock.svg");
+    assert.equal(stored.url, "/api/assets/posts/post-1.svg");
+    assert.equal(stored.sizeBytes, file.size);
+  } finally {
+    global.fetch = originalFetch;
+  }
 
   await assert.rejects(() => assets.storePostSvg({ name: "print.png", type: "image/png", size: 10, text: async () => "" }), /\.svg/);
   await assert.rejects(() => assets.storePostSvg({ name: "big.svg", type: "image/svg+xml", size: assets.MAX_POST_SVG_BYTES + 1, text: async () => "<svg/>" }), /2 MB/);
@@ -231,7 +242,7 @@ test("the Posts screen exposes the three post types and combination pricing", ()
   assert.match(source, /validateTshirtPostDraft\(draft\)/);
   assert.match(source, /upsertTshirtPost\(current, post\)/);
   assert.match(source, /removeTshirtPost\(current, post\.id\)/);
-  assert.match(source, /storePostSvg\(file\)/);
+  assert.match(source, /storePostSvg\(file, editingId/);
   assert.match(source, /tshirtPostFromPriceKs\(post\)/);
   assert.match(source, /reconcileTshirtPriceRows/);
 });

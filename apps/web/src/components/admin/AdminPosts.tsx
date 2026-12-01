@@ -59,6 +59,7 @@ export default function AdminPosts() {
   const [draft, setDraft] = useState<AdminTshirtPostDraft | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [svgError, setSvgError] = useState<string | null>(null);
+  const [uploadingSvg, setUploadingSvg] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -211,12 +212,15 @@ export default function AdminPosts() {
 
   async function attachSvg(file: File | undefined) {
     if (!file || !draft) return;
+    setUploadingSvg(true);
+    setSvgError(null);
     try {
-      const stored = await storePostSvg(file);
-      setSvgError(null);
+      const stored = await storePostSvg(file, editingId && editingId !== "new" ? editingId : undefined);
       setDraft((current) => (current ? { ...current, svg: stored } : current));
     } catch (error) {
       setSvgError(error instanceof Error ? error.message : "That file could not be read.");
+    } finally {
+      setUploadingSvg(false);
     }
   }
 
@@ -613,16 +617,17 @@ export default function AdminPosts() {
               </div>
             </AdminField>
 
-            <AdminField label="SVG file" hint="Stored per post; the R2 upload replaces the local copy once the bucket is live.">
+            <AdminField label="SVG file" hint="Uploaded to Cloudflare R2 under posts/ when you choose it. SVG must stay under 2 MB.">
               <div className="space-y-2">
-                <label className="flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#cfd6dd] bg-[#f8f9fb] px-3 text-[10px] font-semibold text-[#4a5462] hover:border-[#a5d972] hover:bg-white">
+                <label className={`flex h-10 items-center gap-2 rounded-lg border border-dashed px-3 text-[10px] font-semibold ${uploadingSvg ? "cursor-wait border-[#dfe5eb] bg-[#f7f9fb] text-[#9aa3ad]" : "cursor-pointer border-[#b9d99c] bg-[#f7fbf3] text-[#3f8c22] hover:border-[#a5d972] hover:bg-white"}`}>
                   <FileUp size={14} />
-                  {draft.svg ? "Replace SVG" : "Choose SVG"}
+                  {uploadingSvg ? "Uploading to R2…" : draft.svg ? "Replace SVG" : "Choose SVG"}
                   <input
                     type="file"
                     accept=".svg,image/svg+xml"
                     aria-label="T-shirt post SVG file"
                     className="sr-only"
+                    disabled={uploadingSvg}
                     onChange={(event) => {
                       void attachSvg(event.target.files?.[0]);
                       event.target.value = "";
