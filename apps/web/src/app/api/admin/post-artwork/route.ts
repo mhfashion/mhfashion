@@ -24,7 +24,10 @@ function postKeyPart(value: string | null) {
 
 /** Upload one admin product-post SVG to the public R2 bucket under posts/<post-id>.svg. */
 export async function POST(request: Request) {
-  const decision = await authorizeAdmin(request, adminGuardOptionsFromProcess());
+  const decision = await authorizeAdmin(request, {
+    ...adminGuardOptionsFromProcess(),
+    allowedRoles: ["super_admin", "admin", "post_admin"],
+  });
   if (!decision.allowed) return unauthorizedResponse(decision);
 
   const store = await resolveArtworkStore();

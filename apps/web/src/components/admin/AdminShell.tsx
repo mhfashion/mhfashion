@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, Box, CircleHelp, ClipboardList, Globe2, House, Inbox, Layers3, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X } from "lucide-react";
-import { getDemoAdminSession, signOutDemoAdmin, type AdminDemoSession } from "@/lib/admin-demo-auth";
+import { BarChart3, Bell, Box, CircleHelp, ClipboardList, Globe2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { ADMIN_NAV } from "@/lib/admin-nav";
 import type { AdminModuleId } from "@/lib/admin-demo-data";
 
@@ -48,13 +48,13 @@ export default function AdminShell({
   active,
   title,
   description,
-  badge = "PREVIEW MODULE · SAMPLE DATA",
+  badge = "ADMIN WORKSPACE",
   actions,
   search,
   children,
 }: {
   active: AdminModuleId;
-  title: string | ((admin: AdminDemoSession) => string);
+  title: string | ((admin: { name: string }) => string);
   description: string;
   badge?: string;
   actions?: ReactNode;
@@ -62,7 +62,7 @@ export default function AdminShell({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [admin, setAdmin] = useState<AdminDemoSession | null>(null);
+  const [admin, setAdmin] = useState<{ name: string } | null>(null);
   const [authReady, setAuthReady] = useState(false);
   // The navigation starts hidden behind the menu button on every width, the way a video site's guide does.
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -88,24 +88,32 @@ export default function AdminShell({
   }, [sidebarOpen, closeSidebar]);
 
   useEffect(() => {
-    const session = getDemoAdminSession();
-    if (!session) {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const user = data.session?.user;
+      if (!user) {
       // A printed sheet's QR links to `/admin?order=…`; keep that URL so the order opens after sign-in.
       const next = `${window.location.pathname}${window.location.search}`;
       router.replace(next === "/admin" ? "/admin/login" : `/admin/login?next=${encodeURIComponent(next)}`);
       return;
-    }
-    setAdmin(session);
-    setAuthReady(true);
+      }
+      setAdmin({ name: user.user_metadata?.name || user.email || "Admin" });
+      setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) router.replace("/admin/login");
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
   }, [router]);
 
-  function handleSignOut() {
-    signOutDemoAdmin();
+  async function handleSignOut() {
+    await supabase.auth.signOut();
     router.replace("/admin/login");
   }
 
   if (!authReady || !admin) {
-    return <div className="flex min-h-screen items-center justify-center bg-[#f4f6f9] text-[12px] font-medium text-[#66717e]">Checking local demo session…</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-[#f4f6f9] text-[12px] font-medium text-[#66717e]">Checking admin session…</div>;
   }
 
   const initials = adminInitials(admin.name);
@@ -119,13 +127,12 @@ export default function AdminShell({
         <button ref={navButtonRef} type="button" aria-label={sidebarOpen ? "Close navigation" : "Open navigation"} aria-expanded={sidebarOpen} aria-controls="admin-sidebar" data-admin-nav-toggle onClick={() => setSidebarOpen((value) => !value)} className="rounded-xl p-2 text-[#566070] hover:bg-[#f2f4f6]"><Menu size={19} /></button>
         <Link href="/admin" className="flex shrink-0 flex-col leading-none" aria-label="MH Fashion admin dashboard">
           <span className="whitespace-nowrap text-[16px] font-black tracking-tight sm:text-[18px]"><span className="text-[#4cae22]">MH</span> FASHION<span className="text-[#4cae22]">.</span></span>
-          <span className="mt-1 hidden whitespace-nowrap text-[9px] font-medium tracking-[0.12em] text-[#8e979e] sm:block">SUPER ADMIN · PREVIEW</span>
+          <span className="mt-1 hidden whitespace-nowrap text-[9px] font-medium tracking-[0.12em] text-[#8e979e] sm:block">LIVE ADMIN</span>
         </Link>
         <div className="ml-1 min-w-0 flex-1 sm:ml-3">
           {search ?? <div className="hidden truncate text-[11px] font-semibold text-[#7b8492] sm:block">{heading}</div>}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          <span className="hidden rounded-full bg-[#fff5dd] px-2.5 py-1.5 text-[9px] font-bold tracking-wide text-[#946b12] sm:inline">PREVIEW MODE</span>
           <button type="button" aria-label="Preview notifications" className="relative rounded-full p-2 text-[#505a68] hover:bg-[#f3f5f7]"><Bell size={18} /><span className="absolute right-1 top-1 h-2 w-2 rounded-full border-2 border-white bg-[#f04452]" /></button>
           <button type="button" aria-label="Help" className="hidden rounded-full p-2 text-[#505a68] hover:bg-[#f3f5f7] sm:block"><CircleHelp size={17} /></button>
           <button type="button" aria-label="Language settings" className="hidden rounded-full p-2 text-[#505a68] hover:bg-[#f3f5f7] md:block"><Globe2 size={17} /></button>
@@ -187,7 +194,7 @@ export default function AdminShell({
       {/* One thin bar pinned to the bottom of the viewport: the sidebar stops at its top edge, so nothing
           scrolls past it and the copyright stays put while the page moves. */}
       <footer data-admin-footer className="fixed inset-x-0 bottom-0 z-30 flex h-[32px] items-center justify-between gap-3 border-t border-[#e5e9ee] bg-white px-3 text-[9px] text-[#929ba7] sm:px-5 lg:px-7">
-        <p className="min-w-0 truncate"><strong className="text-[#4cae22]">MH FASHION.</strong> <span className="ml-1 hidden sm:inline">Admin preview · Sample data only</span></p>
+        <p className="min-w-0 truncate"><strong className="text-[#4cae22]">MH FASHION.</strong> <span className="ml-1 hidden sm:inline">Admin workspace</span></p>
         <p className="shrink-0">© {new Date().getFullYear()} MH Fashion. All rights reserved.</p>
       </footer>
     </div>

@@ -7,10 +7,7 @@ import {
   ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole,
   Mail, ShieldAlert, Sparkles, UserRound,
 } from "lucide-react";
-import {
-  createDemoAdminAccount, getDemoAdminSession, hasDemoAdminAccount,
-  signInDemoAdmin,
-} from "@/lib/admin-demo-auth";
+import { supabase } from "@/lib/supabase";
 
 type AuthMode = "login" | "register";
 
@@ -34,22 +31,25 @@ export default function AdminAuthPanel({ mode }: { mode: AuthMode }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
-  const [hasAccount, setHasAccount] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (getDemoAdminSession()) {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (data.session) {
       router.replace(safeAdminNext());
       return;
-    }
-    setHasAccount(hasDemoAdminAccount());
-    setReady(true);
+      }
+      setReady(true);
+    });
+    return () => { active = false; };
   }, [router]);
 
   // The public registration route stays closed, but a browser with no demo account still needs a
   // way into the preview: the login page sets that single local account up on first run.
-  const needsSetup = isRegister || hasAccount === false;
+  const needsSetup = isRegister;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,18 +61,18 @@ export default function AdminAuthPanel({ mode }: { mode: AuthMode }) {
 
     setPending(true);
     try {
-      const session = needsSetup
-        ? await createDemoAdminAccount(name, email, password)
-        : await signInDemoAdmin(email, password);
-
-      if (!session) {
-        setError(hasAccount ? "Email or password is incorrect." : "No authorized admin account exists in this browser.");
+      const result = needsSetup
+        ? await supabase.auth.signUp({ email, password, options: { data: { name } } })
+        : await supabase.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      if (!result.data.session) {
+        setError("Account created. Check your email to confirm it, then sign in.");
         setPending(false);
         return;
       }
       router.replace(safeAdminNext());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to complete the demo account action.");
+      setError(cause instanceof Error ? cause.message : "Unable to complete the Supabase Auth action.");
       setPending(false);
     }
   }
@@ -92,7 +92,7 @@ export default function AdminAuthPanel({ mode }: { mode: AuthMode }) {
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#8bd340]/25 bg-[#8bd340]/10 px-3 py-1.5 text-[9px] font-semibold tracking-wide text-[#b6e989]"><Sparkles size={12} /> ADMIN WORKSPACE</div>
             <h1 className="text-[25px] font-extrabold leading-tight tracking-tight sm:text-[31px]">{needsSetup ? "Create your admin account" : "Welcome back, Admin"}</h1>
             <p className="mt-2 max-w-[340px] text-[11px] leading-5 text-[#b2bbc0] sm:text-[12px]">
-              {needsSetup ? "Set up a local preview account to explore the MH Fashion admin dashboard." : "Sign in to open your MH Fashion admin dashboard preview."}
+              {needsSetup ? "Create a Supabase Auth account, then have an administrator assign its role." : "Sign in with your Supabase Auth admin account."}
             </p>
 
             <div className="mt-5 hidden space-y-3 md:block">
@@ -100,18 +100,18 @@ export default function AdminAuthPanel({ mode }: { mode: AuthMode }) {
             </div>
           </div>
 
-          <div className="mt-4 hidden items-center gap-2 border-t border-white/10 pt-4 text-[9px] text-[#8e989e] md:flex"><ShieldAlert size={13} className="text-[#e4bf62]" /> Demo UI only · Supabase connection comes later</div>
+          <div className="mt-4 hidden items-center gap-2 border-t border-white/10 pt-4 text-[9px] text-[#8e989e] md:flex"><ShieldAlert size={13} className="text-[#8bd340]" /> Supabase Auth · server-side role checks</div>
         </section>
 
         <section className="flex items-center justify-center px-5 py-6 sm:px-9 sm:py-9 md:px-12 md:py-12">
           <div className="w-full max-w-[390px]">
             <Link href="/" className="mb-5 inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#778290] hover:text-[#397d27]"><ArrowLeft size={13} /> Back to store</Link>
             <h2 className="text-[22px] font-extrabold tracking-tight text-[#18212c]">{needsSetup ? "Create account" : "Admin sign in"}</h2>
-            <p className="mt-1 text-[11px] text-[#7d8794]">{needsSetup ? "One demo admin account can be stored in this browser." : "Enter the demo account you created in this browser."}</p>
+            <p className="mt-1 text-[11px] text-[#7d8794]">{needsSetup ? "Your account is stored in Supabase Auth; dashboard access requires a user_roles row." : "Enter your Supabase Auth email and password."}</p>
 
-            <div className="mt-4 rounded-xl border border-[#efdda6] bg-[#fff9e8] p-3 text-[9px] leading-4 text-[#725b1d]">
-              <p className="flex items-center gap-1.5 font-bold"><ShieldAlert size={13} /> Demo mode — not secure authentication</p>
-              <p className="mt-1">Account data stays in this browser only. There is no Supabase, server-side protection, or email verification yet. Do not use a real or reused password.</p>
+            <div className="mt-4 rounded-xl border border-[#d9e9c8] bg-[#f7fbf3] p-3 text-[9px] leading-4 text-[#4a6b33]">
+              <p className="flex items-center gap-1.5 font-bold"><ShieldAlert size={13} /> Supabase Auth protected</p>
+              <p className="mt-1">Only a Supabase user with an assigned server-side admin role can use admin API actions.</p>
             </div>
 
             {!ready ? <div className="mt-6 h-48 animate-pulse rounded-xl bg-[#f4f6f8]" /> : <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
@@ -126,14 +126,13 @@ export default function AdminAuthPanel({ mode }: { mode: AuthMode }) {
               {error && <p role="alert" className="rounded-lg border border-[#f2c9c9] bg-[#fff1f1] px-3 py-2 text-[10px] leading-4 text-[#b23a3a]">{error}</p>}
 
               <button disabled={pending} type="submit" className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#67ae2e] px-4 text-[11px] font-bold text-white shadow-[0_6px_14px_rgba(87,160,37,0.18)] transition hover:bg-[#579d25] disabled:cursor-wait disabled:opacity-60">
-                {pending ? "Please wait…" : needsSetup ? "Create demo account" : "Sign in to dashboard"}<ArrowRight size={14} />
+                {pending ? "Please wait…" : needsSetup ? "Create Supabase account" : "Sign in to dashboard"}<ArrowRight size={14} />
               </button>
             </form>}
 
             <p className="mt-5 text-center text-[10px] text-[#7e8894]">Only an authorized admin account can access this workspace.</p>
 
-            {isRegister && hasAccount && <div className="mt-3 flex items-center justify-center gap-1 text-[9px] text-[#856d29]"><LockKeyhole size={11} /> This browser already has a demo account. <Link href="/admin/login" className="font-bold underline">Sign in</Link>.</div>}
-            <p className="mt-6 text-center text-[9px] leading-4 text-[#a0a8b2]">Frontend prototype only. Supabase Auth and server-side admin authorization are not connected yet.</p>
+            <p className="mt-6 text-center text-[9px] leading-4 text-[#a0a8b2]">Authentication is handled by Supabase; authorization is checked on the server from user_roles.</p>
           </div>
         </section>
       </div>

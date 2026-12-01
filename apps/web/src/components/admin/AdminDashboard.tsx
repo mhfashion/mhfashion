@@ -148,8 +148,8 @@ export default function AdminDashboard() {
     <AdminShell
       active="dashboard"
       title={(admin) => `Good morning, ${admin.name.split(/\s+/)[0]}`}
-      description="Here’s a preview of what’s happening with your MH Fashion store."
-      badge="PREVIEW DASHBOARD · SAMPLE DATA"
+      description="Monitor your MH Fashion store operations from one place."
+      badge="ADMIN DASHBOARD"
       actions={(
         <label className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#e5e8ec] bg-white px-3 text-[10px] font-semibold text-[#505968] shadow-sm">
           <CalendarDays size={14} className="text-[#788391]" />
@@ -167,7 +167,7 @@ export default function AdminDashboard() {
         </label>
       )}
     >
-      <section aria-label="Preview store metrics" className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Store metrics" className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-2 xl:grid-cols-4">
         <AdminStat label="Total Orders" value={String(summary.count)} hint={`${summary.units} units in the queue`} icon={<ShoppingBag size={21} />} />
         <AdminStat label="Total Revenue" value={formatKs(summary.revenueKs)} hint={`Avg ${formatKs(summary.averageOrderKs)} per order`} icon={<CreditCard size={21} />} />
         <AdminStat label="Customers" value={String(customerCount)} hint="Unique buyers in this preview set" icon={<Users size={21} />} />

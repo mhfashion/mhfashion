@@ -16,6 +16,15 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-02 — Supabase Auth guard and resilient Post SVG upload
+
+- Replaced the admin API token/metadata-role guard with Supabase Auth bearer verification followed by a server-only `user_roles` lookup using `SUPABASE_SERVICE_ROLE_KEY`. Browser `app_metadata` and `user_metadata` roles are not trusted. `super_admin`, `admin`, and `post_admin` are accepted for Post SVG uploads; `print_admin` is refused by that route.
+- Admin login and the dashboard shell now use Supabase Auth sessions. The browser upload helper reads the current access token, refreshes it once after a 401, and sends it only as a bearer header; R2/service credentials remain server-side.
+- `post-assets.ts` now has typed upload errors, bounded retries for network/408/429/5xx failures, and no retry for 400/401/403/413. `AdminPosts.tsx` keeps the selected File and offers a Retry upload action.
+- Tests cover database-role acceptance/refusal, metadata-role spoofing, token headers, transient retry, 413 no-retry and the component retry wiring. A live anonymous HTTP assertion is skipped when no server is running.
+
+The wider Admin modules still read their existing demo/localStorage data and have not yet been migrated to live Supabase tables in this slice.
+
 ### 2026-12-02 — Post SVG uploads use the R2 server route
 
 - `apps/web/src/app/api/admin/post-artwork/route.ts` authorizes the admin request with the existing server guard, enforces the 2 MB limit, and writes `posts/<post-id>.svg` to the `MH_FASHION_ASSETS` R2 binding. Existing post IDs are reused; unsaved posts receive a safe generated ID.

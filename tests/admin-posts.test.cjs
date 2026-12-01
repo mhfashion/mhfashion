@@ -9,6 +9,7 @@ const ts = require("typescript");
 
 const admin = loadModule("apps/web/src/lib/admin-demo-data.ts");
 const assets = loadModule("apps/web/src/lib/post-assets.ts");
+const supabase = loadModule("apps/web/src/lib/supabase.ts").supabase;
 
 const NOW = Date.UTC(2026, 10, 21, 9, 0, 0);
 
@@ -201,7 +202,12 @@ test("SVG uploads accept only .svg files and hand back the R2 asset URL", async 
   assert.equal(assets.isSvgFile({ name: "print.png", type: "image/png" }), false);
 
   const originalFetch = global.fetch;
+  const originalGetSession = supabase.auth.getSession;
+  const originalRefreshSession = supabase.auth.refreshSession;
+  supabase.auth.getSession = async () => ({ data: { session: { access_token: "access-token" } }, error: null });
+  supabase.auth.refreshSession = async () => ({ data: { session: { access_token: "refreshed-token" } }, error: null });
   global.fetch = async (_url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer access-token");
     const file = options.body.get("file");
     return new Response(JSON.stringify({ url: "/api/assets/posts/post-1.svg", fileName: file.name, sizeBytes: file.size }), {
       status: 200,
@@ -216,6 +222,8 @@ test("SVG uploads accept only .svg files and hand back the R2 asset URL", async 
     assert.equal(stored.sizeBytes, file.size);
   } finally {
     global.fetch = originalFetch;
+    supabase.auth.getSession = originalGetSession;
+    supabase.auth.refreshSession = originalRefreshSession;
   }
 
   await assert.rejects(() => assets.storePostSvg({ name: "print.png", type: "image/png", size: 10, text: async () => "" }), /\.svg/);
@@ -243,6 +251,8 @@ test("the Posts screen exposes the three post types and combination pricing", ()
   assert.match(source, /upsertTshirtPost\(current, post\)/);
   assert.match(source, /removeTshirtPost\(current, post\.id\)/);
   assert.match(source, /storePostSvg\(file, editingId/);
+  assert.match(source, /data-post-svg-retry/);
+  assert.match(source, /lastSvgFile/);
   assert.match(source, /tshirtPostFromPriceKs\(post\)/);
   assert.match(source, /reconcileTshirtPriceRows/);
 });
@@ -261,6 +271,49 @@ test("the Posts route, nav entry and manifest are wired", () => {
 
   const manifest = JSON.parse(readFileSync(path.join(__dirname, "..", "apps/web/public/manus-routes.json"), "utf8"));
   assert.ok(manifest.routes.some((route) => route.path === "/admin/posts"));
+});
+
+test("post SVG retries a transient server failure and keeps the bearer token", async () => {
+  const originalFetch = global.fetch;
+  const originalGetSession = supabase.auth.getSession;
+  const originalRefreshSession = supabase.auth.refreshSession;
+  let calls = 0;
+  supabase.auth.getSession = async () => ({ data: { session: { access_token: "access-token" } }, error: null });
+  global.fetch = async (_url, options) => {
+    calls += 1;
+    assert.equal(options.headers.Authorization, "Bearer access-token");
+    if (calls === 1) return new Response(JSON.stringify({ error: "temporary" }), { status: 503 });
+    return new Response(JSON.stringify({ url: "/api/assets/posts/post-1.svg", fileName: "a.svg", sizeBytes: 7 }), { status: 200 });
+  };
+  try {
+    const result = await assets.storePostSvg(new File(["<svg/>"] , "a.svg", { type: "image/svg+xml" }), "post-1");
+    assert.equal(result.url, "/api/assets/posts/post-1.svg");
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = originalFetch;
+    supabase.auth.getSession = originalGetSession;
+    supabase.auth.refreshSession = originalRefreshSession;
+  }
+});
+
+test("post SVG does not retry a 413 response", async () => {
+  const originalFetch = global.fetch;
+  const originalGetSession = supabase.auth.getSession;
+  const originalRefreshSession = supabase.auth.refreshSession;
+  let calls = 0;
+  supabase.auth.getSession = async () => ({ data: { session: { access_token: "access-token" } }, error: null });
+  global.fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ error: "too_large", reason: "SVG must stay under 2 MB" }), { status: 413 });
+  };
+  try {
+    await assert.rejects(() => assets.storePostSvg(new File(["<svg/>"] , "a.svg", { type: "image/svg+xml" })), /2 MB/);
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = originalFetch;
+    supabase.auth.getSession = originalGetSession;
+    supabase.auth.refreshSession = originalRefreshSession;
+  }
 });
 
 test("saved demo data without posts is backfilled and legacy posts are normalised", () => {

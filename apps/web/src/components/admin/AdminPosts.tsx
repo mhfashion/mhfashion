@@ -23,7 +23,7 @@ import { chainAsPostAttributes } from "@/lib/admin-attributes";
 import { productAttributeKeys, syncPostPricing, variantRows } from "@/lib/pricing-variants";
 import { GUIDE_STARTER_CATALOG } from "@/lib/guide-starter";
 import { guideProductLinkSummary } from "@/lib/guide-products";
-import { storePostSvg } from "@/lib/post-assets";
+import { PostAssetUploadError, storePostSvg } from "@/lib/post-assets";
 import { matchesSearchQuery } from "@/lib/search-text";
 
 type PostTab = "guide" | "tshirt" | "nyein";
@@ -60,6 +60,7 @@ export default function AdminPosts() {
   const [errors, setErrors] = useState<string[]>([]);
   const [svgError, setSvgError] = useState<string | null>(null);
   const [uploadingSvg, setUploadingSvg] = useState(false);
+  const [lastSvgFile, setLastSvgFile] = useState<File | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -212,13 +213,16 @@ export default function AdminPosts() {
 
   async function attachSvg(file: File | undefined) {
     if (!file || !draft) return;
+    setLastSvgFile(file);
     setUploadingSvg(true);
     setSvgError(null);
     try {
       const stored = await storePostSvg(file, editingId && editingId !== "new" ? editingId : undefined);
       setDraft((current) => (current ? { ...current, svg: stored } : current));
     } catch (error) {
-      setSvgError(error instanceof Error ? error.message : "That file could not be read.");
+      setSvgError(error instanceof PostAssetUploadError
+        ? error.message
+        : error instanceof Error ? error.message : "That file could not be uploaded.");
     } finally {
       setUploadingSvg(false);
     }
@@ -634,7 +638,12 @@ export default function AdminPosts() {
                     }}
                   />
                 </label>
-                {svgError ? <p className="text-[9px] font-semibold text-[#c9424a]">{svgError}</p> : null}
+                {svgError ? (
+                  <div className="flex flex-wrap items-center gap-2 text-[9px] font-semibold text-[#c9424a]" role="alert" data-post-svg-error>
+                    <span>{svgError}</span>
+                    {lastSvgFile && !uploadingSvg ? <button type="button" data-post-svg-retry onClick={() => void attachSvg(lastSvgFile)} className="rounded-full border border-[#e6b9bb] bg-white px-2 py-1 font-bold text-[#b23a3a] hover:bg-[#fff6f6]">Retry upload</button> : null}
+                  </div>
+                ) : null}
                 {draft.svg ? (
                   <div className="flex items-center gap-3 rounded-lg border border-[#e6e9ed] bg-white p-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}

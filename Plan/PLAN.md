@@ -50,9 +50,10 @@ Print-on-demand platform (web app first, mobile app later). This is the single
 source of truth for scope and decisions. It supersedes the early draft in
 `Plan/PLAN.md#legacy-architecture-reference`.
 
-**How to edit this file:** each section is self-contained. When a decision
-changes, edit it in place and add a line to the Change Log at the bottom.
+**How to edit this file:** each section is self-contained. When a decision changes, edit it in place and add a line to the Change Log at the bottom.
 Anything not yet decided lives in section 13 (Open / Deferred).
+
+**Implementation update (2026-12-02):** Admin API authorization for the R2 Post SVG route now verifies a Supabase bearer token and reads the authoritative role from `public.user_roles` server-side. Post artwork accepts `super_admin`, `admin`, and `post_admin`; browser metadata and legacy static admin tokens are not authorization sources. The browser upload helper sends the Supabase session token, refreshes once after expiry, retries only transient failures, and exposes a retry action. Admin login/shell session gating now uses Supabase Auth. The remaining Admin modules still require their later live Supabase data migration; this update does not claim that broader migration is complete.
 
 ---
 

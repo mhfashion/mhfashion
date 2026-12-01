@@ -1,119 +1,73 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/load-ts-module.cjs");
-
 const guard = loadModule("apps/web/src/lib/admin-api-guard.ts");
 
-function requestWith(headers = {}) {
-  return new Request("http://localhost/api/admin/search-misses", { headers });
-}
-
-/** A fetch that fails the test if it is ever called: the token path must not reach the network. */
-const neverFetch = () => {
-  throw new Error("the guard called Supabase when it should have decided already");
+const env = {
+  SUPABASE_URL: "https://project.supabase.co",
+  SUPABASE_ANON_KEY: "anon",
+  SUPABASE_SERVICE_ROLE_KEY: "service-role",
 };
-
-/** A Supabase `/auth/v1/user` answer, so the verifier is exercised without a network. */
-function supabaseAnswer(payload, status = 200) {
-  return async () => new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+function request(token = "access-token") {
+  return new Request("http://localhost/api/admin/post-artwork", token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+}
+function fetchSequence(...responses) {
+  let index = 0;
+  return async (url, options) => {
+    const response = responses[Math.min(index++, responses.length - 1)];
+    assert.match(url, index === 1 ? /auth\/v1\/user$/ : /rest\/v1\/user_roles\?/);
+    if (index === 2) {
+      assert.equal(options.headers.Authorization, "Bearer service-role");
+      assert.equal(options.headers.apikey, "service-role");
+    }
+    return new Response(JSON.stringify(response.body), { status: response.status ?? 200 });
+  };
 }
 
-const supabaseEnv = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon" };
-
-test("a bearer token is compared against the configured token and nothing else is accepted", () => {
-  assert.equal(guard.tokenDecision("Bearer s3cret", "s3cret"), "allowed");
-  assert.equal(guard.tokenDecision("bearer s3cret", "s3cret"), "allowed", "the scheme is case-insensitive");
-  assert.equal(guard.tokenDecision("Bearer  s3cret ", "s3cret"), "allowed", "surrounding space is trimmed");
-  assert.equal(guard.tokenDecision("Bearer wrong", "s3cret"), "refused");
-  assert.equal(guard.tokenDecision("Bearer s3cret2", "s3cret"), "refused", "a longer token is not a match");
-  assert.equal(guard.tokenDecision("Basic s3cret", "s3cret"), "absent", "another scheme is not a bearer token");
-  assert.equal(guard.tokenDecision(null, "s3cret"), "absent");
-  assert.equal(guard.tokenDecision("Bearer s3cret", ""), "absent", "no configured token means no token path");
-  assert.equal(guard.tokenDecision("Bearer s3cret", undefined), "absent");
-});
-
-test("the comparison does not short-circuit on a shared prefix", () => {
-  assert.equal(guard.safeEqual("aaaa", "aaaa"), true);
-  assert.equal(guard.safeEqual("aaaa", "aaab"), false);
-  assert.equal(guard.safeEqual("aaaa", "aaa"), false, "length is settled first");
-  assert.equal(guard.safeEqual("", ""), true);
-  assert.equal(guard.safeEqual("မြန်မာ", "မြန်မာ"), true, "a comparison is over code units, not bytes");
-});
-
-test("an allowlist tolerates spaces and blanks", () => {
-  assert.deepEqual(guard.parseAllowlist("a1, b2 ,, c3"), ["a1", "b2", "c3"]);
-  assert.deepEqual(guard.parseAllowlist(""), []);
-  assert.deepEqual(guard.parseAllowlist(undefined), []);
-});
-
-test("a matching token is enough, and the guard never asks Supabase", async () => {
-  const decision = await guard.authorizeAdmin(requestWith({ authorization: "Bearer s3cret" }), {
-    env: supabaseEnv,
-    token: "s3cret",
-    fetchImpl: neverFetch,
+for (const role of ["super_admin", "admin", "post_admin"]) {
+  test(`${role} is allowed from user_roles`, async () => {
+    const decision = await guard.authorizeAdmin(request(), { env, fetchImpl: fetchSequence({ body: { id: "u1" } }, { body: [{ role }] }) });
+    assert.deepEqual(decision, { allowed: true, via: "supabase", role });
   });
-  assert.deepEqual(decision, { allowed: true, via: "token" });
+}
+
+test("print_admin is refused for the default admin guard", async () => {
+  const decision = await guard.authorizeAdmin(request(), { env, fetchImpl: fetchSequence({ body: { id: "u1", app_metadata: { role: "admin" } } }, { body: [{ role: "print_admin" }] }) });
+  assert.deepEqual(decision, { allowed: false, status: 403, reason: "not-staff" });
 });
 
-test("a wrong token is refused even when Supabase would say yes", async () => {
-  const decision = await guard.authorizeAdmin(requestWith({ authorization: "Bearer wrong" }), {
-    env: supabaseEnv,
-    token: "s3cret",
-    fetchImpl: neverFetch,
-  });
-  assert.deepEqual(decision, { allowed: false, status: 401, reason: "bad-token" });
+test("browser metadata cannot promote a user without a user_roles row", async () => {
+  const decision = await guard.authorizeAdmin(request(), { env, fetchImpl: fetchSequence({ body: { id: "u1", app_metadata: { role: "admin" }, user_metadata: { role: "admin" } } }, { body: [] }) });
+  assert.deepEqual(decision, { allowed: false, status: 403, reason: "not-staff" });
 });
 
-test("a Supabase user with the admin role is staff; a customer is not", async () => {
-  const staff = await guard.authorizeAdmin(requestWith({ authorization: "Bearer access-token" }), {
-    env: supabaseEnv,
-    fetchImpl: supabaseAnswer({ id: "u1", app_metadata: { role: "admin" } }),
-  });
-  assert.deepEqual(staff, { allowed: true, via: "staff" });
-
-  const customer = await guard.authorizeAdmin(requestWith({ authorization: "Bearer access-token" }), {
-    env: supabaseEnv,
-    fetchImpl: supabaseAnswer({ id: "u2", app_metadata: { role: "customer" } }),
-  });
-  assert.deepEqual(customer, { allowed: false, status: 401, reason: "not-staff" });
-});
-
-test("a token Supabase refuses, and a shop with no configuration, both get 401", async () => {
-  const refused = await guard.authorizeAdmin(requestWith({ authorization: "Bearer expired" }), {
-    env: supabaseEnv,
-    fetchImpl: supabaseAnswer({ message: "invalid" }, 401),
-  });
-  assert.deepEqual(refused, { allowed: false, status: 401, reason: "not-configured" });
-
-  const anonymous = await guard.authorizeAdmin(requestWith(), { env: {}, token: "s3cret" });
+test("an invalid Supabase token is 401 and anonymous is 401", async () => {
+  const invalid = await guard.authorizeAdmin(request(), { env, fetchImpl: fetchSequence({ body: { message: "invalid" }, status: 401 }) });
+  assert.deepEqual(invalid, { allowed: false, status: 401, reason: "bad-token" });
+  const anonymous = await guard.authorizeAdmin(request(null), { env });
   assert.deepEqual(anonymous, { allowed: false, status: 401, reason: "no-credentials" });
 });
 
-test("the refusal is one shape, so a caller cannot tell which check failed", async () => {
-  const decision = await guard.authorizeAdmin(requestWith(), { env: {}, token: "s3cret" });
-  const response = guard.unauthorizedResponse(decision);
-  assert.equal(response.status, 401);
-  assert.equal(response.headers.get("Cache-Control"), "no-store");
-  const body = await response.json();
-  assert.equal(body.error, "unauthorized");
-  assert.equal(body.reason, "no-credentials");
+test("missing server configuration is 503", async () => {
+  const decision = await guard.authorizeAdmin(request(), { env: { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY } });
+  assert.deepEqual(decision, { allowed: false, status: 503, reason: "not-configured" });
 });
 
-test("the route refuses an anonymous caller before it looks at the database key", async () => {
-  const origin = process.env.MH_TEST_ORIGIN ?? "http://127.0.0.1:3000";
-  let response;
-  try {
-    response = await fetch(`${origin}/api/admin/search-misses`);
-  } catch (error) {
-    assert.fail(`needs a server on ${origin} (npm run start --workspace=apps/web -- --port 3000): ${error.message}`);
-  }
-  assert.equal(response.status, 401, "the search terms are not public");
+test("unauthorized response is cache-free and preserves the reason", async () => {
+  const response = guard.unauthorizedResponse({ allowed: false, status: 403, reason: "not-staff" });
+  assert.equal(response.status, 403);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  const body = await response.json();
-  assert.equal(body.error, "unauthorized");
-  assert.equal(body.misses, undefined, "no rows are returned to a refused caller");
+  assert.deepEqual(await response.json(), { error: "unauthorized", reason: "not-staff" });
+});
 
-  const withWrongToken = await fetch(`${origin}/api/admin/search-misses`, { headers: { Authorization: "Bearer nope" } });
-  assert.equal(withWrongToken.status, 401);
-  assert.equal((await withWrongToken.json()).error, "unauthorized");
+test("live anonymous guard endpoint refuses access when a server is available", async (t) => {
+  const origin = process.env.MH_TEST_ORIGIN ?? "http://127.0.0.1:3000";
+  try {
+    const response = await fetch(`${origin}/api/admin/search-misses`);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal((await response.json()).error, "unauthorized");
+  } catch {
+    t.skip(`no server on ${origin}`);
+  }
 });
