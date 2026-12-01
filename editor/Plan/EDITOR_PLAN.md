@@ -1,0 +1,56 @@
+# MH Fashion Editor Plan
+
+## ရည်ရွယ်ချက်
+
+Editor ကို Main Web App နှင့် folder အဆင့်တွင် သီးခြားထားပြီး တစ်ခုတည်းသော repository အတွင်း standalone module အဖြစ် တည်ဆောက်မည်။ Editor ၏ internal tools, layers, canvas, adjustments, document model, history နှင့် responsive UI ကို `editor/` အောက်တွင်သာ ထားမည်။
+
+## Folder boundary
+
+- `editor/src/components/` — Canvas, Tools, Sidebar, Layers, Adjustments နှင့် Editor UI
+- `editor/src/engine/` — Canvas rendering, coordinate conversion, transforms, hit testing
+- `editor/src/model/` — Document, layer, group, mask, text, image နှင့် shape types
+- `editor/src/state/` — Selection, history, undo/redo, autosave state
+- `editor/src/services/` — Upload, asset, export နှင့် Web App integration adapters
+- `editor/src/index.ts` — Main Web App အသုံးပြုခွင့်ရှိသည့် public entry point
+- `editor/src/contracts.ts` — Web App ↔ Editor connection contract
+- `editor/Plan/` — Editor plan
+- `editor/Doc/` — Editor work log
+- `editor/tests/` — Editor-specific tests
+
+## Integration rule
+
+Main Web App သည် `editor/src/index.ts` နှင့် public contract မှတစ်ဆင့်သာ Editor ကို ချိတ်ဆက်ရမည်။ Editor internal component သို့မဟုတ် internal state ကို `apps/web` မှ တိုက်ရိုက် import မလုပ်ရ။
+
+## Responsive rule
+
+Web/Desktop နှင့် Phone/Mobile သည် တစ်ခုတည်းသော Editor document/selection/history state ကို မျှဝေရမည်။ Desktop တွင် dock/panel layout၊ Phone တွင် sheet/overlay layout သုံးနိုင်သော်လည်း selection, coordinates, transforms နှင့် document data မပြောင်းရ။
+
+## လက်ရှိ migration အဆင့်
+
+1. Editor module folder နှင့် public boundary တည်ဆောက်ပြီးဖြစ်သည်။
+2. လက်ရှိရှိနေသော `KittlCanvas.tsx` နှင့် `EditorEditSidebar.tsx` ကို Editor module အောက်သို့ ရွှေ့ပြီးဖြစ်သည်။
+3. လက်ရှိ checkout တွင် import လုပ်ထားသော်လည်း မရှိသေးသော Editor dependencies များကြောင့် build integration ကို မပြီးသေးဟု သတ်မှတ်ထားသည်။
+4. Dependency source ပြန်ရရှိပြီးမှ Main Web App route adapter နှင့် alias/build configuration ကို ပြင်မည်။
+
+## Photo layer / mask / group behavior contract
+
+### Photo layers
+
+- Photo source pixels must remain unchanged during normal editing.
+- `Brush`, `Pencil`, and `Eraser` are permitted on a selected photo, but they are routed to the photo's non-destructive layer mask.
+- Selecting one of those tools on a photo automatically creates a mask when one does not exist and selects the mask target.
+- On the mask, black (and Eraser) hides photo content; white reveals it. The foreground/background color switch remains the only color control; no extra “Hide/Reveal” UI copy is required.
+- `Pen`, `Shape`, and `Gradient` remain unavailable on photo layers because they create vector/content geometry rather than editing raster visibility.
+- Photo adjustments remain separate from mask editing. Applying or deleting a mask, disabling it, inverting it, and linking/unlinking it are separate model operations and must be undoable transactions.
+
+### Groups
+
+- A group selection transforms the group as one unit and shows one group-level transform selection.
+- Selecting a child inside a group enters child-edit mode: only that child is moved or transformed, while the group remains intact.
+- Layer order operations must preserve group membership and z-order. Grouping, ungrouping, child edits, and group transforms must each create one history transaction.
+- The current checkout contains group helper references in `KittlCanvas.tsx`, but the authoritative layer model/rendering files are incomplete; group behavior is not considered complete until those dependencies are restored and covered by Editor tests.
+
+### Implementation status
+
+- Photo Brush/Pencil/Eraser routing to a non-destructive mask: started in `editor/src/components/KittlCanvas.tsx`.
+- Full raster mask rendering, mask disable/invert/apply/delete, nested groups, and group-aware hit testing: pending restoration of the missing Editor model/engine modules.

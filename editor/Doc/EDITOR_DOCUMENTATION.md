@@ -1,0 +1,44 @@
+# MH Fashion Editor Documentation
+
+## 2026-12-02 — Editor/Web folder separation စတင်ခြင်း
+
+Editor ကို သီးခြား repository မလုပ်ဘဲ လက်ရှိ `mhfashion` repository အတွင်း `editor/` module အဖြစ် ခွဲထားရန် စတင်ပြင်ဆင်ခဲ့သည်။
+
+### ပြောင်းထားသောအရာများ
+
+- `apps/web/src/components/KittlCanvas.tsx` ကို `editor/src/components/KittlCanvas.tsx` သို့ ရွှေ့ထားသည်။
+- `apps/web/src/components/EditorEditSidebar.tsx` ကို `editor/src/components/EditorEditSidebar.tsx` သို့ ရွှေ့ထားသည်။
+- `editor/src/index.ts` ကို Main Web App ချိတ်ဆက်ရန် public entry point အဖြစ် ထည့်ထားသည်။
+- `editor/src/contracts.ts` တွင် document, theme, save, export နှင့် change callbacks အတွက် public contract ထည့်ထားသည်။
+- `editor/Plan/EDITOR_PLAN.md` တွင် Editor-specific plan ထည့်ထားသည်။
+
+### လက်ရှိ limitation
+
+လက်ရှိ checkout တွင် `KittlCanvas.tsx` က import လုပ်ထားသော Editor files အချို့ မရှိသေးပါ။ ထို့ကြောင့် ဒီအဆင့်သည် folder/boundary migration ဖြစ်ပြီး complete build integration မဟုတ်သေးပါ။ Missing dependencies ပြန်လည်ရရှိပြီးမှ import aliases, route adapter, tests နှင့် build ကို ပြန်ချိတ်ဆက်ပြီး စစ်ဆေးရမည်။
+
+### မပြင်ထားသောအရာများ
+
+Main Web App business logic၊ UI behavior နှင့် Editor feature implementation အသစ်များကို ဒီအဆင့်တွင် မပြင်ထားပါ။
+
+## 2026-12-02 — Photo layer mask editing စတင်ခြင်း
+
+### ပြင်ထားသော file
+
+- `editor/src/components/KittlCanvas.tsx`
+
+### ပြင်ထားသော behavior
+
+- Photo layer ရွေးထားချိန်တွင် `Brush`, `Pencil`, `Eraser` ကို အလိုအလျောက် layer mask target သို့ route လုပ်သည်။ Mask မရှိလျှင် tool ကိုရွေးသည့်အချိန်တွင် mask အသစ်ဖန်တီးသည်။
+- `Eraser` သည် photo source pixels ကို တိုက်ရိုက်မဖျက်ဘဲ mask ပေါ်တွင် hide stroke အဖြစ် သုံးသည်။ ထို့ကြောင့် original photo ကို မပျက်စီးစေသော non-destructive behavior ဖြစ်သည်။
+- Mask ပေါ်တွင် foreground color အနက်ဖြင့် hide၊ အဖြူဖြင့် reveal လုပ်သည်။ Hide/Reveal အတွက် ထပ်ဆောင်း button copy မသုံးဘဲ color switch ကို source of truth အဖြစ်ထားသည်။
+- `Pen`, `Shape`, `Gradient` တို့ကို photo layer ပေါ်တွင် vector geometry မရောစေရန် ဆက်လက်ပိတ်ထားသည်။
+
+### Group behavior မှတ်တမ်း
+
+လက်ရှိ `KittlCanvas.tsx` တွင် group, ungroup, child selection, linked layer နှင့် group transform ဆိုင်ရာ helper ခေါ်ဆိုမှုများ ရှိသော်လည်း `editor-layers` နှင့် rendering/model dependencies အများအပြား မရှိသေးပါ။ ထို့ကြောင့် Photoshop-style group transform နှင့် group child-edit behavior ကို complete ဟု မဆိုနိုင်သေးပါ။ Missing Editor source files ပြန်ရရှိပြီးမှ group hit-testing, transform scope, z-order preservation နှင့် undo transaction tests ကို စစ်ဆေးရမည်။
+
+### Validation status
+
+- `grep` ဖြင့် tool constants နှင့် photo pointer/tool-selection branches ရှိနေကြောင်း စစ်ဆေးပြီးဖြစ်သည်။
+- `node --test tests/canvas-shell.test.cjs` ကို ယခု checkout တွင် `typescript` package မရှိခြင်းနှင့် missing Editor imports များကြောင့် မအောင်မြင်သေးပါ။
+- Full runtime/build validation မလုပ်နိုင်သေးသောကြောင့် Photo mask rendering ကို source-level implementation အဖြစ်သာ မှတ်တမ်းတင်ထားသည်။
