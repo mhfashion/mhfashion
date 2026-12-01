@@ -2,11 +2,11 @@
 // the implementations in production; tests and local runs use `createMemoryAssetBuckets`, so the
 // catalogue builders never know which one they are reading.
 //
-// Two buckets (Plan §12.2.1): `mh-fashion-assets` is public and holds pictures, fonts and artwork;
+// Two logical stores (Plan §12.2.1): `mh-fashion-assets` holds pictures, fonts and artwork;
 // `mh-fashion-private` holds anything about a customer or an order, and the catalogue snapshots
 // (their `issues` list names what is broken, which is not public information).
 
-/** Public bucket prefixes. Nothing under them is secret, so a visitor may guess any key. */
+/** Asset prefixes served by the catalogue/artwork store. The bucket itself may remain private at R2. */
 export const PUBLIC_ASSET_KEY_PREFIXES = [
   "fonts/",
   "designs/",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, Check, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, Check, FileUp, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import {
   AdminBadge, AdminButton, AdminCard, AdminDrawer, AdminEmpty, AdminField,
@@ -68,6 +68,7 @@ export default function AdminProducts() {
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [chart, setChart] = useState<ProductSizeChart>({});
+  const [uploadingArtwork, setUploadingArtwork] = useState(false);
 
   const query = search;
   const editing = editingId ? data.products.find((product) => product.id === editingId) ?? null : null;
@@ -95,6 +96,27 @@ export default function AdminProducts() {
     setDraft(null);
     setChart({});
     setErrors([]);
+    setUploadingArtwork(false);
+  }
+
+  async function uploadArtwork(file: File | undefined) {
+    if (!file || !draft) return;
+    setUploadingArtwork(true);
+    setErrors([]);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const response = await fetch("/api/admin/product-artwork", { method: "POST", body: form });
+      const payload = (await response.json()) as { url?: string; reason?: string; error?: string };
+      if (!response.ok || !payload.url) {
+        throw new Error(payload.reason ?? payload.error ?? "The artwork could not be uploaded.");
+      }
+      setDraft((current) => (current ? { ...current, designSvgUrl: payload.url! } : current));
+    } catch (error) {
+      setErrors([error instanceof Error ? error.message : "The artwork could not be uploaded."]);
+    } finally {
+      setUploadingArtwork(false);
+    }
   }
 
   function save() {
@@ -256,8 +278,24 @@ export default function AdminProducts() {
                 <AdminField label="Design name">
                   <AdminInput value={draft.designName} onChange={(event) => setDraft({ ...draft, designName: event.target.value })} placeholder="Street Vibes" aria-label="Design name" />
                 </AdminField>
-                <AdminField label="Artwork file URL" hint="Optional. The mockup prints this SVG; a product without one shows the plain garment.">
-                  <AdminInput value={draft.designSvgUrl} onChange={(event) => setDraft({ ...draft, designSvgUrl: event.target.value })} placeholder="https://…/art.svg" aria-label="Artwork file URL" />
+                <AdminField label="Artwork SVG" hint="Optional. Choose an SVG and it will be stored in R2 under designs/.">
+                  <div className="space-y-2">
+                    <label className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2.5 text-[10px] font-bold transition-colors ${uploadingArtwork ? "cursor-wait border-[#dfe5eb] bg-[#f7f9fb] text-[#9aa3ad]" : "border-[#b9d99c] bg-[#f7fbf3] text-[#3f8c22] hover:bg-[#eef8e6]"}`}>
+                      <FileUp size={14} />
+                      {uploadingArtwork ? "Uploading to R2…" : draft.designSvgUrl ? "Replace artwork SVG" : "Choose artwork SVG"}
+                      <input
+                        type="file"
+                        accept=".svg,image/svg+xml"
+                        className="sr-only"
+                        disabled={uploadingArtwork}
+                        onChange={(event) => {
+                          void uploadArtwork(event.target.files?.[0]);
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                    {draft.designSvgUrl ? <p className="break-all rounded-lg bg-white px-2.5 py-2 text-[9px] text-[#6c7683]" data-artwork-url>{draft.designSvgUrl}</p> : null}
+                  </div>
                 </AdminField>
               </div>
             </div>
