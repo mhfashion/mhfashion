@@ -76,6 +76,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Photo visibility fix (2026-12-03):** Flat objects uploaded directly as `photos/photo.png` or `photos/Photo 1.png` do not satisfy the catalogue contract. Those live objects were preserved and copied into `photos/photo/<file>`, `photos/photo-1/<file>` with `meta.json`, thumbnail, and owner-uploaded licence records; `catalog/photos.json` was rebuilt. `MH_FASHION_PRIVATE` is now bound to the same R2 bucket for the current catalogue snapshot architecture, while public object URLs remain controlled by `NEXT_PUBLIC_R2_PUBLIC_URL`.
 
+**Pattern visibility fix (2026-12-03):** The live bucket contained `patterns/SVG.svg` directly under the Patterns prefix, while the original builder only accepted the folder contract. The pattern catalogue now accepts safe root-level `patterns/*.svg` objects with a derived slug/name and dark ink default, while retaining the canonical `patterns/<slug>/pattern.svg` plus `meta.json` layout. `catalog/patterns.json` was written with the existing SVG so the Editor Patterns sidebar can load it immediately.
+
 ---
 
 ## 1. Overview

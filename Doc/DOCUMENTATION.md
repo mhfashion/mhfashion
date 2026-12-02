@@ -16,6 +16,15 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-03 — Make the uploaded R2 Pattern SVG visible in the Editor
+
+- Live R2 inspection found `patterns/SVG.svg` directly under the Patterns prefix. The existing catalogue contract only accepted `patterns/<slug>/pattern.svg` with `meta.json`, so `/api/assets/patterns` had no snapshot and the Editor showed only built-in patterns.
+- Updated `asset-catalogue.ts` to accept safe root-level `patterns/*.svg` objects as catalogue entries, deriving the slug/name from the filename and defaulting the ink to `dark`; canonical folder-based pattern assets remain supported.
+- Added a regression test for `patterns/SVG.svg`; the focused catalogue, route, and Editor client suites now pass **53/53**, and TypeScript passes.
+- Wrote and verified `catalog/patterns.json` in the live `mh-fashion-assets` bucket with the existing SVG entry, so the deployed Editor can fetch and parse it through `/api/assets/patterns`.
+
+Known limitation: a root-level SVG has no custom `nameMy`, `ink`, or `tags` metadata. Future pattern uploads should prefer `patterns/<slug>/pattern.svg` plus `meta.json` when those fields are needed.
+
 ### 2026-12-03 — Make the uploaded R2 Photos visible in the Editor
 
 - The live bucket inspection found `photos/Photo 1.png` and `photos/photo.png` as flat objects. The Photos catalogue intentionally refused them because it requires a slug folder, `meta.json`, a thumbnail, and an owner/licence record; the Editor therefore stayed on its placeholder library.

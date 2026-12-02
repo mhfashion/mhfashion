@@ -190,6 +190,7 @@ function reportSingleFileLayout(
     if (!isSafeAssetKey(key)) continue;
     const rest = key.slice(prefix.length);
     if (rest.includes("/")) continue;
+    if (kind === "patterns" && rest.toLowerCase().endsWith(".svg")) continue;
     issues.push({
       key,
       reason: `single-file ${kind} asset; move it to ${prefix}<slug>/ plus a meta.json`,
@@ -338,6 +339,20 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.map(asString).filter(Boolean) : [];
 }
 
+function flatPatternSlug(file: string): string {
+  return file
+    .replace(/\.svg$/i, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function flatPatternName(file: string): string {
+  const base = file.replace(/\.svg$/i, "").trim().replace(/[-_]+/g, " ");
+  return base || "Pattern";
+}
+
 /** The licence object of a photo's meta.json, or the reason it cannot be offered. */
 function readPhotoLicence(value: unknown): { licence: CataloguePhotoLicence } | { reason: string } {
   if (!isRecord(value)) return { reason: "licence is missing" };
@@ -474,6 +489,29 @@ export async function buildPatternCatalogue(
 
   for (const key of keys) {
     if (!assertKeyOk(key, issues)) continue;
+    const rest = key.slice(prefix.length);
+    if (!rest.includes("/") && rest.toLowerCase().endsWith(".svg")) {
+      const slug = flatPatternSlug(rest);
+      if (!SLUG_PATTERN.test(slug)) {
+        issues.push({ key, reason: "SVG filename must contain letters or numbers after slugging" });
+        continue;
+      }
+      if (seen.has(slug)) {
+        issues.push({ key, reason: "duplicate slug" });
+        continue;
+      }
+      seen.add(slug);
+      items.push({
+        slug,
+        name: flatPatternName(rest),
+        nameMy: "",
+        ink: "dark",
+        file: key,
+        files: [key],
+        tags: [],
+      });
+      continue;
+    }
     const folder = folderOf(key, prefix);
     if (!folder) continue;
     const read = await readMeta(store, key);

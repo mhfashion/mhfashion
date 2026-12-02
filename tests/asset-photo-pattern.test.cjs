@@ -121,6 +121,17 @@ test("a pattern needs its name, its ink and pattern.svg", async () => {
   assert.deepEqual(reasons, ["ink must be dark, light, color", "pattern.svg is missing"]);
 });
 
+test("a flat SVG uploaded directly under patterns is visible in the catalogue", async () => {
+  const built = await catalogue.buildPatternCatalogue(
+    storeLib.createMemoryAssetStore({ "patterns/SVG.svg": "<svg/>" }),
+    NOW,
+  );
+  assert.deepEqual(built.issues, []);
+  assert.deepEqual(built.items.map((item) => [item.slug, item.name, item.file, item.ink]), [
+    ["svg", "SVG", "patterns/SVG.svg", "dark"],
+  ]);
+});
+
 test("both new prefixes belong to one catalogue and no rule shadows another", () => {
   assert.equal(events.kindForAssetKey("photos/yangon-street/photo.webp"), "photos");
   assert.equal(events.kindForAssetKey("patterns/terrazzo-light/pattern.svg"), "patterns");
