@@ -72,6 +72,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Migration order:** shared data layer → Products/Attributes → Posts/R2 metadata → Pricing → Orders/Inventory/Settlements → Customers/Messages → Ads/Promotions/Loyalty/Settings → Dashboard/Reports. Editor-related work is explicitly excluded unless the owner requests it.
 
+**Editor asset update (2026-12-03):** The `mh-fashion-assets` R2 bucket now has empty-prefix markers for `photos/` and `patterns/` (R2 uses object prefixes rather than physical directories). The catalogue listing ignores those `.folder` markers, while `EditorEditSidebar` already exposes dedicated Photos and Patterns rails backed by `/api/assets/photos` and `/api/assets/patterns`; licensed photo catalogue entries and SVG pattern entries replace the built-in placeholders when available.
+
 ---
 
 ## 1. Overview

@@ -28,6 +28,19 @@ function fontBucket(entries) {
   return files;
 }
 
+test("R2 folder markers keep empty Photos and Patterns prefixes out of catalogues", async () => {
+  const store = storeLib.createMemoryAssetStore({
+    "photos/.folder": "",
+    "patterns/.folder": "",
+  });
+  const photos = await catalogue.buildPhotoCatalogue(store, NOW);
+  const patterns = await catalogue.buildPatternCatalogue(store, NOW);
+  assert.deepEqual(photos.items, []);
+  assert.deepEqual(patterns.items, []);
+  assert.deepEqual(photos.issues, []);
+  assert.deepEqual(patterns.issues, []);
+});
+
 test("a font with a valid meta.json and its file becomes one catalogue item", async () => {
   const store = storeLib.createMemoryAssetStore(fontBucket({ padauk: fontMeta("padauk", { name: "Padauk" }) }));
   const result = await catalogue.buildFontCatalogue(store, NOW);

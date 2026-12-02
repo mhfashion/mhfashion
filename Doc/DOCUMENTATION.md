@@ -16,6 +16,15 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-03 — R2 Photos/Patterns prefixes connected to the Editor sidebar
+
+- Created the `photos/.folder` and `patterns/.folder` zero-byte prefix markers in the live `mh-fashion-assets` R2 bucket. R2 does not store physical directories; these markers keep the empty prefixes visible until the first real asset is uploaded.
+- Updated `asset-catalogue.ts` to ignore `/.folder` markers, so empty Photos and Patterns prefixes do not appear as broken catalogue assets or generate false `meta.json` issues.
+- Verified the existing Editor `Photos` and `Patterns` sidebar sections: Photos loads `/api/assets/photos` and falls back to clearly marked placeholders; Patterns loads `/api/assets/patterns`, parses catalogue SVG files into editor shape layers, and keeps the built-in patterns until a valid R2 catalogue is available.
+- Added a catalogue unit test for empty Photos/Patterns prefix markers. The broader editor asset catalogue tests remain the source-of-truth for the sidebar-to-R2 response shape.
+
+The R2 prefixes are ready for real assets. A photo must use the existing `photos/<slug>/photo.<webp|png|jpg>`, `thumb.webp`, `meta.json` layout and a pattern must use `patterns/<slug>/pattern.svg` plus `meta.json`; uploading only a marker does not create a visible photo or pattern card.
+
 ### 2026-12-02 — Auth role provisioning migration, Admin live-data plan, and guard/retry tests
 
 - Added `SQL/0013_auth_user_role_trigger.sql`. It creates the one-time `admin_role_invites` allowlist and an `after insert on auth.users` security-definer trigger. A signup with no matching unexpired invite receives no `user_roles` row; an invited signup receives the exact invited `app_role`, consumes the invite, and uses a collision-safe generated username when needed. The function fixes `search_path = public`, and anon/authenticated clients have no invite-table privileges. The owner must bootstrap the first super admin by inserting a specific invite with a service-role/SQL-editor session before signup.

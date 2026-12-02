@@ -123,7 +123,11 @@ export async function listAllKeys(store: AssetStore, prefix: string): Promise<st
   let cursor: string | null = null;
   do {
     const page = await store.list(prefix, cursor);
-    for (const key of page.keys) keys.add(key);
+    for (const key of page.keys) {
+      // R2 has prefixes, not real directories. These zero-byte markers keep an empty
+      // Photos/Patterns prefix visible in the dashboard but are not catalogue assets.
+      if (!key.endsWith("/.folder")) keys.add(key);
+    }
     cursor = page.cursor;
   } while (cursor);
   return [...keys].sort();
