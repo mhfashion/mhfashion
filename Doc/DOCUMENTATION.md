@@ -16,6 +16,16 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-02 — Auth role provisioning migration, Admin live-data plan, and guard/retry tests
+
+- Added `SQL/0013_auth_user_role_trigger.sql`. It creates the one-time `admin_role_invites` allowlist and an `after insert on auth.users` security-definer trigger. A signup with no matching unexpired invite receives no `user_roles` row; an invited signup receives the exact invited `app_role`, consumes the invite, and uses a collision-safe generated username when needed. The function fixes `search_path = public`, and anon/authenticated clients have no invite-table privileges. The owner must bootstrap the first super admin by inserting a specific invite with a service-role/SQL-editor session before signup.
+- Added source-level trigger security tests in `tests/auth-role-trigger.test.cjs`: trigger/table names, no-role public signup, exact invite-role provisioning, consumed/expired invite conditions, conflict behavior, fixed search path/security definer, and absence of public self-assignment grants.
+- Expanded `tests/admin-api-guard.test.cjs` to assert the exact `user_roles` REST query (`user_id=eq.<id>`, `select=role`, `limit=1`), credential separation (anon key for Auth and service-role key only for role lookup), custom `allowedRoles`, lookup failure behavior, metadata spoofing refusal, and invalid/empty role refusal.
+- Expanded `tests/admin-posts.test.cjs` to cover one-time 401 refresh with the refreshed bearer token, no second 401 loop, and typed network error after the bounded retry budget. Existing 408/429/5xx retry and 400/413 no-retry behavior remains covered.
+- Added a detailed phased Admin migration plan to `Plan/PLAN.md`: typed server data layer, schema/source-of-truth mapping, Products/Attributes, Posts/R2 references, Pricing, Orders/Inventory/Settlements, Customers/Messages, Ads/Promotions/Loyalty/Settings, dashboard/report aggregation, RLS, audit/history, optimistic concurrency, cutover and rollback checks.
+
+The broader Admin demo/localStorage-to-Supabase migration is **planned but not complete**. Existing modules still use their demo store until each phase is implemented and verified; Editor work remains excluded unless explicitly requested.
+
 ### 2026-12-02 — Supabase Auth guard and resilient Post SVG upload
 
 - Replaced the admin API token/metadata-role guard with Supabase Auth bearer verification followed by a server-only `user_roles` lookup using `SUPABASE_SERVICE_ROLE_KEY`. Browser `app_metadata` and `user_metadata` roles are not trusted. `super_admin`, `admin`, and `post_admin` are accepted for Post SVG uploads; `print_admin` is refused by that route.

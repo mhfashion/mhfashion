@@ -316,6 +316,80 @@ test("post SVG does not retry a 413 response", async () => {
   }
 });
 
+test("post SVG refreshes a 401 once and retries with the refreshed bearer token", async () => {
+  const originalFetch = global.fetch;
+  const originalGetSession = supabase.auth.getSession;
+  const originalRefreshSession = supabase.auth.refreshSession;
+  const tokens = [];
+  let refreshes = 0;
+  supabase.auth.getSession = async () => ({ data: { session: { access_token: "expired-token" } }, error: null });
+  supabase.auth.refreshSession = async () => {
+    refreshes += 1;
+    return { data: { session: { access_token: "refreshed-token" } }, error: null };
+  };
+  global.fetch = async (_url, options) => {
+    tokens.push(options.headers.Authorization);
+    if (tokens.length === 1) return new Response(JSON.stringify({ error: "expired" }), { status: 401 });
+    return new Response(JSON.stringify({ url: "/api/assets/posts/post-1.svg", fileName: "a.svg", sizeBytes: 7 }), { status: 200 });
+  };
+  try {
+    const result = await assets.storePostSvg(new File(["<svg/>"], "a.svg", { type: "image/svg+xml" }), "post-1");
+    assert.equal(result.url, "/api/assets/posts/post-1.svg");
+    assert.deepEqual(tokens, ["Bearer expired-token", "Bearer refreshed-token"]);
+    assert.equal(refreshes, 1);
+  } finally {
+    global.fetch = originalFetch;
+    supabase.auth.getSession = originalGetSession;
+    supabase.auth.refreshSession = originalRefreshSession;
+  }
+});
+
+test("post SVG does not loop after a second 401", async () => {
+  const originalFetch = global.fetch;
+  const originalGetSession = supabase.auth.getSession;
+  const originalRefreshSession = supabase.auth.refreshSession;
+  let calls = 0;
+  let refreshes = 0;
+  supabase.auth.getSession = async () => ({ data: { session: { access_token: "expired-token" } }, error: null });
+  supabase.auth.refreshSession = async () => {
+    refreshes += 1;
+    return { data: { session: { access_token: "refreshed-token" } }, error: null };
+  };
+  global.fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ error: "expired" }), { status: 401 });
+  };
+  try {
+    await assert.rejects(() => assets.storePostSvg(new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })), (error) => error.code === "auth_required" && error.status === 401);
+    assert.equal(calls, 2);
+    assert.equal(refreshes, 1);
+  } finally {
+    global.fetch = originalFetch;
+    supabase.auth.getSession = originalGetSession;
+    supabase.auth.refreshSession = originalRefreshSession;
+  }
+});
+
+test("post SVG reports a typed network error after bounded retry exhaustion", async () => {
+  const originalFetch = global.fetch;
+  const originalGetSession = supabase.auth.getSession;
+  const originalRefreshSession = supabase.auth.refreshSession;
+  let calls = 0;
+  supabase.auth.getSession = async () => ({ data: { session: { access_token: "access-token" } }, error: null });
+  global.fetch = async () => {
+    calls += 1;
+    throw new Error("offline");
+  };
+  try {
+    await assert.rejects(() => assets.storePostSvg(new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })), (error) => error.code === "network" && error.retryable === true);
+    assert.equal(calls, 3);
+  } finally {
+    global.fetch = originalFetch;
+    supabase.auth.getSession = originalGetSession;
+    supabase.auth.refreshSession = originalRefreshSession;
+  }
+});
+
 test("saved demo data without posts is backfilled and legacy posts are normalised", () => {
   const source = readFileSync(path.join(__dirname, "..", "apps/web/src/lib/admin-demo-data.ts"), "utf8");
   assert.match(source, /Array\.isArray\(parsed\.tshirtPosts\)/);
