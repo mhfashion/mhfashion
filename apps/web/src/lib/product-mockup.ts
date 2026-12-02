@@ -14,7 +14,10 @@
 // out on purpose — the photo of a black oversized tee is the same for M and XL — so the
 // lookup walks from the most specific look to the least specific one and only then falls
 // back to the catalog image.
-export const R2_MOCKUP_BASE = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "").trim().replace(/\/+$/, "");
+// The bucket's public r2.dev origin is a non-secret fallback for builds where the public
+// environment variable was not injected. A custom domain can still override it at build time.
+const DEFAULT_R2_PUBLIC_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev";
+export const R2_MOCKUP_BASE = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? DEFAULT_R2_PUBLIC_URL).trim().replace(/\/+$/, "");
 
 export const MOCKUP_EXTENSIONS = ["webp", "png", "jpg"] as const;
 

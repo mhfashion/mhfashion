@@ -16,6 +16,14 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-03 — Fix broken R2 photo thumbnails in the Editor
+
+- The screenshot's broken-image icons were not caused by PNG. The live `mh-fashion-assets` bucket had its managed R2 public domain disabled and no custom domain configured, while the Editor's browser URLs depend on a public R2 origin.
+- Enabled the managed public origin `https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev` and verified `photos/photo/thumb.webp` and `photos/photo-1/thumb.webp` both return HTTP `200 OK` from Cloudflare. The existing PNG-backed thumbnail objects are browser-readable; converting them to SVG is unnecessary and would be the wrong asset format for photos.
+- Updated `R2_MOCKUP_BASE` to prefer `NEXT_PUBLIC_R2_PUBLIC_URL` but use the verified public origin as a non-secret fallback when a Worker build does not inject the variable. A future custom domain can override it without code changes.
+
+Known limitation: `r2.dev` is intended for testing and is rate-limited; configure a custom R2 domain and set `NEXT_PUBLIC_R2_PUBLIC_URL` for production traffic.
+
 ### 2026-12-03 — Make the uploaded R2 Pattern SVG visible in the Editor
 
 - Live R2 inspection found `patterns/SVG.svg` directly under the Patterns prefix. The existing catalogue contract only accepted `patterns/<slug>/pattern.svg` with `meta.json`, so `/api/assets/patterns` had no snapshot and the Editor showed only built-in patterns.

@@ -78,6 +78,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Pattern visibility fix (2026-12-03):** The live bucket contained `patterns/SVG.svg` directly under the Patterns prefix, while the original builder only accepted the folder contract. The pattern catalogue now accepts safe root-level `patterns/*.svg` objects with a derived slug/name and dark ink default, while retaining the canonical `patterns/<slug>/pattern.svg` plus `meta.json` layout. `catalog/patterns.json` was written with the existing SVG so the Editor Patterns sidebar can load it immediately.
 
+**Photo image URL fix (2026-12-03):** The Photos cards showed broken-image icons because the `mh-fashion-assets` managed R2 public domain was disabled and no custom domain existed; the PNG format was not the cause. The managed public origin `https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev` is now enabled and returns `200 OK` for both photo thumbnails. `R2_MOCKUP_BASE` still prefers `NEXT_PUBLIC_R2_PUBLIC_URL` and now falls back to this verified public origin when a build omits the variable.
+
 ---
 
 ## 1. Overview
