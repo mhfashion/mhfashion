@@ -3,6 +3,7 @@
 import { Grid2X2, Hand, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MockupArtwork from "@/components/MockupArtwork";
+import Editor2DMockupTemplate from "@/components/Editor2DMockupTemplate";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
@@ -495,6 +496,7 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
   const [canvasLayerRotations, setCanvasLayerRotations] = useState<Record<string, number>>({});
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(["layer-1"]);
   const [mockups, setMockups] = useState<MockupSide[]>([]);
+  const [show2DMockup, setShow2DMockup] = useState(false);
   const [layers, setLayers] = useState<EditorArtworkLayer[]>(() => [createEditorArtworkLayer("layer-1", "Layer 1")]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>("layer-1");
   const [selectedTarget, setSelectedTarget] = useState<LayerEditTarget>("artwork");
@@ -2442,6 +2444,21 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
                       </button>
                       <button
                         type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={show2DMockup}
+                        aria-label="Add 2D SVG Mockup"
+                        onClick={() => {
+                          setShow2DMockup((visible) => !visible);
+                          setMenuOpen(false);
+                        }}
+                        className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent md:h-5 [@media(pointer:coarse)]:h-10"
+                      >
+                        <Plus size={11} aria-hidden="true" />
+                        <span>2D SVG Mockup</span>
+                        <span className={`ml-auto h-2.5 w-2.5 rounded-sm border ${show2DMockup ? "border-accent bg-accent" : "border-border-light"}`} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
                         role="menuitem"
                         aria-label="Add Front Mockup"
                         title={visibleMockups.includes("Front Mockup") ? "Front Mockup is already attached" : "Attach the Front Mockup box"}
@@ -2531,6 +2548,32 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
                 </div>
               </section>
             ))}
+            {show2DMockup && (
+              <section aria-label="2D SVG Mockup" className="relative z-10 w-[min(34rem,92vw)] shrink-0">
+                <div className="mb-2 flex h-11 items-center gap-2 text-xs font-medium text-text-secondary md:h-7">
+                  <span className="min-w-0 flex-1 truncate">2D SVG Mockup · garment panels</span>
+                  <button
+                    type="button"
+                    aria-label="Close 2D SVG Mockup"
+                    onClick={() => setShow2DMockup(false)}
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-text-muted outline-none hover:bg-bg-surface hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent md:h-5 md:w-5"
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="relative aspect-[1400/780] w-full overflow-hidden border border-[#a58be8] bg-[#fafafa] shadow-[0_5px_18px_rgba(50,35,90,0.08)]">
+                  <Editor2DMockupTemplate
+                    layers={mockupLayers}
+                    layerOffsets={canvasLayerTransforms}
+                    layerScales={canvasLayerScales}
+                    layerOrigins={canvasLayerOrigins}
+                    layerRotations={canvasLayerRotations}
+                    selectedMaskLayerId={selectedTarget === "mask" ? selectedLayerId : null}
+                    maskBrushMode={maskBrushMode}
+                  />
+                </div>
+              </section>
+            )}
           </div>
         </div>
         <EditorEditSidebar

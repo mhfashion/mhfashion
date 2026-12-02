@@ -94,3 +94,10 @@ Editor ၏ presentation flow ကို အောက်ပါအဆင့်သ�
 
 - လက်ရှိလုပ်ဆောင်ရမည့်အဆင့်မှာ **2D Mockup design နှင့် integration** ဖြစ်သည်။
 - လက်ရှိ Canvas implementation နှင့် current/legacy Mockup ကို မဖျက်ဘဲ အသစ်တည်ဆောက်မည့် 2D Mockup အတွက် parallel migration လမ်းကြောင်းကို အသုံးပြုမည်။
+
+### First 2D SVG template
+
+- `editor/assets/mockups/2d/garment-panels.svg` သည် Front, Back, Cap Front နှင့် Cap Back print areas ပါသော ပထမဆုံး reusable template ဖြစ်သည်။
+- Template ၏ `data-print-area`, `data-print-x`, `data-print-y`, `data-print-width`, `data-print-height` metadata များကို Editor placement contract အဖြစ် အသုံးပြုမည်။
+- R2 object key ကို `mockups/editor/templates/garment-panels.svg` အဖြစ် သတ်မှတ်ထားပြီး `NEXT_PUBLIC_R2_PUBLIC_URL` ရှိပါက Editor သည် R2 URL ကိုအသုံးပြုမည်။ မရှိသေးပါက `/editor/mockups/2d/garment-panels.svg` local fallback ကို အသုံးပြုမည်။
+- Existing `MockupArtwork` သည် Legacy Mockup အဖြစ် မပြောင်းလဲဘဲ ဆက်ရှိမည်။ Canvas menu မှ `2D SVG Mockup` ကိုဖွင့်သောအခါ SVG template နှင့် Canvas artwork ကို သီးခြား preview အဖြစ် အတူပြမည်။

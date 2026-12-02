@@ -84,3 +84,23 @@ Main Web App business logic၊ UI behavior နှင့် Editor feature implem
 
 - `git diff --check` နှင့် source grep ဖြင့် mask path fallback, eraser settings mapping, text update fields များကို စစ်ဆေးရန် ဆက်လုပ်နေသည်။
 - Full TypeScript/build/browser regression မစနိုင်သေးပါ။ Current sparse checkout တွင် `typescript` package နှင့် complete dependency installation မရှိသေးသောကြောင့် `node --test tests/canvas-shell.test.cjs` သည် ဆက်လက် blocker ဖြစ်နေသည်။
+
+## 2026-12-03 — First SVG 2D Mockup template ချိတ်ဆက်ခြင်း
+
+### ပြင်ထားသော files
+
+- `editor/assets/mockups/2d/garment-panels.svg`
+- `editor/src/components/Editor2DMockupTemplate.tsx`
+- `editor/src/components/KittlCanvas.tsx`
+- `apps/web/public/editor/mockups/2d/garment-panels.svg`
+
+### ပြင်ထားသော behavior
+
+- Front, Back, Cap Front နှင့် Cap Back panel လေးခုပါသော SVG template တစ်ခုဖန်တီးထားသည်။
+- Panel တစ်ခုချင်းစီတွင် `data-print-area` နှင့် print bounds metadata ပါရှိပြီး Canvas artwork ကို clip/scale လုပ်၍ printable area အတွင်း preview ပြသည်။
+- Canvas options menu မှ `2D SVG Mockup` ကိုဖွင့်နိုင်သည်။ ယင်းသည် လက်ရှိ Legacy Front/Back Mockup ကို မဖျက်ဘဲ parallel preview အဖြစ် ပြသည်။
+- `NEXT_PUBLIC_R2_PUBLIC_URL` သတ်မှတ်ထားပါက `mockups/editor/templates/garment-panels.svg` R2 object ကို ဖတ်မည်။ မသတ်မှတ်ရသေးပါက local public fallback ကို အသုံးပြုမည်။
+
+### R2 status
+
+Repository တွင် R2 public bucket convention နှင့် object key ကို ချိတ်ဆက်ပြီး local fallback ကို စမ်းသပ်နိုင်အောင် ထည့်ထားသည်။ လက်ရှိ sandbox တွင် Cloudflare R2 credentials သို့မဟုတ် `NEXT_PUBLIC_R2_PUBLIC_URL` မရှိသေးသောကြောင့် actual remote upload ကို မလုပ်နိုင်သေးပါ။ R2 credential/config ရရှိသည်နှင့် asset ကို `mockups/editor/templates/garment-panels.svg` သို့ upload လုပ်ရမည်။

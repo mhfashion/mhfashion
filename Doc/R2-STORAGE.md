@@ -55,6 +55,7 @@ mh-fashion-assets/
 ├── mockups/
 │   ├── product/<product-slug>/<look>.<webp|png|jpg>   ← catalogue photos (product page, cards)
 │   ├── editor/<garment-slug>/<look>.<webp|png|jpg>    ← editor panel photos (square, flat)
+│   ├── editor/templates/garment-panels.svg            ← Editor 2D SVG print-area template
 │   └── 3d/<product-slug>/<look>.<webp|png|jpg>        ← 3D renders (reserved, see 3.1d)
 ├── models/<product-slug>.glb                          ← 3D garment models
 ├── fonts/
@@ -73,6 +74,11 @@ mh-fashion-assets/
 The two mockup sets are separate on purpose: the catalogue shows a styled 4:5 photo, the editor
 panel shows one flat, straight-on garment in a square. Uploading a catalogue photo into the
 editor folder (or the other way round) makes the garment sit at the wrong scale.
+
+The Editor's first vector 2D template is uploaded at `mockups/editor/templates/garment-panels.svg`.
+It contains Front, Back, Cap Front and Cap Back panel groups with `data-print-area` and print-bound
+metadata. When `NEXT_PUBLIC_R2_PUBLIC_URL` is configured, the Editor loads that public R2 object;
+development builds keep `/editor/mockups/2d/garment-panels.svg` as a local fallback.
 
 ### 3.1 Catalogue mockups — `mockups/product/<product-slug>/<look>.webp`
 

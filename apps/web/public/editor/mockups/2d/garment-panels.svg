@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="780" viewBox="0 0 1400 780" role="img" aria-labelledby="title desc">
+  <title id="title">MH Fashion Garment Panels 2D Mockup Template</title>
+  <desc id="desc">Flat front, back, cap front and cap back printable panels. The data-print-area attributes are the Editor placement contract.</desc>
+  <defs>
+    <linearGradient id="garment" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7eaec"/><stop offset="1" stop-color="#bfc5c9"/></linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="8"/></filter>
+    <clipPath id="front-print-clip"><rect x="155" y="205" width="250" height="300" rx="4"/></clipPath>
+    <clipPath id="back-print-clip"><rect x="555" y="205" width="250" height="300" rx="4"/></clipPath>
+    <clipPath id="cap-front-print-clip"><path d="M1013 246 Q1100 190 1187 246 L1168 345 Q1100 385 1032 345Z"/></clipPath>
+    <clipPath id="cap-back-print-clip"><path d="M1015 510 Q1100 470 1185 510 L1168 585 Q1100 615 1032 585Z"/></clipPath>
+  </defs>
+  <rect width="1400" height="780" fill="#fafafa"/>
+  <g id="front-panel" data-panel="front" data-print-area="front" data-print-x="155" data-print-y="205" data-print-width="250" data-print-height="300">
+    <text x="280" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#545b61">FRONT</text>
+    <path d="M142 120 L205 82 L230 132 L330 132 L355 82 L418 120 L468 255 L405 282 L382 228 L382 610 L178 610 L178 228 L155 282 L92 255Z" fill="#8f979c" opacity=".28" filter="url(#softShadow)"/>
+    <path d="M142 110 L205 72 L230 122 L330 122 L355 72 L418 110 L468 245 L405 272 L382 218 L382 600 L178 600 L178 218 L155 272 L92 245Z" fill="url(#garment)" stroke="#899197" stroke-width="3"/>
+    <path d="M230 122 Q280 170 330 122" fill="none" stroke="#8a9298" stroke-width="3"/>
+    <rect x="155" y="205" width="250" height="300" rx="4" fill="#d4ff3f" fill-opacity=".10" stroke="#6c7680" stroke-width="2" stroke-dasharray="8 7"/>
+    <text x="280" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" fill="#66717a">PRINT AREA</text>
+  </g>
+  <g id="back-panel" data-panel="back" data-print-area="back" data-print-x="555" data-print-y="205" data-print-width="250" data-print-height="300">
+    <text x="680" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#545b61">BACK</text>
+    <path d="M542 110 L605 72 L630 122 L730 122 L755 72 L818 110 L868 245 L805 272 L782 218 L782 600 L578 600 L578 218 L555 272 L492 245Z" fill="#8f979c" opacity=".28" filter="url(#softShadow)"/>
+    <path d="M542 110 L605 72 L630 122 L730 122 L755 72 L818 110 L868 245 L805 272 L782 218 L782 600 L578 600 L578 218 L555 272 L492 245Z" fill="url(#garment)" stroke="#899197" stroke-width="3"/>
+    <path d="M630 122 Q680 170 730 122" fill="none" stroke="#8a9298" stroke-width="3"/>
+    <rect x="555" y="205" width="250" height="300" rx="4" fill="#d4ff3f" fill-opacity=".10" stroke="#6c7680" stroke-width="2" stroke-dasharray="8 7"/>
+    <text x="680" y="360" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" fill="#66717a">PRINT AREA</text>
+  </g>
+  <g id="cap-front-panel" data-panel="cap-front" data-print-area="cap-front" data-print-x="1013" data-print-y="190" data-print-width="174" data-print-height="195">
+    <text x="1100" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#545b61">CAP FRONT</text>
+    <path d="M1010 245 Q1100 165 1190 245 L1170 350 Q1100 395 1030 350Z" fill="url(#garment)" stroke="#899197" stroke-width="3"/>
+    <path d="M1030 350 Q1100 390 1170 350" fill="none" stroke="#899197" stroke-width="3"/>
+    <path d="M1013 246 Q1100 190 1187 246 L1168 345 Q1100 385 1032 345Z" fill="#d4ff3f" fill-opacity=".10" stroke="#6c7680" stroke-width="2" stroke-dasharray="8 7"/>
+  </g>
+  <g id="cap-back-panel" data-panel="cap-back" data-print-area="cap-back" data-print-x="1015" data-print-y="470" data-print-width="170" data-print-height="145">
+    <text x="1100" y="440" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#545b61">CAP BACK</text>
+    <path d="M1015 510 Q1100 465 1185 510 L1168 585 Q1100 615 1032 585Z" fill="url(#garment)" stroke="#899197" stroke-width="3"/>
+    <path d="M1015 510 Q1100 470 1185 510 L1168 585 Q1100 615 1032 585Z" fill="#d4ff3f" fill-opacity=".10" stroke="#6c7680" stroke-width="2" stroke-dasharray="8 7"/>
+  </g>
+  <g id="template-legend" font-family="system-ui, sans-serif" font-size="14" fill="#69747c">
+    <circle cx="42" cy="715" r="6" fill="#d4ff3f"/><text x="58" y="720">Printable design area</text>
+    <text x="42" y="752">Template key: mockups/editor/templates/garment-panels.svg</text>
+  </g>
+</svg>
