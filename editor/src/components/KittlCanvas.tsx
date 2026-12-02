@@ -2,20 +2,14 @@
 
 import { Grid2X2, Hand, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import MockupArtwork from "@/components/MockupArtwork";
 import Editor2DMockupTemplate from "@/components/Editor2DMockupTemplate";
+import Editor3DMockupPreview from "@/components/Editor3DMockupPreview";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import EditorEditSidebar from "@/components/EditorEditSidebar";
 import EditorAdjustmentsPanel from "@/components/EditorAdjustmentsPanel";
 import EditorLayersPanel from "@/components/EditorLayersPanel";
-import {
-  claimLargeArtworkTier,
-  getArtworkMaxEdgePx,
-  reconcileLargeArtworkTier,
-  releaseLargeArtworkTier,
-} from "@/lib/editor-artwork-tiers";
 import { PRINT_CANVAS_SPEC } from "@/lib/editor-canvas-spec";
 import { getFreeTransformResizeAnchor, getFreeTransformResizeFactors, rotateTransformPoint, snapEditorRotationDelta } from "@/lib/editor-transform";
 import type { TransformHandle } from "@/lib/editor-transform";
@@ -146,8 +140,6 @@ function editorToolCursor(tool: EditorTool) {
 }
 
 type PanStart = { pointerId: number; startX: number; startY: number; panX: number; panY: number };
-type MockupSide = "Front Mockup" | "Back Mockup";
-type WorkspaceNode = "Print canvas" | MockupSide;
 type Point = { x: number; y: number };
 type PenAnchorDrag = { pointerId: number; index: number; point: Point; corner: boolean };
 type PenEditDrag = { pointerId: number; layerId: string; pathIndex: number; index: number; kind: "anchor" | "handle-in" | "handle-out"; start: Point; origin: EditorPenAnchor };
@@ -156,8 +148,7 @@ type CanvasArtworkDrag = { pointerId: number; start: Point; origin: Record<strin
 type CanvasLayerTransformSnapshot = { scale: Point; offset: Point; rotation: number; pivot: Point };
 type CanvasLayerResizeDrag = { pointerId: number; pointerStart: Point; bounds: CanvasBounds; rotation: number; origin: Record<string, CanvasLayerTransformSnapshot>; handle: TransformHandle };
 type CanvasLayerRotateDrag = { pointerId: number; center: Point; startAngle: number; origin: Record<string, CanvasLayerTransformSnapshot> };
-type ActiveNodeDrag = { node: WorkspaceNode; pointerId: number; startX: number; startY: number; origin: Point };
-type Connector = { side: MockupSide; path: string; start: Point; end: Point };
+type ActiveNodeDrag = { node: "Print canvas"; pointerId: number; startX: number; startY: number; origin: Point };
 type ActiveArtworkStroke = {
   pointerId: number;
   layerId: string;
@@ -495,8 +486,10 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
   const [canvasLayerScales, setCanvasLayerScales] = useState<Record<string, Point>>({});
   const [canvasLayerRotations, setCanvasLayerRotations] = useState<Record<string, number>>({});
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(["layer-1"]);
-  const [mockups, setMockups] = useState<MockupSide[]>([]);
-  const [show2DMockup, setShow2DMockup] = useState(false);
+  const [nodePositions, setNodePositions] = useState<Record<"Print canvas", Point>>({ "Print canvas": { x: 0, y: 0 } });
+  const [draggingNode, setDraggingNode] = useState<"Print canvas" | null>(null);
+  const [show2DMockup, setShow2DMockup] = useState(true);
+  const [show3DMockup, setShow3DMockup] = useState(false);
   const [layers, setLayers] = useState<EditorArtworkLayer[]>(() => [createEditorArtworkLayer("layer-1", "Layer 1")]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>("layer-1");
   const [selectedTarget, setSelectedTarget] = useState<LayerEditTarget>("artwork");
@@ -515,10 +508,6 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
   const canvasUploadLayers = useMemo(
     () => layers.filter((layer) => layer.kind === "image"),
     [layers],
-  );
-  const visibleMockups = useMemo(
-    () => product === "Phone" ? mockups.filter((side) => side === "Front Mockup") : mockups,
-    [mockups, product],
   );
   const canvasLayerOrigins = useMemo(() => Object.fromEntries(layers.flatMap((layer) => {
     const bounds = layerCanvasBounds(layer);
@@ -576,20 +565,9 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
     if (!editSidebarOpen && window.matchMedia("(max-width: 767px)").matches) setLayersOpen(false);
     setEditSidebarOpen((open) => !open);
   }
-  const [largeArtworkTierOwner, setLargeArtworkTierOwner] = useState<MockupSide | null>(null);
-  const activeLargeArtworkTierOwner =
-    product === "Phone" && largeArtworkTierOwner === "Back Mockup" ? null : largeArtworkTierOwner;
-  const [nodePositions, setNodePositions] = useState<Record<WorkspaceNode, Point>>({
-    "Print canvas": { x: 0, y: 0 },
-    "Front Mockup": { x: 0, y: 0 },
-    "Back Mockup": { x: 0, y: 0 },
-  });
-  const [draggingNode, setDraggingNode] = useState<WorkspaceNode | null>(null);
-  const [connectors, setConnectors] = useState<Connector[]>([]);
   const viewportRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasNodeRef = useRef<HTMLCanvasElement>(null);
-  const mockupSurfaceRefs = useRef<Partial<Record<MockupSide, HTMLDivElement>>>({});
   const menuRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<PanStart | null>(null);
   const panGestureRef = useRef(false);
@@ -607,12 +585,6 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
   const canvasArtworkDragRef = useRef<CanvasArtworkDrag | null>(null);
   const canvasLayerResizeRef = useRef<CanvasLayerResizeDrag | null>(null);
   const canvasLayerRotateRef = useRef<CanvasLayerRotateDrag | null>(null);
-  const handleLargeTierRequested = useCallback((side: MockupSide) => {
-    setLargeArtworkTierOwner((current) => claimLargeArtworkTier(current, side));
-  }, []);
-  const handleArtworkDisplayedEdgeChange = useCallback((side: MockupSide, longestEdgePx: number) => {
-    setLargeArtworkTierOwner((current) => reconcileLargeArtworkTier(current, side, longestEdgePx));
-  }, []);
 
   useEffect(() => {
     const narrowViewport = window.matchMedia("(max-width: 767px)");
@@ -731,86 +703,6 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
     };
   }, [menuOpen]);
 
-  useEffect(() => {
-    const workspace = workspaceRef.current;
-    const canvas = canvasNodeRef.current;
-    if (!workspace || !canvas) return;
-
-    const updateConnectors = () => {
-      const workspaceRect = workspace.getBoundingClientRect();
-      const scale = Math.max(zoom, 0.01);
-      const toWorkspaceRect = (element: Element) => {
-        const rect = element.getBoundingClientRect();
-        const left = (rect.left - workspaceRect.left) / scale;
-        const top = (rect.top - workspaceRect.top) / scale;
-        const width = rect.width / scale;
-        const height = rect.height / scale;
-        return {
-          left,
-          right: left + width,
-          top,
-          bottom: top + height,
-          centerX: left + width / 2,
-          centerY: top + height / 2,
-        };
-      };
-      const canvasRect = toWorkspaceRect(canvas);
-      const next: Connector[] = [];
-
-      for (const side of visibleMockups) {
-        const surface = mockupSurfaceRefs.current[side];
-        if (!surface) continue;
-        const mockupRect = toWorkspaceRect(surface);
-        const deltaX = mockupRect.centerX - canvasRect.centerX;
-        const deltaY = mockupRect.centerY - canvasRect.centerY;
-        let start: Point;
-        let end: Point;
-        let control1: Point;
-        let control2: Point;
-
-        if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-          const direction = deltaX >= 0 ? 1 : -1;
-          start = { x: direction > 0 ? canvasRect.right : canvasRect.left, y: canvasRect.centerY };
-          end = { x: direction > 0 ? mockupRect.left : mockupRect.right, y: mockupRect.centerY };
-          const curve = Math.max(24, Math.abs(end.x - start.x) * 0.45);
-          control1 = { x: start.x + direction * curve, y: start.y };
-          control2 = { x: end.x - direction * curve, y: end.y };
-        } else {
-          const direction = deltaY >= 0 ? 1 : -1;
-          start = { x: canvasRect.centerX, y: direction > 0 ? canvasRect.bottom : canvasRect.top };
-          end = { x: mockupRect.centerX, y: direction > 0 ? mockupRect.top : mockupRect.bottom };
-          const curve = Math.max(24, Math.abs(end.y - start.y) * 0.45);
-          control1 = { x: start.x, y: start.y + direction * curve };
-          control2 = { x: end.x, y: end.y - direction * curve };
-        }
-
-        next.push({
-          side,
-          start,
-          end,
-          path: `M ${start.x} ${start.y} C ${control1.x} ${control1.y}, ${control2.x} ${control2.y}, ${end.x} ${end.y}`,
-        });
-      }
-
-      setConnectors((current) =>
-        current.length === next.length && current.every((connector, index) => connector.path === next[index]?.path)
-          ? current
-          : next,
-      );
-    };
-
-    const initialFrame = window.requestAnimationFrame(updateConnectors);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateConnectors);
-    [workspace, canvas, ...visibleMockups.map((side) => mockupSurfaceRefs.current[side]).filter(Boolean)].forEach((element) => {
-      if (element) observer?.observe(element);
-    });
-    window.addEventListener("resize", updateConnectors);
-    return () => {
-      window.cancelAnimationFrame(initialFrame);
-      observer?.disconnect();
-      window.removeEventListener("resize", updateConnectors);
-    };
-  }, [visibleMockups, nodePositions, pan, zoom]);
 
   function startPan(event: React.PointerEvent<HTMLDivElement>) {
     if (panStartRef.current || (event.pointerType === "touch" && !event.isPrimary)) return;
@@ -1820,7 +1712,7 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
           : "");
   }
 
-  function startNodeDrag(node: WorkspaceNode, event: React.PointerEvent<HTMLElement>) {
+  function startNodeDrag(node: "Print canvas", event: React.PointerEvent<HTMLElement>) {
     if (activeNodeDragRef.current || event.button !== 0 || !event.isPrimary) return;
     if (activeTool === "hand") return;
     if (event.target instanceof Element && event.target.closest("button, input, textarea, select")) return;
@@ -1859,19 +1751,6 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
     if (activeNodeDragRef.current?.pointerId !== event.pointerId) return;
     activeNodeDragRef.current = null;
     setDraggingNode(null);
-  }
-
-  function addMockup(side: MockupSide) {
-    if (product === "Phone" && side === "Back Mockup") return;
-    setMockups((current) => {
-      const sides = new Set([...current, side]);
-      return (["Front Mockup", "Back Mockup"] as const).filter((item) => sides.has(item));
-    });
-  }
-
-  function removeMockup(side: MockupSide) {
-    setMockups((current) => current.filter((item) => item !== side));
-    setLargeArtworkTierOwner((current) => releaseLargeArtworkTier(current, side));
   }
 
   function selectLayer(id: string, target: LayerEditTarget, multi = false) {
@@ -2182,15 +2061,6 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
               "--editor-inverse-zoom": 1 / zoom,
             } as React.CSSProperties}
           >
-            <svg className="pointer-events-none absolute inset-0 z-0 overflow-visible text-accent" width="100%" height="100%" aria-label="Canvas and mockup connections">
-              {connectors.map((connection) => (
-                <g key={connection.side}>
-                  <path d={connection.path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  <circle cx={connection.start.x} cy={connection.start.y} r="2.5" fill="currentColor" />
-                  <circle cx={connection.end.x} cy={connection.end.y} r="2.5" fill="currentColor" />
-                </g>
-              ))}
-            </svg>
             <section
               aria-label="Print canvas"
               onPointerDown={(event) => startNodeDrag("Print canvas", event)}
@@ -2459,95 +2329,24 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
                       </button>
                       <button
                         type="button"
-                        role="menuitem"
-                        aria-label="Add Front Mockup"
-                        title={visibleMockups.includes("Front Mockup") ? "Front Mockup is already attached" : "Attach the Front Mockup box"}
-                        disabled={visibleMockups.includes("Front Mockup")}
+                        role="menuitemcheckbox"
+                        aria-checked={show3DMockup}
+                        aria-label="Add 3D Mockup"
                         onClick={() => {
-                          addMockup("Front Mockup");
+                          setShow3DMockup((visible) => !visible);
                           setMenuOpen(false);
                         }}
-                        className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:text-text-faint md:h-5 [@media(pointer:coarse)]:h-10"
+                        className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent md:h-5 [@media(pointer:coarse)]:h-10"
                       >
                         <Plus size={11} aria-hidden="true" />
-                        <span>Front Mockup</span>
+                        <span>3D Mockup</span>
+                        <span className={`ml-auto h-2.5 w-2.5 rounded-sm border ${show3DMockup ? "border-accent bg-accent" : "border-border-light"}`} aria-hidden="true" />
                       </button>
-                      {product === "Phone" ? null : (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          aria-label="Add Back Mockup"
-                          title={visibleMockups.includes("Back Mockup") ? "Back Mockup is already attached" : "Attach the Back Mockup box"}
-                          disabled={visibleMockups.includes("Back Mockup")}
-                          onClick={() => {
-                            addMockup("Back Mockup");
-                            setMenuOpen(false);
-                          }}
-                          className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:text-text-faint md:h-5 [@media(pointer:coarse)]:h-10"
-                        >
-                          <Plus size={11} aria-hidden="true" />
-                          <span>Back Mockup</span>
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
               </div>
             </section>
-            {mockups.map((side) => (
-              <section
-                key={side}
-                aria-label={side}
-                hidden={product === "Phone" && side === "Back Mockup"}
-                onPointerDown={(event) => startNodeDrag(side, event)}
-                onPointerMove={moveNodeDrag}
-                onPointerUp={endNodeDrag}
-                onPointerCancel={endNodeDrag}
-                onLostPointerCapture={endNodeDrag}
-                className={`relative z-10 w-[min(18.25rem,78vw)] shrink-0 touch-pan-y select-none md:touch-none [@media(pointer:coarse)]:touch-pan-y ${draggingNode === side ? "cursor-grabbing" : "cursor-grab"}`}
-                style={{ transform: `translate(${nodePositions[side].x}px, ${nodePositions[side].y}px)` }}
-              >
-                <div data-node-drag-handle className="mb-2 flex h-11 touch-none items-center gap-2 text-xs font-medium text-text-secondary md:h-7 [@media(pointer:coarse)]:h-[calc(2.75rem*var(--editor-inverse-zoom))]">
-                  <span className="min-w-0 flex-1 truncate [@media(pointer:coarse)]:[font-size:calc(0.75rem*var(--editor-inverse-zoom))]">{side}</span>
-                  <button
-                    type="button"
-                    aria-label={`Close ${side}`}
-                    onClick={() => removeMockup(side)}
-                    className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-muted outline-none hover:bg-bg-surface hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent md:h-5 md:w-5 [@media(pointer:coarse)]:h-[calc(2.75rem*var(--editor-inverse-zoom))] [@media(pointer:coarse)]:w-[calc(2.75rem*var(--editor-inverse-zoom))]"
-                  >
-                    <X size={13} aria-hidden="true" className="[@media(pointer:coarse)]:[transform:scale(var(--editor-inverse-zoom))]" />
-                  </button>
-                </div>
-                <div
-                  ref={(element) => {
-                    if (element) mockupSurfaceRefs.current[side] = element;
-                    else delete mockupSurfaceRefs.current[side];
-                  }}
-                  className="relative aspect-square w-full border border-[#a58be8] bg-[#e6e7e9] shadow-[0_5px_18px_rgba(50,35,90,0.08)]"
-                >
-                  {showGrid && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0"
-                      style={{
-                        backgroundImage: "linear-gradient(to right, rgba(61, 132, 184, 0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(61, 132, 184, 0.4) 1px, transparent 1px)",
-                        backgroundSize: "10% 10%",
-                      }}
-                    />
-                  )}
-                  <MockupArtwork
-                    side={side}
-                    layers={mockupLayers}
-                    selectedMaskLayerId={selectedTarget === "mask" ? selectedLayerId : null}
-                    maskBrushMode={maskBrushMode}
-                    maxArtworkEdgePx={getArtworkMaxEdgePx(side, activeLargeArtworkTierOwner)}
-                    onLargeTierRequested={handleLargeTierRequested}
-                    onArtworkDisplayedEdgeChange={handleArtworkDisplayedEdgeChange}
-                    viewZoom={zoom}
-                  />
-                </div>
-              </section>
-            ))}
             {show2DMockup && (
               <section aria-label="2D SVG Mockup" className="relative z-10 w-[min(34rem,92vw)] shrink-0">
                 <div className="mb-2 flex h-11 items-center gap-2 text-xs font-medium text-text-secondary md:h-7">
@@ -2563,6 +2362,32 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
                 </div>
                 <div className="relative aspect-[1400/780] w-full overflow-hidden border border-[#a58be8] bg-[#fafafa] shadow-[0_5px_18px_rgba(50,35,90,0.08)]">
                   <Editor2DMockupTemplate
+                    layers={mockupLayers}
+                    layerOffsets={canvasLayerTransforms}
+                    layerScales={canvasLayerScales}
+                    layerOrigins={canvasLayerOrigins}
+                    layerRotations={canvasLayerRotations}
+                    selectedMaskLayerId={selectedTarget === "mask" ? selectedLayerId : null}
+                    maskBrushMode={maskBrushMode}
+                  />
+                </div>
+              </section>
+            )}
+            {show3DMockup && (
+              <section aria-label="3D Mockup" className="relative z-10 w-[min(28rem,86vw)] shrink-0">
+                <div className="mb-2 flex h-11 items-center gap-2 text-xs font-medium text-text-secondary md:h-7">
+                  <span className="min-w-0 flex-1 truncate">3D Mockup · synced from 2D SVG data</span>
+                  <button
+                    type="button"
+                    aria-label="Close 3D Mockup"
+                    onClick={() => setShow3DMockup(false)}
+                    className="flex h-11 w-11 items-center justify-center rounded-full text-text-muted outline-none hover:bg-bg-surface hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent md:h-5 md:w-5"
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="relative aspect-square w-full overflow-hidden border border-[#a58be8] bg-[#e6e7e9] shadow-[0_5px_18px_rgba(50,35,90,0.08)]">
+                  <Editor3DMockupPreview
                     layers={mockupLayers}
                     layerOffsets={canvasLayerTransforms}
                     layerScales={canvasLayerScales}

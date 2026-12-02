@@ -104,3 +104,23 @@ Main Web App business logic၊ UI behavior နှင့် Editor feature implem
 ### R2 status
 
 Repository တွင် R2 public bucket convention နှင့် object key ကို ချိတ်ဆက်ပြီး local fallback ကို စမ်းသပ်နိုင်အောင် ထည့်ထားသည်။ လက်ရှိ sandbox တွင် Cloudflare R2 credentials သို့မဟုတ် `NEXT_PUBLIC_R2_PUBLIC_URL` မရှိသေးသောကြောင့် actual remote upload ကို မလုပ်နိုင်သေးပါ။ R2 credential/config ရရှိသည်နှင့် asset ကို `mockups/editor/templates/garment-panels.svg` သို့ upload လုပ်ရမည်။
+
+## 2026-12-03 — Legacy Mockup ဖယ်ရှားခြင်းနှင့် 3D preview ချိတ်ဆက်ခြင်း
+
+### ပြင်ထားသော files
+
+- `editor/src/components/KittlCanvas.tsx`
+- `editor/src/components/Editor3DMockupPreview.tsx`
+- `editor/Plan/EDITOR_PLAN.md`
+
+### ပြင်ထားသော behavior
+
+- User ၏ latest instruction အရ Legacy `MockupArtwork` render block၊ Front/Back Mockup menu၊ mockup-specific state နှင့် Canvas-to-Legacy-Mockup connector logic များကို main Editor UI မှ ဖယ်ရှားထားသည်။ Canvas workspace dragging behavior ကို ဆက်လက်ထားသည်။
+- `2D SVG Mockup` သည် default အနေဖြင့် ပြသပြီး `garment-panels.svg` template ၏ print areas ထဲသို့ Canvas layers ကို clip/scale လုပ်၍ render ပြသည်။
+- `3D Mockup` toggle နှင့် closable preview panel ထည့်ထားသည်။ 3D preview သည် `Editor2DMockupTemplate` ကို reuse လုပ်ပြီး 2D mockup နှင့် တူညီသော layer data, transforms, mask state, rotations နှင့် template source ကို အသုံးပြုသည်။
+- လက်ရှိ 3D implementation သည် CSS perspective/rotateX/rotateY အခြေခံ connected 3D-style preview prototype ဖြစ်ပြီး GLB/GLTF renderer မဟုတ်သေးပါ။
+
+### Validation status
+
+- Legacy mockup identifiers နှင့် render references များကို source grep ဖြင့် ဖယ်ရှားပြီးဖြစ်သည်။
+- `git diff --check`, SVG metadata validation နှင့် existing regression test ကို ဆက်လက် run မည်။ Sparse checkout တွင် `typescript` package မရှိပါက test blocker အဖြစ် မှတ်တမ်းတင်မည်။

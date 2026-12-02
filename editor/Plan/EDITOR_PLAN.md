@@ -79,25 +79,27 @@ Editor ၏ presentation flow ကို အောက်ပါအဆင့်သ�
 
 ### 2D Mockup implementation rule
 
-- လက်ရှိရှိနေသော Mockup implementation ကို ချက်ချင်းမဖြုတ်ရ။ ၎င်းကို `Legacy Mockup` အဖြစ် ထိန်းသိမ်းထားပြီး migration နှင့် comparison အတွက် ဆက်လက်အသုံးပြုနိုင်ရမည်။
+- User ၏ latest instruction အရ လက်ရှိ `Legacy Mockup` implementation ကို Editor UI နှင့် Canvas orchestration မှ ဖယ်ရှားပြီးဖြစ်သည်။ `MockupArtwork.tsx` source ကို migration history/reference အဖြစ်သာ ထားနိုင်သော်လည်း main mockup flow တွင် မသုံးရ။
 - အသစ်တည်ဆောက်မည့် 2D Mockup သည် Canvas state မှ design output ကို သီးခြား preview layer အဖြစ် လက်ခံရမည်။ Canvas အတွင်းရှိ editor layer state ကို တိုက်ရိုက်ပြင်ဆင်ခြင်းမပြုရ။
-- User က အဟောင်း Mockup ကို ဖြုတ်ရန် အတိအလင်းညွှန်ကြားသည့်အချိန်မှသာ Legacy Mockup ကို ဖယ်ရှားမည်။ ထိုအချိန်မတိုင်မီ current Mockup fallback ကို မပျက်စေရ။
-- 2D Mockup နှင့် Legacy Mockup နှစ်မျိုးစလုံးအတွက် responsive desktop/mobile preview behavior နှင့် export boundary ကို Editor public contract မှတစ်ဆင့် သတ်မှတ်မည်။
+- SVG template metadata သည် printable surface ကို သတ်မှတ်ပြီး off-artboard layer များကို preview ထဲသို့ မထည့်ရ။
+- 2D Mockup ၏ responsive preview behavior နှင့် export boundary ကို Editor public contract မှတစ်ဆင့် သတ်မှတ်မည်။
 
-### 3D Mockup preparation rule
+### 3D Mockup implementation rule
 
-- 3D Mockup ကို 2D Mockup ပြီးနောက် သီးခြား phase အဖြစ် တည်ဆောက်မည်။ လက်ရှိ implementation တွင် 3D model/rendering dependency မထည့်သွင်းသေးရ။
+- 3D preview သည် `Editor2DMockupTemplate` ကို texture/content source အဖြစ် reuse လုပ်ပြီး 2D Mockup နှင့် တူညီသော layers, transforms, masks, rotations နှင့် template URL data ကို လက်ခံရမည်။
+- လက်ရှိ implementation သည် CSS perspective/rotateX/rotateY အခြေခံ 3D-style preview prototype ဖြစ်ပြီး GLB/GLTF product renderer မဟုတ်သေးပါ။
 - 3D Mockup သည် Canvas design snapshot/texture input ကို public mockup contract မှတစ်ဆင့်သာ လက်ခံရမည်။ Main Web App သည် 3D renderer internal state ကို တိုက်ရိုက်မသုံးရ။
 - 3D model format, artwork surface mapping, camera controls, lighting/material, performance fallback နှင့် export format များကို 2D Mockup requirements သတ်မှတ်ပြီးနောက် သီးခြားဆုံးဖြတ်မည်။
 
 ### Current phase
 
-- လက်ရှိလုပ်ဆောင်ရမည့်အဆင့်မှာ **2D Mockup design နှင့် integration** ဖြစ်သည်။
-- လက်ရှိ Canvas implementation နှင့် current/legacy Mockup ကို မဖျက်ဘဲ အသစ်တည်ဆောက်မည့် 2D Mockup အတွက် parallel migration လမ်းကြောင်းကို အသုံးပြုမည်။
+- လက်ရှိလုပ်ဆောင်ရမည့်အဆင့်မှာ **SVG 2D Mockup integration နှင့် connected 3D-style preview** ဖြစ်သည်။
+- Canvas ကို ဆက်လက် source of truth အဖြစ်ထားပြီး 2D နှင့် 3D preview နှစ်ခုစလုံးသည် တူညီသော `mockupLayers` နှင့် transform data ကို အသုံးပြုမည်။
 
 ### First 2D SVG template
 
 - `editor/assets/mockups/2d/garment-panels.svg` သည် Front, Back, Cap Front နှင့် Cap Back print areas ပါသော ပထမဆုံး reusable template ဖြစ်သည်။
 - Template ၏ `data-print-area`, `data-print-x`, `data-print-y`, `data-print-width`, `data-print-height` metadata များကို Editor placement contract အဖြစ် အသုံးပြုမည်။
 - R2 object key ကို `mockups/editor/templates/garment-panels.svg` အဖြစ် သတ်မှတ်ထားပြီး `NEXT_PUBLIC_R2_PUBLIC_URL` ရှိပါက Editor သည် R2 URL ကိုအသုံးပြုမည်။ မရှိသေးပါက `/editor/mockups/2d/garment-panels.svg` local fallback ကို အသုံးပြုမည်။
-- Existing `MockupArtwork` သည် Legacy Mockup အဖြစ် မပြောင်းလဲဘဲ ဆက်ရှိမည်။ Canvas menu မှ `2D SVG Mockup` ကိုဖွင့်သောအခါ SVG template နှင့် Canvas artwork ကို သီးခြား preview အဖြစ် အတူပြမည်။
+- Canvas menu တွင် `2D SVG Mockup` သည် default အနေဖြင့်ဖွင့်ထားပြီး `3D Mockup` ကို toggle လုပ်၍ connected preview အဖြစ် စမ်းသပ်နိုင်သည်။
+- `MockupArtwork` ၏ Front/Back menu, state, connector line နှင့် render block များကို main Editor UI မှ ဖယ်ရှားပြီးဖြစ်သည်။
