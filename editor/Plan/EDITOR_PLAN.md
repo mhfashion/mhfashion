@@ -62,3 +62,9 @@ Web/Desktop နှင့် Phone/Mobile သည် တစ်ခုတည်း�
 - The Text tool now hit-tests the text layer under the pointer, so clicking a visible text layer edits that layer instead of whichever layer was previously selected.
 - Inline text editing now uses the text model's wrapped-line metrics and preserves the caret at the end when reopening an existing layer.
 - `maskPaths` is a new model field and must be included in serialization/export and mask undo tests when the missing Editor integration files are connected.
+
+### Refinement and Text property completion
+
+- After a closed Pen cutout, selecting `Brush` or `Pencil` keeps the existing `maskPaths` and records new non-destructive mask strokes on the same photo layer.
+- `Eraser` is also non-destructive: it records a hide stroke on the mask using the eraser's size, hardness, opacity, flow, spacing, angle, and nib shape. Switching the foreground colour to white and painting with Brush/Pencil reveals the hidden pixels again.
+- Text Adjustments now exposes font family, size, colour, weight, style, alignment, letter spacing, line height, wrap width, text transform, decoration, and effect controls. These updates remain on the selected text layer and do not require retyping its content.

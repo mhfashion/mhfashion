@@ -1587,7 +1587,7 @@ export function setEditorLayerText(
 export function updateEditorLayerTextStyle(
   layers: EditorArtworkLayer[],
   layerId: string,
-  update: Partial<Pick<EditorTextContent, "fontSize" | "color" | "fontFamily" | "fontWeight" | "fontStyle" | "textAlign" | "underline" | "letterSpacing" | "lineHeight" | "textTransform" | "textEffect" | "effectColor" | "effectOffset" | "effectBlur" | "outlineWidth" | "textDecoration" | "decorationColor" | "decorationWidth" | "effects">>,
+  update: Partial<Pick<EditorTextContent, "fontSize" | "color" | "fontFamily" | "fontWeight" | "fontStyle" | "textAlign" | "underline" | "letterSpacing" | "wrapWidth" | "lineHeight" | "textTransform" | "textEffect" | "effectColor" | "effectOffset" | "effectBlur" | "outlineWidth" | "textDecoration" | "decorationColor" | "decorationWidth" | "effects">>,
 ): EditorArtworkLayer[] {
   return layers.map((layer) => {
     if (layer.id !== layerId || !layer.text) return layer;
@@ -1599,6 +1599,7 @@ export function updateEditorLayerTextStyle(
         effects: update.effects === undefined ? layer.text.effects : update.effects.map((effect) => ({ ...effect })),
         fontSize: update.fontSize === undefined ? layer.text.fontSize : Math.max(24, Math.min(260, update.fontSize)),
         letterSpacing: update.letterSpacing === undefined ? layer.text.letterSpacing : Math.max(-20, Math.min(80, update.letterSpacing)),
+        wrapWidth: update.wrapWidth === undefined ? layer.text.wrapWidth : Math.max(120, Math.min(2000, update.wrapWidth)),
         lineHeight: update.lineHeight === undefined ? layer.text.lineHeight : Math.max(0.7, Math.min(3, update.lineHeight)),
       },
     };
@@ -1672,7 +1673,7 @@ export function appendLayerMaskPath(
 ): EditorArtworkLayer[] {
   if (!d.trim()) return layers;
   return layers.map((layer) => layer.id === layerId && !layer.locked && layer.mask !== null
-    ? { ...layer, maskPaths: [...layer.maskPaths, { d, mode }] }
+    ? { ...layer, maskPaths: [...(layer.maskPaths ?? []), { d, mode }] }
     : layer);
 }
 

@@ -70,3 +70,17 @@ Main Web App business logic၊ UI behavior နှင့် Editor feature implem
 - Supporting Editor model/rendering files များကို `editor/src/lib/` နှင့် `editor/src/components/` အောက်တွင် restore လုပ်ပြီး source-level wiring ပြီးစီးထားသည်။
 - Full TypeScript/build test ကို မစနိုင်သေးပါ။ Current sparse environment တွင် `typescript` package နှင့် complete package installation မရှိသေးပါ။
 - `maskPaths` serialization/export integration နှင့် browser interaction regression tests များကို next validation step အဖြစ်ထားသည်။
+
+## 2026-12-03 — Pen cutout refinement နှင့် Text properties
+
+### ပြင်ထားသော behavior
+
+- Closed Pen cutout ပြီးနောက် Photo layer ပေါ်တွင် `Brush`/`Pencil`/`Eraser` ကိုရွေးလျှင် ရှိပြီးသား `maskPaths` များကို မဖျက်ဘဲ mask stroke အသစ်များအဖြစ် ဆက်လက်ပြင်နိုင်သည်။
+- `Eraser` သည် original photo pixels ကို မဖျက်ပါ။ Eraser ၏ nib size, hardness, opacity, flow, spacing, angle နှင့် shape ကို mask hide stroke အဖြစ်သိမ်းသည်။ Foreground colour ကို white သို့ပြောင်းပြီး Brush/Pencil ဖြင့် ဆေးသုတ်ပါက cutout အတွင်း photo ကို ပြန်ဖော်နိုင်သည်။
+- Legacy serialized layer တွင် `maskPaths` မပါသေးလျှင်လည်း Pen path append မလုပ်ခင် empty array fallback သုံးထားသည်။
+- Text Adjustments တွင် font family, font size, colour, weight, style, left/center/right alignment, letter spacing, line height, wrap width, text transform, decoration နှင့် effects များကို selected text layer ပေါ်တွင် တိုက်ရိုက် update လုပ်နိုင်သည်။
+
+### Validation status
+
+- `git diff --check` နှင့် source grep ဖြင့် mask path fallback, eraser settings mapping, text update fields များကို စစ်ဆေးရန် ဆက်လုပ်နေသည်။
+- Full TypeScript/build/browser regression မစနိုင်သေးပါ။ Current sparse checkout တွင် `typescript` package နှင့် complete dependency installation မရှိသေးသောကြောင့် `node --test tests/canvas-shell.test.cjs` သည် ဆက်လက် blocker ဖြစ်နေသည်။

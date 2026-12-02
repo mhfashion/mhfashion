@@ -1595,7 +1595,22 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
       return;
     }
     const tool = activeTool === "brush" || activeTool === "eraser" ? "brush" : "pen";
-    const brushSettings = activeTool === "brush" ? toolOptions.brush : activeTool === "eraser" ? toolOptions.eraser : toolOptions.pencil;
+    const brushSettings = activeTool === "brush"
+      ? toolOptions.brush
+      : activeTool === "eraser"
+        ? {
+            ...toolOptions.brush,
+            shape: toolOptions.eraser.shape,
+            size: toolOptions.eraser.size,
+            opacity: toolOptions.eraser.opacity / 100,
+            softness: 100 - toolOptions.eraser.hardness,
+            feather: 100 - toolOptions.eraser.hardness,
+            spacing: toolOptions.eraser.spacing,
+            flow: toolOptions.eraser.flow,
+            angle: toolOptions.eraser.angle,
+            roundness: toolOptions.eraser.roundness,
+          }
+        : toolOptions.pencil;
     const effectiveMaskBrushMode: MaskBrushMode = photoMaskTarget === "mask" && (activeTool === "eraser" || foregroundColor.toLowerCase() !== "#ffffff") ? "hide" : "reveal";
     if (photoMaskTarget === "mask") setMaskBrushMode(effectiveMaskBrushMode);
     const brushExtras = {
