@@ -68,3 +68,29 @@ Web/Desktop နှင့် Phone/Mobile သည် တစ်ခုတည်း�
 - After a closed Pen cutout, selecting `Brush` or `Pencil` keeps the existing `maskPaths` and records new non-destructive mask strokes on the same photo layer.
 - `Eraser` is also non-destructive: it records a hide stroke on the mask using the eraser's size, hardness, opacity, flow, spacing, angle, and nib shape. Switching the foreground colour to white and painting with Brush/Pencil reveals the hidden pixels again.
 - Text Adjustments now exposes font family, size, colour, weight, style, alignment, letter spacing, line height, wrap width, text transform, decoration, and effect controls. These updates remain on the selected text layer and do not require retyping its content.
+
+## Mockup architecture roadmap — Canvas / 2D Mockup / 3D Mockup
+
+Editor ၏ presentation flow ကို အောက်ပါအဆင့်သုံးဆင့်အဖြစ် တည်ဆောက်မည်။
+
+1. **Canvas** — လက်ရှိ artwork ပြုလုပ်သည့် main editing canvas ဖြစ်ပြီး layer, text, photo, mask, transform နှင့် design state တို့၏ source of truth အဖြစ် ဆက်လက်ထားမည်။
+2. **2D Mockup** — Canvas design ကို သတ်မှတ်ထားသော product/template surface ပေါ်တွင် 2D preview အဖြစ် ကြည့်နိုင်မည့် mockup အဆင့်ဖြစ်သည်။
+3. **3D Mockup** — နောက်တစ်ဆင့်တွင် Canvas design ကို 3D product model ပေါ်သို့ map လုပ်ပြီး rotate, zoom, pan နှင့် product view များဖြင့် ကြည့်နိုင်မည့် mockup အဆင့်ဖြစ်သည်။
+
+### 2D Mockup implementation rule
+
+- လက်ရှိရှိနေသော Mockup implementation ကို ချက်ချင်းမဖြုတ်ရ။ ၎င်းကို `Legacy Mockup` အဖြစ် ထိန်းသိမ်းထားပြီး migration နှင့် comparison အတွက် ဆက်လက်အသုံးပြုနိုင်ရမည်။
+- အသစ်တည်ဆောက်မည့် 2D Mockup သည် Canvas state မှ design output ကို သီးခြား preview layer အဖြစ် လက်ခံရမည်။ Canvas အတွင်းရှိ editor layer state ကို တိုက်ရိုက်ပြင်ဆင်ခြင်းမပြုရ။
+- User က အဟောင်း Mockup ကို ဖြုတ်ရန် အတိအလင်းညွှန်ကြားသည့်အချိန်မှသာ Legacy Mockup ကို ဖယ်ရှားမည်။ ထိုအချိန်မတိုင်မီ current Mockup fallback ကို မပျက်စေရ။
+- 2D Mockup နှင့် Legacy Mockup နှစ်မျိုးစလုံးအတွက် responsive desktop/mobile preview behavior နှင့် export boundary ကို Editor public contract မှတစ်ဆင့် သတ်မှတ်မည်။
+
+### 3D Mockup preparation rule
+
+- 3D Mockup ကို 2D Mockup ပြီးနောက် သီးခြား phase အဖြစ် တည်ဆောက်မည်။ လက်ရှိ implementation တွင် 3D model/rendering dependency မထည့်သွင်းသေးရ။
+- 3D Mockup သည် Canvas design snapshot/texture input ကို public mockup contract မှတစ်ဆင့်သာ လက်ခံရမည်။ Main Web App သည် 3D renderer internal state ကို တိုက်ရိုက်မသုံးရ။
+- 3D model format, artwork surface mapping, camera controls, lighting/material, performance fallback နှင့် export format များကို 2D Mockup requirements သတ်မှတ်ပြီးနောက် သီးခြားဆုံးဖြတ်မည်။
+
+### Current phase
+
+- လက်ရှိလုပ်ဆောင်ရမည့်အဆင့်မှာ **2D Mockup design နှင့် integration** ဖြစ်သည်။
+- လက်ရှိ Canvas implementation နှင့် current/legacy Mockup ကို မဖျက်ဘဲ အသစ်တည်ဆောက်မည့် 2D Mockup အတွက် parallel migration လမ်းကြောင်းကို အသုံးပြုမည်။
