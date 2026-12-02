@@ -20,6 +20,7 @@ import { getFreeTransformResizeAnchor, getFreeTransformResizeFactors, rotateTran
 import type { TransformHandle } from "@/lib/editor-transform";
 import {
   addLayerMask,
+  appendLayerMaskPath,
   appendLayerErasure,
   appendEditorShapePaths,
   appendLayerStroke,
@@ -36,6 +37,8 @@ import {
   duplicateEditorLayer,
   editorGradientFromToolSettings,
   editorTextCanvasBounds,
+  editorTextLines,
+  editorTextMetrics,
   EDITOR_TEXT_FONT_FAMILY,
   groupEditorLayers,
   linkEditorLayers,
@@ -103,7 +106,7 @@ const TEXT_EDIT_BOX_WIDTH = 900;
 // Tools that paint onto a layer. Photo layers route raster-like edits through a
 // non-destructive mask; vector construction tools remain unavailable on photos.
 const DRAWING_TOOLS: EditorTool[] = ["brush", "pencil", "pen", "shape", "gradient", "eraser"];
-const PHOTO_MASK_TOOLS: EditorTool[] = ["brush", "pencil", "eraser"];
+const PHOTO_MASK_TOOLS: EditorTool[] = ["brush", "pencil", "pen", "eraser"];
 
 // Inline SVG paths for the double-headed arrows shown while hovering a resize handle.
 // Each path is centred on the handle and points along that handle's own axis: corners use
@@ -300,6 +303,15 @@ function ArtworkOverlay({
 }) {
   const editingText = editingTextLayer?.text ?? null;
   const [hoveredHandle, setHoveredHandle] = useState<string | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  const editingTextLayerIdForCaret = editingTextLayer?.id ?? null;
+  useEffect(() => {
+    if (!editingTextLayerIdForCaret) return;
+    const element = textAreaRef.current;
+    if (!element) return;
+    const end = element.value.length;
+    element.setSelectionRange(end, end);
+  }, [editingTextLayerIdForCaret]);
   // Free-transform handles keep a constant on-screen size (like Kittl/Photoshop) even though
   // the artwork SVG is drawn in a 1000x1200 unit space that is scaled to fit its container.
   const svgRef = useRef<SVGSVGElement>(null);
@@ -347,14 +359,20 @@ function ArtworkOverlay({
           layerOrigins={layerOrigins}
           layerRotations={layerRotations}
         />
-        {editingText && (
+        {editingText && (() => {
+          const lines = editorTextLines(editingText).length;
+          const lineHeight = editingText.fontSize * (editingText.lineHeight ?? 1.2);
+          const editorBoxWidth = editingText.wrapWidth ?? TEXT_EDIT_BOX_WIDTH;
+          const { ascent, descent } = editorTextMetrics(editingText);
+          const editorTop = editingText.y - ascent - ((lineHeight - (ascent + descent)) / 2);
+          return (
           // Typing goes straight onto the print canvas: the focused field shares the
           // layer's font size and centre, so the caret sits where the text is drawn.
           <foreignObject
-            x={editingText.x - TEXT_EDIT_BOX_WIDTH / 2}
-            y={editingText.y - editingText.fontSize - 72}
-            width={TEXT_EDIT_BOX_WIDTH}
-            height={editingText.value.split("\n").length * editingText.fontSize * (editingText.lineHeight ?? 1.2) + 72}
+            x={editingText.x - editorBoxWidth / 2}
+            y={editorTop - 40}
+            width={editorBoxWidth}
+            height={lines * lineHeight + 52}
             pointerEvents="auto"
             data-editor-text-editor="true"
           >
@@ -368,21 +386,25 @@ function ArtworkOverlay({
                 </label>
               </div>
               <textarea
+                ref={textAreaRef}
                 autoFocus
                 value={editingText.value}
                 aria-label="Type text on the canvas"
                 placeholder="Type your text"
-                rows={editingText.value.split("\n").length}
                 onChange={(event) => onEditingTextChange?.(event.target.value)}
-                onBlur={() => onEditingTextCommit?.()}
+                onBlur={(event) => {
+                  const next = event.relatedTarget;
+                  if (next instanceof Node && event.currentTarget.closest("[data-editor-text-editor]")?.contains(next)) return;
+                  onEditingTextCommit?.();
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") event.currentTarget.blur();
                 }}
                 onPointerDown={(event) => event.stopPropagation()}
                 className="w-full resize-none border-0 bg-transparent outline-none placeholder:text-[#9aa0a6]"
                 style={{
-                  height: `${editingText.value.split("\n").length * editingText.fontSize * (editingText.lineHeight ?? 1.2) + 8}px`,
-                  lineHeight: `${editingText.fontSize * (editingText.lineHeight ?? 1.2)}px`,
+                  height: `${lines * lineHeight + 4}px`,
+                  lineHeight: `${lineHeight}px`,
                   fontSize: `${editingText.fontSize}px`,
                   color: editingText.color,
                   caretColor: editingText.color,
@@ -398,7 +420,8 @@ function ArtworkOverlay({
               />
             </div>
           </foreignObject>
-        )}
+          );
+        })()}
       </g>
       {moveEnabled && <rect x="0" y="0" width="1000" height="1200" fill="transparent" onPointerDown={onMoveStart} className="pointer-events-auto cursor-move touch-none" aria-label="Move canvas artwork" />}
       {selectedLayerIds.length > 0 && selectionBounds && !editingText && !drawingStroke && (
@@ -1152,6 +1175,25 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
     }
     const penPath: EditorPenPath = { anchors: penAnchors, closed: close };
     const pathData = editorPenPathData(penPath);
+    if (selectedLayer.kind === "image") {
+      if (!close) {
+        setToolNotice("Close the Pen path to create a photo cutout. Open paths cannot change photo visibility.");
+        setPenAnchors([]);
+        setPenHoverPoint(null);
+        setPenHoverCloseTarget(false);
+        return;
+      }
+      rememberLayerSnapshot();
+      setLayers((current) => appendLayerMaskPath(current, selectedLayer.id, pathData, "hide"));
+      setSelectedTarget("mask");
+      setPenAnchors([]);
+      setPenHoverPoint(null);
+      setPenHoverCloseTarget(false);
+      setEditingPenPathLayerId(null);
+      setEditingPenPathIndex(null);
+      setToolNotice(`Photo cutout added to ${selectedLayer.name}. Paint the mask with Brush/Pencil, or use Eraser to hide more.`);
+      return;
+    }
     rememberLayerSnapshot();
     setLayers((current) => appendEditorShapePaths(current, selectedLayer.id, [
       { d: pathData, fill: close ? foregroundColor : "none", stroke: foregroundColor, strokeWidth: toolOptions.pen.width, penPath },
@@ -1449,6 +1491,28 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
     removePenNode(editingPenPathLayerId, editingPenPathIndex ?? 0, selectedPenAnchorIndex);
   }
 
+  function textLayerAtCanvasPoint(point: Point): EditorArtworkLayer | null {
+    for (const layer of [...layers].reverse()) {
+      if (!layer.visible || layer.kind !== "text" || !layer.text) continue;
+      const bounds = layerCanvasBounds(layer);
+      if (!bounds) continue;
+      const offset = canvasLayerTransforms[layer.id] ?? { x: 0, y: 0 };
+      const scale = canvasLayerScales[layer.id] ?? { x: 1, y: 1 };
+      const pivot = canvasLayerOrigins[layer.id] ?? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      const rotation = (canvasLayerRotations[layer.id] ?? 0) * Math.PI / 180;
+      const translatedX = point.x * 1000 - offset.x - pivot.x;
+      const translatedY = point.y * 1200 - offset.y - pivot.y;
+      const rotatedX = translatedX * Math.cos(rotation) + translatedY * Math.sin(rotation);
+      const rotatedY = -translatedX * Math.sin(rotation) + translatedY * Math.cos(rotation);
+      const local = {
+        x: pivot.x + rotatedX / Math.max(0.001, scale.x),
+        y: pivot.y + rotatedY / Math.max(0.001, scale.y),
+      };
+      if (local.x >= bounds.x && local.x <= bounds.x + bounds.width && local.y >= bounds.y && local.y <= bounds.y + bounds.height) return layer;
+    }
+    return null;
+  }
+
   function startArtworkStroke(event: React.PointerEvent<HTMLCanvasElement>) {
     if (activeArtworkStrokeRef.current || event.button !== 0 || !event.isPrimary || isCanvasEdgeGesture(event.clientX, event.clientY)) return;
     if (activeTool === "move" || activeTool === "hand") return;
@@ -1485,6 +1549,18 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
     if (activeTool === "text") {
       event.preventDefault();
       event.stopPropagation();
+      const hitLayer = textLayerAtCanvasPoint(point);
+      if (hitLayer) {
+        if (hitLayer.locked) {
+          setToolNotice("Unlock this text layer before editing its text.");
+          return;
+        }
+        setSelectedLayerId(hitLayer.id);
+        setSelectedLayerIds([hitLayer.id]);
+        setSelectedTarget("artwork");
+        setEditingTextLayerId(hitLayer.id);
+        return;
+      }
       const selected = layers.find((layer) => layer.id === selectedLayerId);
       // Photoshop rule: typing on an existing text layer edits that layer in place
       // and never spawns another one. A new text layer is created only when the

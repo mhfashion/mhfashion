@@ -42,3 +42,31 @@ Main Web App business logic၊ UI behavior နှင့် Editor feature implem
 - `grep` ဖြင့် tool constants နှင့် photo pointer/tool-selection branches ရှိနေကြောင်း စစ်ဆေးပြီးဖြစ်သည်။
 - `node --test tests/canvas-shell.test.cjs` ကို ယခု checkout တွင် `typescript` package မရှိခြင်းနှင့် missing Editor imports များကြောင့် မအောင်မြင်သေးပါ။
 - Full runtime/build validation မလုပ်နိုင်သေးသောကြောင့် Photo mask rendering ကို source-level implementation အဖြစ်သာ မှတ်တမ်းတင်ထားသည်။
+
+## 2026-12-02 — Photo Pen cutout နှင့် Text selection ပြင်ဆင်ခြင်း
+
+### ပြင်ထားသော files
+
+- `editor/src/components/KittlCanvas.tsx`
+- `editor/src/components/EditorArtworkLayers.tsx`
+- `editor/src/lib/editor-layers.ts`
+
+### Photo Pen cutout
+
+- Photo layer ပေါ်တွင် `Pen` tool ကို ခွင့်ပြုထားသည်။
+- Closed Pen path ပြီးဆုံးသည့်အခါ `maskPaths` ထဲသို့ filled SVG path အဖြစ်သိမ်းပြီး mask ထဲတွင် black hide region အဖြစ် render လုပ်သည်။ ထို့ကြောင့် path အတွင်းရှိ မလိုသော photo အပိုင်းကို source image မဖျက်ဘဲ ဖျောက်နိုင်သည်။
+- Open path ကို cutout မလုပ်ဘဲ path ကို close လုပ်ရန် notice ပြသည်။
+- `maskPaths` ကို duplicate layer တွင်လည်း copy လုပ်ပြီး legacy layer data အတွက် renderer fallback ထည့်ထားသည်။
+
+### Text selection/editing
+
+- Text tool ဖြင့် canvas ပေါ်က pointer အောက်ရှိ text layer ကို hit-test လုပ်ပြီး တိုက်ရိုက် edit mode ဝင်နိုင်သည်။
+- Existing text layer ပြန်ဖွင့်ချိန် caret ကို text အဆုံးသို့ထားသည်။
+- Text editor height/line count ကို newline count တစ်ခုတည်းမသုံးဘဲ model ရဲ့ wrapped text metrics ဖြင့်တွက်ထားသည်။
+- Editor controls ထဲက font/color ကိုနှိပ်သောအခါ text editor မပိတ်စေရန် related-target guard ထည့်ထားသည်။
+
+### Validation status
+
+- Supporting Editor model/rendering files များကို `editor/src/lib/` နှင့် `editor/src/components/` အောက်တွင် restore လုပ်ပြီး source-level wiring ပြီးစီးထားသည်။
+- Full TypeScript/build test ကို မစနိုင်သေးပါ။ Current sparse environment တွင် `typescript` package နှင့် complete package installation မရှိသေးပါ။
+- `maskPaths` serialization/export integration နှင့် browser interaction regression tests များကို next validation step အဖြစ်ထားသည်။

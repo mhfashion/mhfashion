@@ -54,3 +54,11 @@ Web/Desktop နှင့် Phone/Mobile သည် တစ်ခုတည်း�
 
 - Photo Brush/Pencil/Eraser routing to a non-destructive mask: started in `editor/src/components/KittlCanvas.tsx`.
 - Full raster mask rendering, mask disable/invert/apply/delete, nested groups, and group-aware hit testing: pending restoration of the missing Editor model/engine modules.
+
+### New implementation detail — Pen cutout and Text selection
+
+- A closed `Pen` path on a photo is stored as a filled `maskPaths` entry and rendered inside the SVG luminance mask. The selected closed region is hidden without changing the original image source.
+- An open Pen path on a photo is rejected as a cutout because it has no unambiguous filled region; the user must close the path first.
+- The Text tool now hit-tests the text layer under the pointer, so clicking a visible text layer edits that layer instead of whichever layer was previously selected.
+- Inline text editing now uses the text model's wrapped-line metrics and preserves the caret at the end when reopening an existing layer.
+- `maskPaths` is a new model field and must be included in serialization/export and mask undo tests when the missing Editor integration files are connected.
