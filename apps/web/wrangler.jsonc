@@ -13,7 +13,8 @@
   },
   // Product artwork is uploaded by the authenticated admin route into this private R2 bucket.
   "r2_buckets": [
-    { "binding": "MH_FASHION_ASSETS", "bucket_name": "mh-fashion-assets" }
+    { "binding": "MH_FASHION_ASSETS", "bucket_name": "mh-fashion-assets" },
+    { "binding": "MH_FASHION_PRIVATE", "bucket_name": "mh-fashion-assets" }
   ]
   // A durable rate-limit counter (Plan §16 P1-9). Create the namespace with
   // `npx wrangler kv namespace create mh-fashion-rate-limit`, then add:

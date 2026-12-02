@@ -74,6 +74,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Editor asset update (2026-12-03):** The `mh-fashion-assets` R2 bucket now has empty-prefix markers for `photos/` and `patterns/` (R2 uses object prefixes rather than physical directories). The catalogue listing ignores those `.folder` markers, while `EditorEditSidebar` already exposes dedicated Photos and Patterns rails backed by `/api/assets/photos` and `/api/assets/patterns`; licensed photo catalogue entries and SVG pattern entries replace the built-in placeholders when available.
 
+**Photo visibility fix (2026-12-03):** Flat objects uploaded directly as `photos/photo.png` or `photos/Photo 1.png` do not satisfy the catalogue contract. Those live objects were preserved and copied into `photos/photo/<file>`, `photos/photo-1/<file>` with `meta.json`, thumbnail, and owner-uploaded licence records; `catalog/photos.json` was rebuilt. `MH_FASHION_PRIVATE` is now bound to the same R2 bucket for the current catalogue snapshot architecture, while public object URLs remain controlled by `NEXT_PUBLIC_R2_PUBLIC_URL`.
+
 ---
 
 ## 1. Overview

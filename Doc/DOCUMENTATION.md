@@ -16,6 +16,15 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-03 — Make the uploaded R2 Photos visible in the Editor
+
+- The live bucket inspection found `photos/Photo 1.png` and `photos/photo.png` as flat objects. The Photos catalogue intentionally refused them because it requires a slug folder, `meta.json`, a thumbnail, and an owner/licence record; the Editor therefore stayed on its placeholder library.
+- Preserved the original objects and copied them into valid catalogue folders: `photos/photo/photo.png`, `photos/photo/thumb.webp`, `photos/photo/meta.json`, and the matching `photo-1` set. Added owner-uploaded licence records under `licences/photos/<slug>/owner-uploaded.pdf` and rebuilt `catalog/photos.json` with both items.
+- Added the `MH_FASHION_PRIVATE` binding to the Worker config, pointing to the current `mh-fashion-assets` bucket so the `/api/assets/photos` route can read the catalogue snapshot. Public image URLs still use `NEXT_PUBLIC_R2_PUBLIC_URL`.
+- The Editor Photos loader and sidebar now receive the two catalogue entries and replace the placeholder cards once the deployed Worker serves the updated snapshot.
+
+The original flat objects are retained for safety. Future uploads should use `photos/<slug>/photo.<ext>`, `thumb.webp`, and `meta.json`; a direct upload to the prefix alone will be reported as an old/invalid layout rather than silently shown.
+
 ### 2026-12-03 — R2 Photos/Patterns prefixes connected to the Editor sidebar
 
 - Created the `photos/.folder` and `patterns/.folder` zero-byte prefix markers in the live `mh-fashion-assets` R2 bucket. R2 does not store physical directories; these markers keep the empty prefixes visible until the first real asset is uploaded.
