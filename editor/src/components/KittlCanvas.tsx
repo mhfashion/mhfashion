@@ -2350,7 +2350,7 @@ export default function KittlCanvas({ product }: { product: EditorProduct }) {
             {show2DMockup && (
               <section aria-label="2D SVG Mockup" className="relative z-10 w-[min(34rem,92vw)] shrink-0">
                 <div className="mb-2 flex h-11 items-center gap-2 text-xs font-medium text-text-secondary md:h-7">
-                  <span className="min-w-0 flex-1 truncate">2D SVG Mockup · garment panels</span>
+                  <span className="min-w-0 flex-1 truncate">2D SVG Mockup · T-shirt pattern</span>
                   <button
                     type="button"
                     aria-label="Close 2D SVG Mockup"

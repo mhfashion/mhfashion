@@ -87,7 +87,7 @@ Editor ၏ presentation flow ကို အောက်ပါအဆင့်သ�
 ### 3D Mockup implementation rule
 
 - 3D preview သည် `Editor2DMockupTemplate` ကို texture/content source အဖြစ် reuse လုပ်ပြီး 2D Mockup နှင့် တူညီသော layers, transforms, masks, rotations နှင့် template URL data ကို လက်ခံရမည်။
-- လက်ရှိ implementation သည် CSS perspective/rotateX/rotateY အခြေခံ 3D-style preview prototype ဖြစ်ပြီး GLB/GLTF product renderer မဟုတ်သေးပါ။
+- လက်ရှိ implementation သည် supplied T-shirt SVG ၏ front/back artwork data ကို shirt-shaped SVG faces နှစ်ဖက်ပေါ်တွင် clip လုပ်ပြီး CSS perspective/rotateX/rotateY ဖြင့် ပြသသော 3D-style preview prototype ဖြစ်သည်။ GLB/GLTF product renderer မဟုတ်သေးပါ။
 - 3D Mockup သည် Canvas design snapshot/texture input ကို public mockup contract မှတစ်ဆင့်သာ လက်ခံရမည်။ Main Web App သည် 3D renderer internal state ကို တိုက်ရိုက်မသုံးရ။
 - 3D model format, artwork surface mapping, camera controls, lighting/material, performance fallback နှင့် export format များကို 2D Mockup requirements သတ်မှတ်ပြီးနောက် သီးခြားဆုံးဖြတ်မည်။
 
@@ -96,10 +96,10 @@ Editor ၏ presentation flow ကို အောက်ပါအဆင့်သ�
 - လက်ရှိလုပ်ဆောင်ရမည့်အဆင့်မှာ **SVG 2D Mockup integration နှင့် connected 3D-style preview** ဖြစ်သည်။
 - Canvas ကို ဆက်လက် source of truth အဖြစ်ထားပြီး 2D နှင့် 3D preview နှစ်ခုစလုံးသည် တူညီသော `mockupLayers` နှင့် transform data ကို အသုံးပြုမည်။
 
-### First 2D SVG template
+### Active T-shirt SVG template
 
-- `editor/assets/mockups/2d/garment-panels.svg` သည် Front, Back, Cap Front နှင့် Cap Back print areas ပါသော ပထမဆုံး reusable template ဖြစ်သည်။
-- Template ၏ `data-print-area`, `data-print-x`, `data-print-y`, `data-print-width`, `data-print-height` metadata များကို Editor placement contract အဖြစ် အသုံးပြုမည်။
-- R2 object key ကို `mockups/editor/templates/garment-panels.svg` အဖြစ် သတ်မှတ်ထားပြီး `NEXT_PUBLIC_R2_PUBLIC_URL` ရှိပါက Editor သည် R2 URL ကိုအသုံးပြုမည်။ မရှိသေးပါက `/editor/mockups/2d/garment-panels.svg` local fallback ကို အသုံးပြုမည်။
+- `editor/assets/mockups/2d/tshirtpatten.svg` သည် user ပေးထားသော 3000 × 3500 T-shirt pattern ဖြစ်ပြီး lower half ရှိ Front/Back T-shirt paths နှစ်ခုအတွက် printable chest areas ကို Editor က သတ်မှတ်ထားသည်။
+- R2 object key ကို `mockups/editor/templates/tshirtpatten.svg` အဖြစ် သတ်မှတ်ထားပြီး `NEXT_PUBLIC_R2_PUBLIC_URL` ရှိပါက Editor သည် R2 URL ကိုအသုံးပြုမည်။ မရှိသေးပါက `/editor/mockups/2d/tshirtpatten.svg` local fallback ကို အသုံးပြုမည်။
+- `garment-panels.svg` ကို general/previous flat template အဖြစ် repository တွင်ထားသော်လည်း active Editor mockup source မဟုတ်တော့ပါ။
 - Canvas menu တွင် `2D SVG Mockup` သည် default အနေဖြင့်ဖွင့်ထားပြီး `3D Mockup` ကို toggle လုပ်၍ connected preview အဖြစ် စမ်းသပ်နိုင်သည်။
 - `MockupArtwork` ၏ Front/Back menu, state, connector line နှင့် render block များကို main Editor UI မှ ဖယ်ရှားပြီးဖြစ်သည်။

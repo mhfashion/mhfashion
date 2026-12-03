@@ -56,6 +56,7 @@ mh-fashion-assets/
 │   ├── product/<product-slug>/<look>.<webp|png|jpg>   ← catalogue photos (product page, cards)
 │   ├── editor/<garment-slug>/<look>.<webp|png|jpg>    ← editor panel photos (square, flat)
 │   ├── editor/templates/garment-panels.svg            ← Editor 2D SVG print-area template
+│   ├── editor/templates/tshirtpatten.svg              ← Editor T-shirt SVG template
 │   └── 3d/<product-slug>/<look>.<webp|png|jpg>        ← 3D renders (reserved, see 3.1d)
 ├── models/<product-slug>.glb                          ← 3D garment models
 ├── fonts/
@@ -79,6 +80,8 @@ The Editor's first vector 2D template is uploaded at `mockups/editor/templates/g
 It contains Front, Back, Cap Front and Cap Back panel groups with `data-print-area` and print-bound
 metadata. When `NEXT_PUBLIC_R2_PUBLIC_URL` is configured, the Editor loads that public R2 object;
 development builds keep `/editor/mockups/2d/garment-panels.svg` as a local fallback.
+
+The active T-shirt mockup template is `mockups/editor/templates/tshirtpatten.svg`. It is the supplied 3000 x 3500 SVG pattern with front and back T-shirt paths in the lower half of the artwork. The Editor maps the printable chest areas to those two paths and keeps `/editor/mockups/2d/tshirtpatten.svg` as the local fallback when the public R2 origin is not configured.
 
 ### 3.1 Catalogue mockups — `mockups/product/<product-slug>/<look>.webp`
 

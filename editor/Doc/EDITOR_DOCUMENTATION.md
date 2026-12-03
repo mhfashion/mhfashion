@@ -124,3 +124,26 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 
 - Legacy mockup identifiers နှင့် render references များကို source grep ဖြင့် ဖယ်ရှားပြီးဖြစ်သည်။
 - `git diff --check`, SVG metadata validation နှင့် existing regression test ကို ဆက်လက် run မည်။ Sparse checkout တွင် `typescript` package မရှိပါက test blocker အဖြစ် မှတ်တမ်းတင်မည်။
+
+## 2026-12-04 — User-provided T-shirt SVG နှင့် shirt-shaped 3D mockup
+
+### ပြင်ထားသော files
+
+- `editor/assets/mockups/2d/tshirtpatten.svg`
+- `apps/web/public/editor/mockups/2d/tshirtpatten.svg`
+- `editor/src/components/Editor2DMockupTemplate.tsx`
+- `editor/src/components/Editor3DMockupPreview.tsx`
+- `editor/Plan/EDITOR_PLAN.md`
+- `Doc/R2-STORAGE.md`
+
+### ပြင်ထားသော behavior
+
+- Active R2 template key ကို `mockups/editor/templates/tshirtpatten.svg` သို့ ပြောင်းထားသည်။ `NEXT_PUBLIC_R2_PUBLIC_URL` မရှိပါက local fallback သည် `/editor/mockups/2d/tshirtpatten.svg` ဖြစ်သည်။
+- User ပေးထားသော SVG ၏ `viewBox="0 0 3000 3500"` နှင့် lower front/back T-shirt paths များအပေါ်တွင် 2D artwork print areas နှစ်ခု map လုပ်ထားသည်။
+- 3D preview သည် အရင် generic rectangular card မဟုတ်တော့ဘဲ shirt silhouette, front/back faces, fabric shading, neck/seam lines နှင့် perspective rotation/tilt controls ပါသော CSS/SVG T-shirt prototype ဖြစ်သည်။
+- 3D T-shirt ၏ front/back artwork နှစ်ဖက်စလုံးသည် 2D mockup နှင့် တူညီသော `layers`, transforms, rotations နှင့် mask data ကို အသုံးပြုသည်။
+
+### Implementation boundary
+
+- လက်ရှိ 3D သည် production GLB/GLTF cloth simulation မဟုတ်သေးပါ။ User ပေးထားသော SVG template ကို source silhouette/print mapping အဖြစ်သုံးထားသော interactive 3D-style preview ဖြစ်သည်။
+- နောက်တစ်ဆင့်တွင် actual GLB model ရရှိပါက print-area node သို့ artwork texture projection နှင့် model-based camera/lighting ကို ဆက်လက်ချိတ်ဆက်နိုင်သည်။
