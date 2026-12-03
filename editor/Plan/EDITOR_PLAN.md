@@ -87,7 +87,7 @@ Editor ၏ presentation flow ကို အောက်ပါအဆင့်သ�
 ### 3D Mockup implementation rule
 
 - 3D preview သည် `Editor2DMockupTemplate` ကို texture/content source အဖြစ် reuse လုပ်ပြီး 2D Mockup နှင့် တူညီသော layers, transforms, masks, rotations နှင့် template URL data ကို လက်ခံရမည်။
-- လက်ရှိ implementation သည် supplied T-shirt SVG ၏ front/back artwork data ကို shirt-shaped SVG faces နှစ်ဖက်ပေါ်တွင် clip လုပ်ပြီး CSS perspective/rotateX/rotateY ဖြင့် ပြသသော 3D-style preview prototype ဖြစ်သည်။ GLB/GLTF product renderer မဟုတ်သေးပါ။
+- 3D Mockup သည် 2D Mockup ကို အစားမထိုးဘဲ Editor ထဲတွင် ထပ်မံဖွင့်နိုင်သော သီးခြား preview panel ဖြစ်သည်။ လက်ရှိ implementation သည် supplied T-shirt SVG ၏ torso နှင့် sleeve pattern pieces ကို ချိတ်ဆက်ပြီး front/back shirt faces ပေါ်တွင် artwork ကို clip လုပ်ကာ CSS perspective/rotateX/rotateY ဖြင့် ပြသသော 3D-style preview prototype ဖြစ်သည်။ GLB/GLTF product renderer မဟုတ်သေးပါ။
 - 3D Mockup သည် Canvas design snapshot/texture input ကို public mockup contract မှတစ်ဆင့်သာ လက်ခံရမည်။ Main Web App သည် 3D renderer internal state ကို တိုက်ရိုက်မသုံးရ။
 - 3D model format, artwork surface mapping, camera controls, lighting/material, performance fallback နှင့် export format များကို 2D Mockup requirements သတ်မှတ်ပြီးနောက် သီးခြားဆုံးဖြတ်မည်။
 

@@ -140,7 +140,7 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 
 - Active R2 template key ကို `mockups/editor/templates/tshirtpatten.svg` သို့ ပြောင်းထားသည်။ `NEXT_PUBLIC_R2_PUBLIC_URL` မရှိပါက local fallback သည် `/editor/mockups/2d/tshirtpatten.svg` ဖြစ်သည်။
 - User ပေးထားသော SVG ၏ `viewBox="0 0 3000 3500"` နှင့် lower front/back T-shirt paths များအပေါ်တွင် 2D artwork print areas နှစ်ခု map လုပ်ထားသည်။
-- 3D preview သည် အရင် generic rectangular card မဟုတ်တော့ဘဲ shirt silhouette, front/back faces, fabric shading, neck/seam lines နှင့် perspective rotation/tilt controls ပါသော CSS/SVG T-shirt prototype ဖြစ်သည်။
+- 3D preview သည် 2D Mockup ကို အစားမထိုးဘဲ `3D Mockup` ကို ထပ်မံဖွင့်သောအခါ သီးခြား panel အဖြစ် ပေါ်လာသည်။ Supplied SVG pattern ၏ torso, left sleeve နှင့် right sleeve pieces ကို ချိတ်ဆက်ထားသော front/back shirt faces, fabric shading, neck/seam lines နှင့် perspective rotation/tilt controls ပါသော CSS/SVG T-shirt prototype ဖြစ်သည်။
 - 3D T-shirt ၏ front/back artwork နှစ်ဖက်စလုံးသည် 2D mockup နှင့် တူညီသော `layers`, transforms, rotations နှင့် mask data ကို အသုံးပြုသည်။
 
 ### Implementation boundary

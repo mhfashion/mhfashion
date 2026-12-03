@@ -7,7 +7,12 @@ import type { EditorArtworkLayer, MaskBrushMode } from "@/lib/editor-layers";
 type Point = { x: number; y: number };
 type Face = "front" | "back";
 
-const SHIRT_PATH = "M300 118 L180 190 L78 292 L178 438 L270 378 L270 1090 L730 1090 L730 378 L822 438 L922 292 L820 190 L700 118 Q500 205 300 118Z";
+// The source SVG contains separate front/back body pieces and two upper sleeve
+// pieces. These normalized paths keep those pieces separate in the 3D face so
+// the preview is assembled as a shirt rather than rendered as one flat card.
+const TORSO_PATH = "M270 118 L350 76 Q500 205 650 76 L730 118 L730 1090 L270 1090Z";
+const LEFT_SLEEVE_PATH = "M270 135 L178 190 L78 292 L178 438 L270 378Z";
+const RIGHT_SLEEVE_PATH = "M730 135 L822 190 L922 292 L822 438 L730 378Z";
 const FRONT_NECK = "M350 122 Q500 220 650 122";
 const BACK_NECK = "M370 112 Q500 156 630 112";
 
@@ -37,14 +42,16 @@ function TShirtFace({
   return (
     <svg viewBox="0 0 1000 1200" role="img" aria-label={`3D T-shirt ${face} preview`} className="h-full w-full">
       <defs>
-        <clipPath id={clipId}><path d={SHIRT_PATH} /></clipPath>
+        <clipPath id={clipId}><path d={TORSO_PATH} /></clipPath>
         <linearGradient id={`${clipId}-fabric`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#f7f8f9" />
           <stop offset="0.5" stopColor="#d8dde1" />
           <stop offset="1" stopColor="#aab2b8" />
         </linearGradient>
       </defs>
-      <path d={SHIRT_PATH} fill={`url(#${clipId}-fabric)`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" />
+      <path d={LEFT_SLEEVE_PATH} fill={`url(#${clipId}-fabric)`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" />
+      <path d={RIGHT_SLEEVE_PATH} fill={`url(#${clipId}-fabric)`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" />
+      <path d={TORSO_PATH} fill={`url(#${clipId}-fabric)`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" />
       <g clipPath={`url(#${clipId})`}>
         <g transform={`translate(${(1000 - artworkWidth) / 2} 250) scale(${artworkWidth / 1000} ${artworkHeight / 1200})`}>
           <EditorArtworkLayers
@@ -57,7 +64,8 @@ function TShirtFace({
             maskBrushMode={maskBrushMode}
           />
         </g>
-        <path d="M270 378 L270 1090 M730 378 L730 1090" fill="none" stroke="#8d979e" strokeWidth="4" opacity=".55" />
+        <path d="M270 135 L270 1090 M730 135 L730 1090" fill="none" stroke="#8d979e" strokeWidth="4" opacity=".55" />
+        <path d="M178 438 L270 378 M822 438 L730 378" fill="none" stroke="#879198" strokeWidth="5" opacity=".8" />
         <path d={face === "front" ? FRONT_NECK : BACK_NECK} fill="none" stroke="#879198" strokeWidth="9" strokeLinecap="round" opacity=".85" />
         <path d="M130 292 L178 438 M870 292 L822 438" fill="none" stroke="#9aa3a9" strokeWidth="5" opacity=".6" />
       </g>
