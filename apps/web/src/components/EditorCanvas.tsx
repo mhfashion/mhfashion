@@ -1,8 +1,7 @@
 "use client";
 
-import { Grid2X2, Hand, Minus, Plus, RotateCcw, X } from "lucide-react";
+import { Grid2X2, Hand, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import MockupArtwork from "@/components/MockupArtwork";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
@@ -13,12 +12,6 @@ import { downloadDesignPng, downloadDesignSvg, designExportDocument, serializeAr
 import EditorEditSidebar from "@/components/EditorEditSidebar";
 import EditorAdjustmentsPanel from "@/components/EditorAdjustmentsPanel";
 import EditorLayersPanel from "@/components/EditorLayersPanel";
-import {
-  claimLargeArtworkTier,
-  getArtworkMaxEdgePx,
-  reconcileLargeArtworkTier,
-  releaseLargeArtworkTier,
-} from "@/lib/editor-artwork-tiers";
 import { PRINT_CANVAS_BACKING_SPEC, PRINT_CANVAS_SPEC } from "@/lib/editor-canvas-spec";
 import {
   EDITOR_DEFAULT_BACKGROUND,
@@ -138,7 +131,7 @@ const CANVAS_ARTWORK_CENTER = { x: 500, y: 600 };
 // place artwork off-canvas and bring it back, small enough that it never leaves the workspace.
 const CANVAS_LAYER_TRAVEL_LIMIT = 2400;
 // On a touch screen the pasteboard stops this far (in local px) outside the print area. A
-// viewport-wide drawing surface would swallow the scroll gesture that reaches the mockups.
+// viewport-wide drawing surface would swallow the touch scroll gesture around the canvas.
 const PASTEBOARD_TOUCH_RING_PX = 96;
 const TEXT_EDIT_BOX_WIDTH = 900;
 
@@ -197,8 +190,7 @@ const touchMidpoint = (touches: TouchList) => ({
   x: (touches[0].clientX + touches[1].clientX) / 2,
   y: (touches[0].clientY + touches[1].clientY) / 2,
 });
-type MockupSide = "Front Mockup" | "Back Mockup";
-type WorkspaceNode = "Print canvas" | MockupSide;
+type WorkspaceNode = "Print canvas";
 type Point = { x: number; y: number };
 type PenAnchorDrag = { pointerId: number; index: number; point: Point; corner: boolean };
 type PenEditDrag = { pointerId: number; layerId: string; pathIndex: number; index: number; kind: "anchor" | "handle-in" | "handle-out"; start: Point; origin: EditorPenAnchor };
@@ -212,7 +204,6 @@ type CanvasLayerTransformSnapshot = { scale: Point; offset: Point; rotation: num
 type CanvasLayerResizeDrag = { pointerId: number; pointerStart: Point; bounds: CanvasBounds; rotation: number; origin: Record<string, CanvasLayerTransformSnapshot>; handle: TransformHandle };
 type CanvasLayerRotateDrag = { pointerId: number; center: Point; startAngle: number; origin: Record<string, CanvasLayerTransformSnapshot> };
 type ActiveNodeDrag = { node: WorkspaceNode; pointerId: number; startX: number; startY: number; origin: Point };
-type Connector = { side: MockupSide; path: string; start: Point; end: Point };
 type ActiveArtworkStroke = {
   pointerId: number;
   layerId: string;
@@ -253,9 +244,8 @@ function layerCanvasBounds(layer: EditorArtworkLayer): CanvasBounds | null {
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
   // Keep true workspace coordinates. Clamping these to the artboard would make
-  // a layer that is completely outside look like a tiny edge intersection and
-  // would incorrectly leak it into the mockup. The box also hugs the layer wherever
-  // it is, including past the print area, so the outline stays on the artwork.
+  // a layer outside the canvas look like it sits on the edge and would misplace
+  // its outline. The box hugs the layer wherever it is, including off-canvas.
   // `editorTextCanvasBounds` already stops exactly on the glyph ink, so a layer made
   // only of text gets no extra halo; strokes, shapes and images need a grab margin.
   const textOnly = textBounds !== null && layer.strokes.length === 0 && layer.image === null && (layer.shape?.paths?.length ?? 0) === 0;
@@ -267,37 +257,6 @@ function layerCanvasBounds(layer: EditorArtworkLayer): CanvasBounds | null {
   return { x: minX, y: minY, width: Math.max(24, maxX - minX), height: Math.max(24, maxY - minY) };
 }
 
-function layerIntersectsPrintArtboard(
-  layer: EditorArtworkLayer,
-  scales: Record<string, Point>,
-  offsets: Record<string, Point>,
-  origins: Record<string, Point>,
-  rotations: Record<string, number>,
-) {
-  const bounds = layerCanvasBounds(layer);
-  if (!bounds) return false;
-  const scale = scales[layer.id] ?? { x: 1, y: 1 };
-  const offset = offsets[layer.id] ?? { x: 0, y: 0 };
-  const pivot = origins[layer.id] ?? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-  const rotation = rotations[layer.id] ?? 0;
-  const corners = [
-    { x: bounds.x, y: bounds.y },
-    { x: bounds.x + bounds.width, y: bounds.y },
-    { x: bounds.x + bounds.width, y: bounds.y + bounds.height },
-    { x: bounds.x, y: bounds.y + bounds.height },
-  ].map((point) => {
-    const scaled = {
-      x: pivot.x + (point.x - pivot.x) * scale.x + offset.x,
-      y: pivot.y + (point.y - pivot.y) * scale.y + offset.y,
-    };
-    return rotateTransformPoint(scaled, { x: pivot.x + offset.x, y: pivot.y + offset.y }, rotation);
-  });
-  const minX = Math.min(...corners.map((point) => point.x));
-  const maxX = Math.max(...corners.map((point) => point.x));
-  const minY = Math.min(...corners.map((point) => point.y));
-  const maxY = Math.max(...corners.map((point) => point.y));
-  return maxX > 0 && minX < 1000 && maxY > 0 && minY < 1200;
-}
 
 function unionCanvasBounds(bounds: CanvasBounds[]): CanvasBounds | null {
   if (!bounds.length) return null;
@@ -644,7 +603,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   // draws an outline; it never changes the selection.
   const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(["layer-1"]);
-  const [mockups, setMockups] = useState<MockupSide[]>([]);
   const [layers, setLayers] = useState<EditorArtworkLayer[]>(() => [createEditorArtworkLayer("layer-1", "Layer 1")]);
   // A hosted font is fetched only when a text layer asks for it, here and in the Adjustment box.
   const textFontFamilies = useMemo(
@@ -726,10 +684,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       .map((layer) => [layer.id, imagePrintQuality(layer.image, canvasLayerScales[layer.id] ?? { x: 1, y: 1 })]),
   ) as Record<string, ImagePrintQuality | null>,
   [layers, canvasLayerScales]);
-  const visibleMockups = useMemo(
-    () => product === "Phone" ? mockups.filter((side) => side === "Front Mockup") : mockups,
-    [mockups, product],
-  );
   const canvasLayerOrigins = useMemo(() => Object.fromEntries(layers.flatMap((layer) => {
     const bounds = layerCanvasBounds(layer);
     return bounds ? [[layer.id, { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }]] : [];
@@ -739,7 +693,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   // inside its own transform.
   /**
    * Mirror the selection about its own centre. Flipping is a sign change on the scale plus a
-   * reflected offset, so the renderer, the transform box, hit-testing and the mockup all follow
+   * reflected offset, so the renderer, the transform box and hit-testing all follow
    * without a separate flip flag to keep in sync.
    */
   const flipSelectedLayers = (axis: "horizontal" | "vertical") => {
@@ -781,8 +735,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   };
 
   /**
-   * The Eyedropper tool. The browser's own picker is used when it exists (it can read the mockup
-   * and anything else on screen); otherwise the artwork is rasterised and the pixel under the
+   * The Eyedropper tool. The browser's own picker is used when available; otherwise the artwork is rasterised and the pixel under the
    * pointer is read. Either way the colour lands in the foreground swatch and the canvas goes back
    * to the tool that was active before.
    */
@@ -877,13 +830,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     setCanvasLayerTransforms((all) => ({ ...all, [layer.id]: { x: current.x + dx, y: current.y + dy } }));
   };
 
-  // The workspace can show layers outside the print artboard, but mockups only
-  // receive layers that still intersect the artboard. This keeps off-artboard
-  // workspace items editable without letting them leak into product previews.
-  const mockupLayers = useMemo(
-    () => layers.filter((layer) => layerIntersectsPrintArtboard(layer, canvasLayerScales, canvasLayerTransforms, canvasLayerOrigins, canvasLayerRotations)),
-    [canvasLayerOrigins, canvasLayerRotations, canvasLayerScales, canvasLayerTransforms, layers],
-  );
   // Measures any set of layers in artwork space, including the move/scale/rotate applied to
   // each one. Used for the transform box and for hit-testing a click on the artwork.
   const boundsForLayerIds = useCallback((ids: string[]): CanvasBounds | null => {
@@ -970,16 +916,10 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     if (!editSidebarOpen && window.matchMedia("(max-width: 767px)").matches) setLayersOpen(false);
     setEditSidebarOpen((open) => !open);
   }
-  const [largeArtworkTierOwner, setLargeArtworkTierOwner] = useState<MockupSide | null>(null);
-  const activeLargeArtworkTierOwner =
-    product === "Phone" && largeArtworkTierOwner === "Back Mockup" ? null : largeArtworkTierOwner;
   const [nodePositions, setNodePositions] = useState<Record<WorkspaceNode, Point>>({
     "Print canvas": { x: 0, y: 0 },
-    "Front Mockup": { x: 0, y: 0 },
-    "Back Mockup": { x: 0, y: 0 },
   });
   const [draggingNode, setDraggingNode] = useState<WorkspaceNode | null>(null);
-  const [connectors, setConnectors] = useState<Connector[]>([]);
   const viewportRef = useRef<HTMLDivElement>(null);
 
   // The inline text editor grows downward with every new line. Once it passes the viewport
@@ -1071,7 +1011,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasNodeRef = useRef<HTMLCanvasElement>(null);
-  const mockupSurfaceRefs = useRef<Partial<Record<MockupSide, HTMLDivElement>>>({});
   const menuRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<PanStart | null>(null);
   const panGestureRef = useRef(false);
@@ -1153,7 +1092,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       viewport?.removeEventListener("scroll", schedule);
       observer?.disconnect();
     };
-  }, [activeTool, zoom, pan, nodePositions, menuOpen, visibleMockups]);
+  }, [activeTool, zoom, pan, nodePositions, menuOpen]);
   // The tools bar floats over the viewport, so on a short phone the bottom of the print canvas sat
   // under it with nothing to scroll: the area could not be reached at all. Reserve the overlap as
   // bottom padding, and nothing on a layout where the canvas is already clear of the bar.
@@ -1217,13 +1156,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     }, 200);
     return () => window.clearTimeout(timer);
   }, [adjustmentsOpen]);
-
-  const handleLargeTierRequested = useCallback((side: MockupSide) => {
-    setLargeArtworkTierOwner((current) => claimLargeArtworkTier(current, side));
-  }, []);
-  const handleArtworkDisplayedEdgeChange = useCallback((side: MockupSide, longestEdgePx: number) => {
-    setLargeArtworkTierOwner((current) => reconcileLargeArtworkTier(current, side, longestEdgePx));
-  }, []);
 
   useEffect(() => {
     const narrowViewport = window.matchMedia("(max-width: 767px)");
@@ -1482,87 +1414,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [menuOpen]);
-
-  useEffect(() => {
-    const workspace = workspaceRef.current;
-    const canvas = canvasNodeRef.current;
-    if (!workspace || !canvas) return;
-
-    const updateConnectors = () => {
-      const workspaceRect = workspace.getBoundingClientRect();
-      const scale = Math.max(zoom, 0.01);
-      const toWorkspaceRect = (element: Element) => {
-        const rect = element.getBoundingClientRect();
-        const left = (rect.left - workspaceRect.left) / scale;
-        const top = (rect.top - workspaceRect.top) / scale;
-        const width = rect.width / scale;
-        const height = rect.height / scale;
-        return {
-          left,
-          right: left + width,
-          top,
-          bottom: top + height,
-          centerX: left + width / 2,
-          centerY: top + height / 2,
-        };
-      };
-      const canvasRect = toWorkspaceRect(canvas);
-      const next: Connector[] = [];
-
-      for (const side of visibleMockups) {
-        const surface = mockupSurfaceRefs.current[side];
-        if (!surface) continue;
-        const mockupRect = toWorkspaceRect(surface);
-        const deltaX = mockupRect.centerX - canvasRect.centerX;
-        const deltaY = mockupRect.centerY - canvasRect.centerY;
-        let start: Point;
-        let end: Point;
-        let control1: Point;
-        let control2: Point;
-
-        if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-          const direction = deltaX >= 0 ? 1 : -1;
-          start = { x: direction > 0 ? canvasRect.right : canvasRect.left, y: canvasRect.centerY };
-          end = { x: direction > 0 ? mockupRect.left : mockupRect.right, y: mockupRect.centerY };
-          const curve = Math.max(24, Math.abs(end.x - start.x) * 0.45);
-          control1 = { x: start.x + direction * curve, y: start.y };
-          control2 = { x: end.x - direction * curve, y: end.y };
-        } else {
-          const direction = deltaY >= 0 ? 1 : -1;
-          start = { x: canvasRect.centerX, y: direction > 0 ? canvasRect.bottom : canvasRect.top };
-          end = { x: mockupRect.centerX, y: direction > 0 ? mockupRect.top : mockupRect.bottom };
-          const curve = Math.max(24, Math.abs(end.y - start.y) * 0.45);
-          control1 = { x: start.x, y: start.y + direction * curve };
-          control2 = { x: end.x, y: end.y - direction * curve };
-        }
-
-        next.push({
-          side,
-          start,
-          end,
-          path: `M ${start.x} ${start.y} C ${control1.x} ${control1.y}, ${control2.x} ${control2.y}, ${end.x} ${end.y}`,
-        });
-      }
-
-      setConnectors((current) =>
-        current.length === next.length && current.every((connector, index) => connector.path === next[index]?.path)
-          ? current
-          : next,
-      );
-    };
-
-    const initialFrame = window.requestAnimationFrame(updateConnectors);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateConnectors);
-    [workspace, canvas, ...visibleMockups.map((side) => mockupSurfaceRefs.current[side]).filter(Boolean)].forEach((element) => {
-      if (element) observer?.observe(element);
-    });
-    window.addEventListener("resize", updateConnectors);
-    return () => {
-      window.cancelAnimationFrame(initialFrame);
-      observer?.disconnect();
-      window.removeEventListener("resize", updateConnectors);
-    };
-  }, [visibleMockups, nodePositions, pan, zoom]);
 
   function startPan(event: React.PointerEvent<HTMLDivElement>) {
     if (panStartRef.current || (event.pointerType === "touch" && !event.isPrimary)) return;
@@ -2727,9 +2578,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     if (node === "Print canvas" && event.target instanceof HTMLCanvasElement && !isCanvasEdgeGesture(event.clientX, event.clientY) && activeTool !== "move") return;
     // The pasteboard belongs to the active tool: a press there must not also start a node drag.
     if (node === "Print canvas" && event.target instanceof Element && event.target.closest("[data-editor-pasteboard]")) return;
-    // A blank mockup swipe scrolls on phones; its header remains the explicit drag surface.
-    if (event.pointerType === "touch" && node !== "Print canvas" &&
-      !(event.target instanceof Element && event.target.closest("[data-node-drag-handle]"))) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -2761,19 +2609,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     if (activeNodeDragRef.current?.pointerId !== event.pointerId) return;
     activeNodeDragRef.current = null;
     setDraggingNode(null);
-  }
-
-  function addMockup(side: MockupSide) {
-    if (product === "Phone" && side === "Back Mockup") return;
-    setMockups((current) => {
-      const sides = new Set([...current, side]);
-      return (["Front Mockup", "Back Mockup"] as const).filter((item) => sides.has(item));
-    });
-  }
-
-  function removeMockup(side: MockupSide) {
-    setMockups((current) => current.filter((item) => item !== side));
-    setLargeArtworkTierOwner((current) => releaseLargeArtworkTier(current, side));
   }
 
   function selectLayer(id: string, target: LayerEditTarget, multi = false) {
@@ -3129,21 +2964,12 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
         >
           <div
             ref={workspaceRef}
-            className="relative my-auto flex max-w-full shrink-0 origin-top flex-col items-center gap-8 md:origin-center md:flex-row md:gap-12 [@media(pointer:coarse)]:origin-top [@media(pointer:coarse)]:flex-col [@media(pointer:coarse)]:gap-8"
+            className="relative my-auto flex max-w-full shrink-0 origin-top flex-col items-center gap-8 md:origin-center md:flex-row md:gap-0 [@media(pointer:coarse)]:origin-top [@media(pointer:coarse)]:flex-col [@media(pointer:coarse)]:gap-8"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               "--editor-inverse-zoom": 1 / zoom,
             } as React.CSSProperties}
           >
-            <svg className="pointer-events-none absolute inset-0 z-0 overflow-visible text-accent" width="100%" height="100%" aria-label="Canvas and mockup connections">
-              {connectors.map((connection) => (
-                <g key={connection.side}>
-                  <path d={connection.path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  <circle cx={connection.start.x} cy={connection.start.y} r="2.5" fill="currentColor" />
-                  <circle cx={connection.end.x} cy={connection.end.y} r="2.5" fill="currentColor" />
-                </g>
-              ))}
-            </svg>
             <section
               aria-label="Print canvas"
               onPointerDown={(event) => startNodeDrag("Print canvas", event)}
@@ -3179,7 +3005,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 {/* The pasteboard: artwork space around the print area. A drawing or text tool
                     stays live here, so a stroke or a text box can be placed outside the canvas
                     instead of being clipped at its border. It sits under the transform controls
-                    and under the mockups (later siblings), so those still take their own input. */}
+                    and under the remaining workspace content, so those still take their own input. */}
                 {(CANVAS_OUTSIDE_TOOLS.includes(activeTool) || activeTool === "move") && (
                   <div
                     aria-label="Artwork pasteboard"
@@ -3424,101 +3250,11 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                         <span>Show Grid</span>
                         <span className={`ml-auto h-2.5 w-2.5 rounded-sm border ${showGrid ? "border-accent bg-accent" : "border-border-light"}`} aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        aria-label="Add Front Mockup"
-                        title={visibleMockups.includes("Front Mockup") ? "Front Mockup is already attached" : "Attach the Front Mockup box"}
-                        disabled={visibleMockups.includes("Front Mockup")}
-                        onClick={() => {
-                          addMockup("Front Mockup");
-                          setMenuOpen(false);
-                        }}
-                        className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:text-text-faint md:h-5 [@media(pointer:coarse)]:h-10"
-                      >
-                        <Plus size={11} aria-hidden="true" />
-                        <span>Front Mockup</span>
-                      </button>
-                      {product === "Phone" ? null : (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          aria-label="Add Back Mockup"
-                          title={visibleMockups.includes("Back Mockup") ? "Back Mockup is already attached" : "Attach the Back Mockup box"}
-                          disabled={visibleMockups.includes("Back Mockup")}
-                          onClick={() => {
-                            addMockup("Back Mockup");
-                            setMenuOpen(false);
-                          }}
-                          className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:text-text-faint md:h-5 [@media(pointer:coarse)]:h-10"
-                        >
-                          <Plus size={11} aria-hidden="true" />
-                          <span>Back Mockup</span>
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
               </div>
             </section>
-            {mockups.map((side) => (
-              <section
-                key={side}
-                aria-label={side}
-                hidden={product === "Phone" && side === "Back Mockup"}
-                onPointerDown={(event) => startNodeDrag(side, event)}
-                onPointerMove={moveNodeDrag}
-                onPointerUp={endNodeDrag}
-                onPointerCancel={endNodeDrag}
-                onLostPointerCapture={endNodeDrag}
-                className={`relative z-10 w-[min(18.25rem,78vw)] shrink-0 touch-pan-y select-none md:touch-none [@media(pointer:coarse)]:touch-pan-y ${draggingNode === side ? "cursor-grabbing" : "cursor-grab"}`}
-                style={{ transform: `translate(${nodePositions[side].x}px, ${nodePositions[side].y}px)` }}
-              >
-                <div data-node-drag-handle className="mb-2 flex h-11 touch-none items-center gap-2 text-xs font-medium text-text-secondary md:h-7 [@media(pointer:coarse)]:h-[calc(2.75rem*var(--editor-inverse-zoom))]">
-                  <span className="min-w-0 flex-1 truncate [@media(pointer:coarse)]:[font-size:calc(0.75rem*var(--editor-inverse-zoom))]">{side}</span>
-                  <button
-                    type="button"
-                    aria-label={`Close ${side}`}
-                    onClick={() => removeMockup(side)}
-                    className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-muted outline-none hover:bg-bg-surface hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent md:h-5 md:w-5 [@media(pointer:coarse)]:h-[calc(2.75rem*var(--editor-inverse-zoom))] [@media(pointer:coarse)]:w-[calc(2.75rem*var(--editor-inverse-zoom))]"
-                  >
-                    <X size={13} aria-hidden="true" className="[@media(pointer:coarse)]:[transform:scale(var(--editor-inverse-zoom))]" />
-                  </button>
-                </div>
-                <div
-                  ref={(element) => {
-                    if (element) mockupSurfaceRefs.current[side] = element;
-                    else delete mockupSurfaceRefs.current[side];
-                  }}
-                  className="relative aspect-square w-full border border-[#a58be8] bg-[#e6e7e9] shadow-[0_5px_18px_rgba(50,35,90,0.08)]"
-                >
-                  {showGrid && (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0"
-                      style={{
-                        backgroundImage: "linear-gradient(to right, rgba(61, 132, 184, 0.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(61, 132, 184, 0.4) 1px, transparent 1px)",
-                        backgroundSize: "10% 10%",
-                      }}
-                    />
-                  )}
-                  <MockupArtwork
-                    side={side}
-                    layers={mockupLayers}
-                    layerOffsets={canvasLayerTransforms}
-                    layerScales={canvasLayerScales}
-                    layerOrigins={canvasLayerOrigins}
-                    layerRotations={canvasLayerRotations}
-                    selectedMaskLayerId={selectedTarget === "mask" ? selectedLayerId : null}
-                    maskBrushMode={maskBrushMode}
-                    maxArtworkEdgePx={getArtworkMaxEdgePx(side, activeLargeArtworkTierOwner)}
-                    onLargeTierRequested={handleLargeTierRequested}
-                    onArtworkDisplayedEdgeChange={handleArtworkDisplayedEdgeChange}
-                    viewZoom={zoom}
-                  />
-                </div>
-              </section>
-            ))}
           </div>
           {toolsBarClearance > 0 && <div aria-hidden="true" className="shrink-0" style={{ height: toolsBarClearance }} />}
         </div>

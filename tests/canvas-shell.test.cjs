@@ -8,8 +8,6 @@ const source = readFileSync(path.join(__dirname, "../apps/web/src/components/Edi
 const mockupArtwork = readFileSync(path.join(__dirname, "../apps/web/src/components/MockupArtwork.tsx"), "utf8");
 const toolsBar = readFileSync(path.join(__dirname, "../apps/web/src/components/EditorToolsBar.tsx"), "utf8");
 const tierSource = readFileSync(path.join(__dirname, "../apps/web/src/lib/editor-artwork-tiers.ts"), "utf8");
-const mockupSection = source.split('{mockups.map((side) => (')[1] ?? "";
-const mockupHeader = mockupSection.split('className="relative aspect-square w-full')[0] ?? "";
 const createRoute = readFileSync(path.join(__dirname, "../apps/web/src/app/create/page.tsx"), "utf8");
 const mobileNav = readFileSync(path.join(__dirname, "../apps/web/src/components/MobileBottomNav.tsx"), "utf8");
 const header = readFileSync(path.join(__dirname, "../apps/web/src/components/Header.tsx"), "utf8");
@@ -36,37 +34,20 @@ function loadArtworkTiers() {
   return module.exports;
 }
 
-test("compact canvas options menu exposes Show Grid and the two product mockup sides", () => {
+test("canvas options retain Show Grid but offer no legacy mockup controls", () => {
   assert.match(source, /aria-label="Canvas options"/);
   assert.match(source, /<span>Show Grid<\/span>/);
   assert.match(source, /aria-checked=\{showGrid\}/);
   assert.match(source, /setShowGrid\(\(visible\) => !visible\)/);
-  assert.match(source, /aria-label="Add Front Mockup"[\s\S]*?addMockup\("Front Mockup"\)/);
-  assert.match(source, /<span>Front Mockup<\/span>[\s\S]*?<span>Back Mockup<\/span>/);
-  assert.doesNotMatch(source, /aria-label="Add Mockup"/);
-  assert.match(source, /aria-label="Add Back Mockup"[\s\S]*?addMockup\("Back Mockup"\)/);
-  assert.match(source, /type MockupSide = "Front Mockup" \| "Back Mockup"/);
-  assert.match(source, /\{product === "Phone" \? null : \([\s\S]*?aria-label="Add Back Mockup"/);
-  assert.match(source, /if \(product === "Phone" && side === "Back Mockup"\) return/);
-  assert.match(source, /product === "Phone" \? mockups\.filter\(\(side\) => side === "Front Mockup"\)/);
-  assert.match(source, /hidden=\{product === "Phone" && side === "Back Mockup"\}/);
-  assert.match(source, /activeLargeArtworkTierOwner =\s*product === "Phone" && largeArtworkTierOwner === "Back Mockup" \? null : largeArtworkTierOwner/);
-  assert.doesNotMatch(mockupSection, /aria-label="Add Back Mockup"/);
-  assert.doesNotMatch(source, /-left-\[35px\]/);
-  assert.doesNotMatch(mockupHeader, /Add Back Mockup/);
-  assert.match(source, /aria-label=\{`Close \$\{side\}`}[^]*?removeMockup\(side\)/);
-  assert.match(source, /function removeMockup\(side: MockupSide\)[\s\S]*?filter\(\(item\) => item !== side\)/);
+  assert.doesNotMatch(source, /Add Front Mockup|Add Back Mockup|Front Mockup|Back Mockup|MockupArtwork|mockups\.map|connectors\.map/i);
+  assert.doesNotMatch(source, /type MockupSide|function addMockup|function removeMockup|layerIntersectsPrintArtboard/);
 });
-
-test("grid is optional, and the initial canvas has no visible specification badges or mockup placeholder", () => {
+test("grid remains optional and the initial view contains only the print canvas", () => {
   assert.match(source, /\{showGrid && \(/);
   assert.match(source, /backgroundSize: "10% 10%"/);
   assert.doesNotMatch(source, /Transparent PNG · Fixed/);
   assert.doesNotMatch(source, /px · \$\{PRINT_CANVAS_SPEC\.resolutionDpi\} DPI/);
-  assert.doesNotMatch(source, /<span>Front<\/span>[\s\S]{0,300}<span>Add Mockup<\/span>/);
-  assert.doesNotMatch(source, /R2 image placeholder/);
-  assert.doesNotMatch(source, /mockupVisible/);
-  assert.match(source, /aria-label=\{side\}/);
+  assert.doesNotMatch(source, /R2 image placeholder|mockupVisible|MockupArtwork|mockups\.map/i);
   assert.match(source, /setShowGrid\(\(visible\) => !visible\)[\s\S]*?setMenuOpen\(false\)/);
   assert.match(source, /absolute -right-5 top-1\/2[\s\S]*?h-3\.5 w-3\.5/);
   assert.match(source, /min-w-28 rounded border border-border bg-bg-surface p-0\.5 shadow-lg/);
@@ -75,55 +56,30 @@ test("grid is optional, and the initial canvas has no visible specification badg
   assert.match(source, /<Grid2X2 size=\{11\}/);
   assert.match(source, /rounded-full bg-accent shadow-sm ring-1 ring-accent\/40 hover:bg-accent\/80/);
   assert.match(source, /h-1 w-1 rounded-full bg-accent-foreground/);
-  assert.doesNotMatch(source, /bg-\[#a58be8\]|hover:bg-\[#8f72d4\]/);
   assert.match(source, /backgroundSize: "10% 10%"/g);
   assert.match(source, /flex-col items-center justify-start overflow-auto[\s\S]*md:overflow-visible/);
-  assert.match(source, /md:flex-row md:gap-12/);
+  assert.match(source, /md:flex-row md:gap-0/);
 });
-
-test("canvas and each mockup are independently draggable with live connector wires", () => {
-  assert.match(source, /aria-label="Canvas and mockup connections"/);
-  assert.match(source, /connectors\.map\(\(connection\) => \(/);
-  assert.match(source, /className="pointer-events-none absolute inset-0 z-0 overflow-visible text-accent"/);
-  assert.match(source, /<path d=\{connection\.path\}[^>]*stroke="currentColor"/);
-  assert.match(source, /<circle cx=\{connection\.start\.x\}[^>]*fill="currentColor"/);
-  assert.doesNotMatch(source, /#8f72d4/);
-  assert.match(source, /for \(const side of visibleMockups\)/);
-  assert.match(source, /mockupSurfaceRefs\.current\[side\]/);
+test("the print canvas remains independently draggable without mockup nodes or connector wires", () => {
+  assert.doesNotMatch(source, /Canvas and mockup connections|connectors\.map|updateConnectors|mockupSurfaceRefs|MockupArtwork|mockups\.map/i);
   assert.match(source, /onPointerDown=\{\(event\) => startNodeDrag\("Print canvas", event\)\}/);
-  assert.match(source, /onPointerDown=\{\(event\) => startNodeDrag\(side, event\)\}/);
-  assert.match(source, /function moveNodeDrag\([\s\S]*?setNodePositions\(/);
+  assert.match(source, /function startNodeDrag[\s\S]*?event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
+  assert.match(source, /function moveNodeDrag[\s\S]*?setNodePositions\(/);
   assert.match(source, /event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
-  assert.match(source, /touch-none select-none/);
-  assert.match(source, /ResizeObserver\(updateConnectors\)/);
-  assert.match(source, /\[visibleMockups, nodePositions, pan, zoom\]/);
+  assert.match(source, /style=\{\{ cursor: draggingNode === "Print canvas"[\s\S]*?nodePositions\["Print canvas"\]/);
+  assert.match(source, /onPointerDownCapture=\{startPan\}/);
+  assert.match(source, /handleViewportWheel/);
 });
-
-test("canvas strokes are stored on selected layers and shared with equal-size mockup boxes", () => {
+test("canvas strokes stay on the print canvas with no legacy mockup renderer", () => {
   assert.match(source, /onPointerDown=\{activeTool === "move"/);
   assert.match(source, /function startArtworkStroke[\s\S]*?selectedLayer = layers\.find/);
   assert.match(source, /function startArtworkStroke[\s\S]*?appendLayerStroke\(/);
   assert.match(source, /function moveArtworkStroke[\s\S]*?updateLayerLastStroke\(/);
   assert.match(source, /<ArtworkOverlay[\s\S]*?layers=\{layers\}/);
-  assert.match(source, /<MockupArtwork[\s\S]*?layers=\{layers\}/);
-  assert.match(source, /className=\{`relative z-10 w-\[min\(18\.25rem,78vw\)\] shrink-0/);
-  assert.doesNotMatch(source, /Back Mockup" \? "w-\[min\(14rem/);
-  assert.match(mockupArtwork, /const printScale = BASE_ARTWORK_SCALE \* safeTransform\.scale;/);
-  assert.match(mockupArtwork, /scale\(\$\{printScale\}\)/);
-  assert.match(source, /largeArtworkTierOwner/);
-  assert.match(source, /maxArtworkEdgePx=\{getArtworkMaxEdgePx\(side, activeLargeArtworkTierOwner\)\}/);
-  assert.match(source, /const mockupLayers = useMemo\(/);
-  assert.match(source, /layerIntersectsPrintArtboard\(/);
-  assert.match(source, /layers=\{mockupLayers\}/);
-  assert.match(source, /onLargeTierRequested=\{handleLargeTierRequested\}/);
-  assert.match(source, /onArtworkDisplayedEdgeChange=\{handleArtworkDisplayedEdgeChange\}/);
-  assert.match(mockupArtwork, /useEffect\(\(\) => \{[\s\S]*?scaleAroundCenter\(bounds, current, maxArtworkScale\)/);
-  assert.match(mockupArtwork, /onLargeTierRequested\(side\)/);
-  assert.doesNotMatch(mockupArtwork, /PROVISIONAL_(FRONT|BACK)_MAX_EDGE_PX/);
-  assert.match(source, /function isCanvasEdgeGesture\([\s\S]*?return clientX - rect\.left <= edge/);
+  assert.doesNotMatch(source, /MockupArtwork|mockupLayers|largeArtworkTierOwner|getArtworkMaxEdgePx|layerIntersectsPrintArtboard/);
+  assert.match(source, /function isCanvasEdgeGesture[\s\S]*?return clientX - rect\.left <= edge/);
   assert.match(source, /node === "Print canvas" && event\.target instanceof HTMLCanvasElement && !isCanvasEdgeGesture/);
 });
-
 test("compact bottom-center Tools bar exposes requested tools and connected actions", () => {
   assert.match(source, /<EditorToolsBar[\s\S]*?activeTool=\{activeTool\}[\s\S]*?canUndo=\{undoStack\.length > 0\}/);
   assert.match(source, /onToggleCollapsed=\{\(\) => setToolsCollapsed/);
@@ -372,19 +328,11 @@ test("drawing tools are inert on photo layers and the tools bar disables them", 
   assert.match(toolsBar, /Drawing tools are off for photo layers/);
 });
 
-test("artwork on each Mockup can be moved and resized as one object", () => {
-  assert.match(source, /<MockupArtwork[\s\S]*?side=\{side\}[\s\S]*?layers=\{mockupLayers\}[\s\S]*?maxArtworkEdgePx=/);
-  assert.match(mockupArtwork, /aria-label=\{`Move \$\{side\} artwork`\}/);
-  assert.match(mockupArtwork, /mode === "move"/);
-  assert.match(mockupArtwork, /startTransform\("resize", event\)/);
-  assert.match(mockupArtwork, /aria-label=\{`Resize mockup artwork; maximum edge \$\{maxArtworkEdgePx\} px`\}/);
-  assert.match(mockupArtwork, /setPointerCapture\(event\.pointerId\)/);
-  assert.match(mockupArtwork, /Math\.max\(0\.25, Math\.min\((?:gestureMaxScale|keyboardMaxScale),/);
-  assert.match(mockupArtwork, /maxEdgePx \/ originalEdgePx/);
-  assert.match(mockupArtwork, /displayedWidthPx = Math\.round\(frame\.width \* PIXELS_PER_VIEWBOX_UNIT\)/);
-  assert.match(mockupArtwork, /data-artwork-max-edge-px=\{maxArtworkEdgePx\}/);
+test("the Editor no longer imports or mounts the legacy mockup renderer", () => {
+  assert.doesNotMatch(source, /import MockupArtwork|<MockupArtwork|mockups\.map|Add Front Mockup|Add Back Mockup/);
+  assert.match(source, /<ArtworkOverlay[\s\S]*?layers=\{layers\}/);
+  assert.match(source, /aria-label="Print canvas"/);
 });
-
 test("a layer can be dragged outside the print canvas and back inside", () => {
   // Move, resize and rotate map the pointer without clamping to the print area, so a layer
   // is not stuck at the canvas edge.
@@ -497,7 +445,7 @@ test("every tool paints outside the print canvas, not just inside it", () => {
   assert.match(source, /new ResizeObserver\(schedule\)/);
   assert.match(source, /viewport\?\.addEventListener\("scroll", schedule, \{ passive: true \}\)/);
   // A touch screen keeps a ring instead: a viewport-wide `touch-none` surface would swallow
-  // the scroll gesture that reaches the mockups.
+  // the scroll gesture used to reach the print canvas.
   assert.match(source, /const ring = PASTEBOARD_TOUCH_RING_PX \* zoom;/);
   assert.match(source, /const left = coarse \? Math\.max\(canvasRect\.left - ring, viewportRect\.left\) : viewportRect\.left;/);
   assert.match(source, /const right = coarse \? Math\.min\(canvasRect\.right \+ ring, viewportRect\.right\) : viewportRect\.right;/);
@@ -535,17 +483,13 @@ test("a parked layer stays reachable instead of hiding under a panel", () => {
   assert.match(source, /const handleHitRadiusPx = Math\.min\(15, Math\.max\(5, shortestSide \* 0\.3\)\);/);
 });
 
-test("the mockup mirrors per-layer canvas transforms and clips them to the print area", () => {
-  // The mockup receives the same per-layer offsets/scales/rotations as the print canvas...
-  assert.match(source, /<MockupArtwork[\s\S]*?layerOffsets=\{canvasLayerTransforms\}[\s\S]*?layerScales=\{canvasLayerScales\}[\s\S]*?layerOrigins=\{canvasLayerOrigins\}[\s\S]*?layerRotations=\{canvasLayerRotations\}/);
-  assert.match(mockupArtwork, /layerOffsets: Record<string, Point>;[\s\S]*?layerScales: Record<string, Point>;[\s\S]*?layerOrigins: Record<string, Point>;[\s\S]*?layerRotations: Record<string, number>;/);
-  assert.match(mockupArtwork, /<EditorArtworkLayers[\s\S]*?layerOffsets=\{layerOffsets\}[\s\S]*?layerScales=\{layerScales\}[\s\S]*?layerOrigins=\{layerOrigins\}[\s\S]*?layerRotations=\{layerRotations\}/);
-  // ...and clips the artwork to the print area, so a layer parked off-canvas is hidden.
-  assert.match(mockupArtwork, /<clipPath id=\{clipId\} clipPathUnits="userSpaceOnUse">/);
-  assert.match(mockupArtwork, /width=\{1000 \* printScale\}[\s\S]*?height=\{1200 \* printScale\}/);
-  assert.match(mockupArtwork, /<g clipPath=\{`url\(#\$\{clipId\}\)`\}>/);
+test("per-layer transforms remain on the print canvas without mockup mirroring", () => {
+  assert.match(source, /layerOffsets=\{canvasLayerTransforms\}/);
+  assert.match(source, /layerScales=\{canvasLayerScales\}/);
+  assert.match(source, /layerOrigins=\{canvasLayerOrigins\}/);
+  assert.match(source, /layerRotations=\{canvasLayerRotations\}/);
+  assert.doesNotMatch(source, /MockupArtwork|layerIntersectsPrintArtboard|mockupLayers/);
 });
-
 test("the large artwork tier transfers between Front and Back and is released at 1500 px", () => {
   const {
     LARGE_ARTWORK_EDGE_PX,
@@ -589,18 +533,13 @@ test("the large artwork tier transfers between Front and Back and is released at
   assert.equal(owner, null);
 });
 
-test("phone editing uses finger-sized targets while blank mockup swipes can scroll", () => {
-  assert.match(source, /shrink-0 touch-pan-y select-none md:touch-none/);
-  assert.match(source, /event\.pointerType === "touch" && node !== "Print canvas"/);
-  assert.match(source, /data-node-drag-handle/);
-  assert.match(mockupArtwork, /data-artwork-resize-touch-target/);
-  assert.match(mockupArtwork, /setTouchHitRadius\(22 \* Math\.max\(1000 \/ rect\.width, 1200 \/ rect\.height\)\)/);
-  assert.match(mockupArtwork, /data-artwork-move-touch-target/);
-  assert.match(mockupArtwork, /data-artwork-touch-dimensions/);
-  assert.match(mockupArtwork, /!event\.isPrimary \|\| dragRef\.current/);
-  assert.match(mockupArtwork, /window\.addEventListener\("blur", cancelDrag\)/);
+test("phone canvas remains touch-scrollable after removing mockup surfaces", () => {
+  assert.match(source, /const ring = PASTEBOARD_TOUCH_RING_PX \* zoom/);
+  assert.match(source, /const left = coarse \? Math\.max\(canvasRect\.left - ring, viewportRect\.left\) : viewportRect\.left/);
+  assert.match(source, /onPointerDownCapture=\{startPan\}/);
+  assert.match(source, /onPointerMoveCapture=\{movePan\}/);
+  assert.doesNotMatch(source, /data-node-drag-handle|MockupArtwork|mockups\.map/);
 });
-
 test("phone view pan is captured before editing and navigation reserves its measured height", () => {
   assert.match(source, /aria-label="Touch view controls"[\s\S]*?\[@media\(pointer:coarse\)\]:flex/);
   assert.match(source, /aria-label="Pan view" aria-pressed=\{touchPanEnabled\}/);
@@ -967,10 +906,6 @@ test("Edit sidebar starts hidden, reveals a rail, and exposes the owner-requeste
   assert.match(source, /height=\{TOOLBAR_HEIGHT \+ lines \* lineHeight \+ 12\}/);
   assert.doesNotMatch(source, /editingText\.value\.split\("\\n"\)\.length/);
   assert.match(source, /Keep true workspace coordinates/);
-  assert.match(source, /return maxX > 0 && minX < 1000 && maxY > 0 && minY < 1200/);
-  // The mockup preview uses the same measured bounds, not the old per-character estimate.
-  assert.match(mockupSource, /editorTextCanvasBounds\(layer\.text\)/);
-  assert.doesNotMatch(mockupSource, /layer\.text\.value\.length \* layer\.text\.fontSize \* 0\.58/);
   // The Pen cursor hotspot sits on the icon's nib (top-left), not the tail.
   assert.match(source, /const hotspot = "2 2"/);
   // Every sidebar addition must be reachable in the Layers stack.
