@@ -81,7 +81,7 @@ It contains Front, Back, Cap Front and Cap Back panel groups with `data-print-ar
 metadata. When `NEXT_PUBLIC_R2_PUBLIC_URL` is configured, the Editor loads that public R2 object;
 development builds keep `/editor/mockups/2d/garment-panels.svg` as a local fallback.
 
-The active T-shirt mockup template is `mockups/editor/templates/tshirtpatten.svg`. It is the supplied 3000 x 3500 SVG pattern with front and back T-shirt paths in the lower half of the artwork. The Editor maps the printable chest areas to those two paths and keeps `/editor/mockups/2d/tshirtpatten.svg` as the local fallback when the public R2 origin is not configured.
+The canonical T-shirt mockup template is `mockups/editor/templates/tshirtpatten.svg`. For the current trial, the existing R2 object is still stored at the legacy flat key `mockups/t shirt patten.svg`; the Editor URL-encodes the spaces and loads that object first, while keeping `/editor/mockups/2d/tshirtpatten.svg` as the local fallback. The supplied 3000 x 3500 SVG pattern has front and back T-shirt paths in the lower half of the artwork. No path names or SVG metadata are being changed during this trial.
 
 ### 3.1 Catalogue mockups — `mockups/product/<product-slug>/<look>.webp`
 

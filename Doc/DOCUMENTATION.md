@@ -16,6 +16,12 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-04 — Use the existing R2 T-shirt SVG for the mockup trial
+
+- Audited the live `mh-fashion-assets` bucket and confirmed the supplied SVG exists at the legacy flat key `mockups/t shirt patten.svg` (2,161 bytes, `image/svg+xml`); the newer `mockups/editor/templates/tshirtpatten.svg` key is not currently present.
+- Updated `EditorMockupPreview.tsx` to load the existing R2 object using the URL-encoded key `mockups/t%20shirt%20patten.svg`, while retaining the local `tshirtpatten.svg` fallback.
+- This is intentionally a trial-only asset wiring change: SVG path names, groups, metadata, GLB storage, and true 3D model work remain unchanged.
+
 ### 2026-12-04 — Preserve photo proportions on the Editor canvas
 
 - Fixed the canvas image renderer in `EditorLayerPreview.tsx`: photo layers no longer use SVG `preserveAspectRatio="none"`, which could stretch the source image. They now use `xMidYMid meet`, so the image fits its layer box without changing the original width-to-height ratio.

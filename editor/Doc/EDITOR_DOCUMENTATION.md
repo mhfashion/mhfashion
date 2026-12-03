@@ -161,7 +161,7 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 
 - ယခင် `/create` route သည် `editor/src/components/KittlCanvas.tsx` မဟုတ်ဘဲ Web App ထဲရှိ `EditorCanvas` အဟောင်းကို render လုပ်နေသောကြောင့် standalone editor ပြင်ဆင်ချက်များကို user မမြင်ရခြင်းကို အတည်ပြုပြင်ဆင်ထားသည်။
 - လက်ရှိ live runtime ၏ `Add Mockup` သည် Canvas အတွင်းထည့်ထားသော preview မဟုတ်တော့ဘဲ workspace ထဲတွင် သီးခြား draggable Mockup node အဖြစ် render လုပ်သည်။ Canvas နှင့် Mockup ကြား accent dashed connector line နှင့် endpoint circles များကို node ရွှေ့ခြင်း၊ zoom နှင့် pan အလိုက် ပြန်တွက်ပေးသည်။
-- Live mockup သည် obsolete `mockups/t shirt patten.svg` URL မသုံးတော့ဘဲ `mockups/editor/templates/tshirtpatten.svg` R2 key နှင့် `/editor/mockups/2d/tshirtpatten.svg` local fallback ကို အသုံးပြုသည်။
+- Live mockup သည် စမ်းသပ်ရန် R2 ထဲတွင် တကယ်ရှိနေသော `mockups/t shirt patten.svg` key ကို URL-encoded ဖြင့် အသုံးပြုသည်။ `/editor/mockups/2d/tshirtpatten.svg` local fallback ကို မဖယ်ရှားသေးဘဲ R2 object မရနိုင်သောအခြေအနေတွင် ဆက်အသုံးပြုသည်။ `mockups/editor/templates/tshirtpatten.svg` သည် နောက်ပိုင်း canonical key အဖြစ်သာ မှတ်တမ်းတင်ထားသည်။
 
 ### Boundary status
 
