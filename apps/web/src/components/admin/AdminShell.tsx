@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, Box, CircleHelp, ClipboardList, Globe2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X } from "lucide-react";
+import { BarChart3, Bell, Box, CircleHelp, ClipboardList, Globe2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X, Images } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ADMIN_NAV } from "@/lib/admin-nav";
 import type { AdminModuleId } from "@/lib/admin-demo-data";
@@ -12,6 +12,7 @@ const NAV_ICONS: Record<AdminModuleId, LucideIcon> = {
   dashboard: House,
   orders: ClipboardList,
   products: Package,
+  photos: Images,
   posts: Newspaper,
   ads: Megaphone,
   pricing: Tags,

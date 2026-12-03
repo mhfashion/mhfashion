@@ -16,6 +16,14 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-04 — Admin PNG uploads automatically create the R2 photo catalogue
+
+- Added authenticated `POST /api/admin/photos` and `/admin/photos`. The browser accepts PNG only, creates a max-512px WebP thumbnail with `createImageBitmap`/canvas, and sends the original plus thumbnail in `FormData`; the server remains authoritative for role checks, byte/type validation, metadata, licence record, and R2 writes.
+- Each successful upload creates `photos/<slug>/photo.png`, `photos/<slug>/thumb.webp`, `photos/<slug>/meta.json`, `licences/photos/<slug>/owner-uploaded.pdf`, and rebuilds the photo snapshot at `catalog/photos.json`. The returned catalogue entry can be consumed immediately by the Editor Photos loader.
+- Added a responsive Photos module to the Admin sidebar. The upload does not require the admin to create folders or JSON files, and the R2/service credentials never reach the browser.
+
+Known limitation: WebP thumbnail encoding depends on browser canvas support; browsers unable to encode WebP show a clear error and do not write a partial catalogue. The managed `r2.dev` public domain remains testing/rate-limited; production should use a custom R2 domain through `NEXT_PUBLIC_R2_PUBLIC_URL`.
+
 ### 2026-12-03 — Fix broken R2 photo thumbnails in the Editor
 
 - The screenshot's broken-image icons were not caused by PNG. The live `mh-fashion-assets` bucket had its managed R2 public domain disabled and no custom domain configured, while the Editor's browser URLs depend on a public R2 origin.

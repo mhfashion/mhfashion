@@ -78,6 +78,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Pattern visibility fix (2026-12-03):** The live bucket contained `patterns/SVG.svg` directly under the Patterns prefix, while the original builder only accepted the folder contract. The pattern catalogue now accepts safe root-level `patterns/*.svg` objects with a derived slug/name and dark ink default, while retaining the canonical `patterns/<slug>/pattern.svg` plus `meta.json` layout. `catalog/patterns.json` was written with the existing SVG so the Editor Patterns sidebar can load it immediately.
 
+**Admin photo upload update (2026-12-04):** Admin → Photos now accepts one PNG only. The authenticated server route validates the PNG and browser-generated WebP thumbnail, derives a safe slug, writes `photos/<slug>/photo.png`, `photos/<slug>/thumb.webp`, `photos/<slug>/meta.json`, and `licences/photos/<slug>/owner-uploaded.pdf`, then rebuilds `catalog/photos.json`. The Admin screen is responsive for desktop and phone and does not expose R2 credentials. The broader Admin demo/localStorage-to-Supabase migration remains planned and incomplete.
+
 **Photo image URL fix (2026-12-03):** The Photos cards showed broken-image icons because the `mh-fashion-assets` managed R2 public domain was disabled and no custom domain existed; the PNG format was not the cause. The managed public origin `https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev` is now enabled and returns `200 OK` for both photo thumbnails. `R2_MOCKUP_BASE` still prefers `NEXT_PUBLIC_R2_PUBLIC_URL` and now falls back to this verified public origin when a build omits the variable.
 
 ---
