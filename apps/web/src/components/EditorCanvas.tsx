@@ -1,9 +1,10 @@
 "use client";
 
-import { Grid2X2, Hand, Minus, Plus, RotateCcw } from "lucide-react";
+import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
+import EditorMockupPreview from "@/components/EditorMockupPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
 import { editorToolsBarClearance } from "@/lib/editor-viewport";
@@ -563,6 +564,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [touchPanEnabled, setTouchPanEnabled] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
+  const [mockupOpen, setMockupOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
@@ -1421,7 +1423,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     const handToolPan = activeTool === "hand" && event.button === 0;
     const touchPan = (touchPanEnabled || activeTool === "hand") && event.pointerType === "touch" && event.isPrimary;
     if (!middleButtonPan && !handToolPan && !touchPan && (!spaceHeld || event.button !== 0)) return;
-    if (event.target instanceof Element && event.target.closest("button, input, textarea, select")) return;
+    if (event.target instanceof Element && event.target.closest("button, input, textarea, select, [data-editor-mockup-interactive]")) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -3250,11 +3252,30 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                         <span>Show Grid</span>
                         <span className={`ml-auto h-2.5 w-2.5 rounded-sm border ${showGrid ? "border-accent bg-accent" : "border-border-light"}`} aria-hidden="true" />
                       </button>
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={mockupOpen}
+                        onClick={() => {
+                          setMockupOpen((open) => !open);
+                          setMenuOpen(false);
+                        }}
+                        className="flex h-10 w-full items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent md:h-5 [@media(pointer:coarse)]:h-10"
+                      >
+                        <ImagePlus size={11} aria-hidden="true" />
+                        <span>Add Mockup</span>
+                        <span className={`ml-auto h-2.5 w-2.5 rounded-sm border ${mockupOpen ? "border-accent bg-accent" : "border-border-light"}`} aria-hidden="true" />
+                      </button>
                     </div>
                   )}
                 </div>
               </div>
             </section>
+            {mockupOpen && (
+              <section aria-label="SVG mockup preview" className="relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center md:ml-6">
+                <EditorMockupPreview />
+              </section>
+            )}
           </div>
           {toolsBarClearance > 0 && <div aria-hidden="true" className="shrink-0" style={{ height: toolsBarClearance }} />}
         </div>

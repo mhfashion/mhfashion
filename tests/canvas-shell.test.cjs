@@ -6,6 +6,7 @@ const { loadModule } = require("./helpers/load-ts-module.cjs");
 const ts = require("typescript");
 const source = readFileSync(path.join(__dirname, "../apps/web/src/components/EditorCanvas.tsx"), "utf8");
 const mockupArtwork = readFileSync(path.join(__dirname, "../apps/web/src/components/MockupArtwork.tsx"), "utf8");
+const mockupPreview = readFileSync(path.join(__dirname, "../apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
 const toolsBar = readFileSync(path.join(__dirname, "../apps/web/src/components/EditorToolsBar.tsx"), "utf8");
 const tierSource = readFileSync(path.join(__dirname, "../apps/web/src/lib/editor-artwork-tiers.ts"), "utf8");
 const createRoute = readFileSync(path.join(__dirname, "../apps/web/src/app/create/page.tsx"), "utf8");
@@ -34,11 +35,14 @@ function loadArtworkTiers() {
   return module.exports;
 }
 
-test("canvas options retain Show Grid but offer no legacy mockup controls", () => {
+test("canvas options retain Show Grid and offer Add Mockup below it", () => {
   assert.match(source, /aria-label="Canvas options"/);
   assert.match(source, /<span>Show Grid<\/span>/);
   assert.match(source, /aria-checked=\{showGrid\}/);
   assert.match(source, /setShowGrid\(\(visible\) => !visible\)/);
+  assert.match(source, /<span>Add Mockup<\/span>/);
+  assert.match(source, /aria-checked=\{mockupOpen\}/);
+  assert.match(source, /setMockupOpen\(\(open\) => !open\)/);
   assert.doesNotMatch(source, /Add Front Mockup|Add Back Mockup|Front Mockup|Back Mockup|MockupArtwork|mockups\.map|connectors\.map/i);
   assert.doesNotMatch(source, /type MockupSide|function addMockup|function removeMockup|layerIntersectsPrintArtboard/);
 });
@@ -48,6 +52,8 @@ test("grid remains optional and the initial view contains only the print canvas"
   assert.doesNotMatch(source, /Transparent PNG · Fixed/);
   assert.doesNotMatch(source, /px · \$\{PRINT_CANVAS_SPEC\.resolutionDpi\} DPI/);
   assert.doesNotMatch(source, /R2 image placeholder|mockupVisible|MockupArtwork|mockups\.map/i);
+  assert.match(source, /const \[mockupOpen, setMockupOpen\] = useState\(false\)/);
+  assert.match(source, /\{mockupOpen && \([\s\S]*?<EditorMockupPreview\s*\/>/);
   assert.match(source, /setShowGrid\(\(visible\) => !visible\)[\s\S]*?setMenuOpen\(false\)/);
   assert.match(source, /absolute -right-5 top-1\/2[\s\S]*?h-3\.5 w-3\.5/);
   assert.match(source, /min-w-28 rounded border border-border bg-bg-surface p-0\.5 shadow-lg/);
@@ -59,6 +65,16 @@ test("grid remains optional and the initial view contains only the print canvas"
   assert.match(source, /backgroundSize: "10% 10%"/g);
   assert.match(source, /flex-col items-center justify-start overflow-auto[\s\S]*md:overflow-visible/);
   assert.match(source, /md:flex-row md:gap-0/);
+});
+test("the requested SVG mockup can open in 3D and rotate through 360 degrees", () => {
+  assert.match(mockupPreview, /EDITOR_TSHIRT_MOCKUP_SVG_URL = "https:\/\/pub-0ad8fb6584684739bddd9da2801df422\.r2\.dev\/mockups\/t%20shirt%20patten\.svg"/);
+  assert.match(mockupPreview, /href=\{EDITOR_TSHIRT_MOCKUP_SVG_URL\}/);
+  assert.match(mockupPreview, /data-editor-3d-toggle="true"/);
+  assert.match(mockupPreview, /aria-label="3D mockup rotation"[\s\S]*?min=\{0\}[\s\S]*?max=\{360\}/);
+  assert.match(mockupPreview, /rotateY\(\$\{rotation\}deg\)/);
+  assert.match(mockupPreview, /setRotation\(\(\(degrees % 360\) \+ 360\) % 360\)/);
+  assert.equal((mockupPreview.match(/<MockupSvgSurface \/>/g) ?? []).length, 3);
+  assert.match(source, /closest\("button, input, textarea, select, \[data-editor-mockup-interactive\]"\)/);
 });
 test("the print canvas remains independently draggable without mockup nodes or connector wires", () => {
   assert.doesNotMatch(source, /Canvas and mockup connections|connectors\.map|updateConnectors|mockupSurfaceRefs|MockupArtwork|mockups\.map/i);
@@ -328,8 +344,10 @@ test("drawing tools are inert on photo layers and the tools bar disables them", 
   assert.match(toolsBar, /Drawing tools are off for photo layers/);
 });
 
-test("the Editor no longer imports or mounts the legacy mockup renderer", () => {
+test("the active Editor mounts the supplied SVG mockup only when requested", () => {
   assert.doesNotMatch(source, /import MockupArtwork|<MockupArtwork|mockups\.map|Add Front Mockup|Add Back Mockup/);
+  assert.match(source, /\{mockupOpen && \([\s\S]*?<EditorMockupPreview\s*\/>/);
+  assert.match(source, /aria-label="SVG mockup preview"/);
   assert.match(source, /<ArtworkOverlay[\s\S]*?layers=\{layers\}/);
   assert.match(source, /aria-label="Print canvas"/);
 });
@@ -533,12 +551,13 @@ test("the large artwork tier transfers between Front and Back and is released at
   assert.equal(owner, null);
 });
 
-test("phone canvas remains touch-scrollable after removing mockup surfaces", () => {
+test("phone canvas remains touch-scrollable with mockup rotation excluded from pan capture", () => {
   assert.match(source, /const ring = PASTEBOARD_TOUCH_RING_PX \* zoom/);
   assert.match(source, /const left = coarse \? Math\.max\(canvasRect\.left - ring, viewportRect\.left\) : viewportRect\.left/);
   assert.match(source, /onPointerDownCapture=\{startPan\}/);
   assert.match(source, /onPointerMoveCapture=\{movePan\}/);
   assert.doesNotMatch(source, /data-node-drag-handle|MockupArtwork|mockups\.map/);
+  assert.match(source, /\[data-editor-mockup-interactive\]/);
 });
 test("phone view pan is captured before editing and navigation reserves its measured height", () => {
   assert.match(source, /aria-label="Touch view controls"[\s\S]*?\[@media\(pointer:coarse\)\]:flex/);
