@@ -171,3 +171,8 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 
 - `git diff --check` အောင်မြင်သည်။
 - Sparse checkout တွင် `node_modules` မရှိသဖြင့် `npm run build --workspace=apps/web` ကို run မလုပ်နိုင်သေးပါ။
+
+
+## 2026-12-04 — Mockup connector visual refinement
+
+Live `/create` runtime ၏ Canvas–Mockup connector ကို dashed/အတုံးအတုံး line မဟုတ်ဘဲ တစ်ဆက်တည်း solid Bézier curve အဖြစ် ပြောင်းထားသည်။ Curve သည် node နှစ်ခု၏ endpoint များကို smooth အဖြစ် ချိတ်ဆက်ပြီး accent endpoint circles နှင့် theme color ကို ဆက်လက်အသုံးပြုသည်။

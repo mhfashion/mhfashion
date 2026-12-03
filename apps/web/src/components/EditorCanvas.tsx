@@ -3003,14 +3003,12 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
           >
             {mockupOpen && mockupConnector && (
               <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible">
-                <line
-                  x1={mockupConnector.start.x}
-                  y1={mockupConnector.start.y}
-                  x2={mockupConnector.end.x}
-                  y2={mockupConnector.end.y}
+                <path
+                  d={`M ${mockupConnector.start.x} ${mockupConnector.start.y} C ${mockupConnector.start.x + Math.max(36, Math.abs(mockupConnector.end.x - mockupConnector.start.x) * 0.42)} ${mockupConnector.start.y}, ${mockupConnector.end.x - Math.max(36, Math.abs(mockupConnector.end.x - mockupConnector.start.x) * 0.42)} ${mockupConnector.end.y}, ${mockupConnector.end.x} ${mockupConnector.end.y}`}
                   stroke="var(--color-accent, #c7f36b)"
-                  strokeWidth="1.5"
-                  strokeDasharray="4 4"
+                  strokeWidth="1.25"
+                  strokeLinecap="round"
+                  fill="none"
                   vectorEffect="non-scaling-stroke"
                 />
                 <circle cx={mockupConnector.start.x} cy={mockupConnector.start.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
