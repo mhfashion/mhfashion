@@ -349,7 +349,7 @@ export default function EditorLayerPreview({
             y={image.y}
             width={image.width}
             height={image.height}
-            preserveAspectRatio="none"
+            preserveAspectRatio="xMidYMid meet"
             style={{ filter: `url(#${imageFilterId}) ${imageFilterCss}`.trim() }}
             data-editor-image-background-removed={image.backgroundRemoved ? "true" : "false"}
             data-editor-image-upscaled={image.upscaled ? "true" : "false"}

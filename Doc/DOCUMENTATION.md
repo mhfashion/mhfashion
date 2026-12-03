@@ -16,6 +16,11 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-04 — Preserve photo proportions on the Editor canvas
+
+- Fixed the canvas image renderer in `EditorLayerPreview.tsx`: photo layers no longer use SVG `preserveAspectRatio="none"`, which could stretch the source image. They now use `xMidYMid meet`, so the image fits its layer box without changing the original width-to-height ratio.
+- The initial `imageLayerBox()` fit remains proportional and the source pixel dimensions remain stored for print-quality reporting. Added a regression test covering the canvas renderer; focused Editor tests pass **52/52** and TypeScript passes.
+
 ### 2026-12-04 — Preserve photo proportions in the Editor Photos cards
 
 - Replaced the Editor Photos thumbnail card’s `object-cover` behavior with `object-contain` plus a small inner margin. Portrait, landscape, square, and transparent photos now remain visually proportional instead of being cropped or appearing distorted inside the square card.

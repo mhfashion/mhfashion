@@ -10,6 +10,7 @@ const ppi = loadModule("apps/web/src/lib/editor-image-ppi.ts");
 const upload = loadModule("apps/web/src/lib/editor-upload.ts");
 const layersSource = readFileSync(path.join(__dirname, "../apps/web/src/lib/editor-layers.ts"), "utf8");
 const canvasSource = readFileSync(path.join(__dirname, "../apps/web/src/components/EditorCanvas.tsx"), "utf8");
+const layerPreviewSource = readFileSync(path.join(__dirname, "../apps/web/src/components/EditorLayerPreview.tsx"), "utf8");
 
 /** The artwork box that covers `printPx` on the print canvas. */
 const boxFor = (printPx) => printPx / ppi.PRINT_PX_PER_UNIT;
@@ -77,6 +78,11 @@ test("a layer saved without its pixel size reports nothing rather than a guess",
   assert.equal(ppi.imagePrintQuality({ width: 400, height: 300, sourceWidth: 0, sourceHeight: 0 }), null);
   assert.equal(ppi.imagePrintQuality(null), null);
   assert.equal(ppi.imagePrintQuality({ width: 0, height: 0, sourceWidth: 2000, sourceHeight: 2000 }), null);
+});
+
+test("canvas image rendering preserves the source aspect ratio", () => {
+  assert.match(layerPreviewSource, /<image[\s\S]*preserveAspectRatio="xMidYMid meet"/);
+  assert.doesNotMatch(layerPreviewSource, /<image[\s\S]*preserveAspectRatio="none"/);
 });
 
 test("uploads keep the photo's pixel size and the editor reports it", () => {
