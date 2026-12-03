@@ -345,10 +345,12 @@ export default function EditorLayersPanel({
         aria-label={open ? "Collapse Layers panel" : "Expand Layers panel"}
         aria-expanded={open}
         onClick={onToggle}
-        className="absolute top-2 z-40 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-md outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+        className="group absolute top-2 z-40 flex h-[42px] w-[42px] items-center justify-center rounded-2xl border border-border bg-bg-surface/95 p-1.5 text-text-primary shadow-lg backdrop-blur outline-none focus-visible:ring-2 focus-visible:ring-accent"
         style={{ right: open ? PANEL_WIDTH : 0 }}
       >
-        {open ? <ChevronRight size={17} aria-hidden="true" /> : <ChevronLeft size={17} aria-hidden="true" />}
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-md transition-opacity group-hover:opacity-90">
+          {open ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronLeft size={15} aria-hidden="true" />}
+        </span>
       </button>
     </>
   );

@@ -107,6 +107,8 @@ test("compact bottom-center Tools bar exposes requested tools and connected acti
   assert.match(toolsBar, /hideOnMobile \? "max-md:hidden"/);
   assert.match(toolsBar, /rounded-2xl/);
   assert.match(toolsBar, /h-7 w-7/);
+  assert.match(toolsBar, /className="pointer-events-auto relative flex w-fit max-w-\[calc\(100vw-16px\)\] items-center gap-1 rounded-2xl border border-border bg-bg-surface\/95 p-1\.5 text-text-primary shadow-lg backdrop-blur"/);
+  assert.match(toolsBar, /className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-md outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"/);
   for (const label of ["Move", "Hand tool", "Pencil tool", "Pen tool", "Text tool", "Brush", "Eraser tool", "Shape tools", "Gradient tool", "Undo", "Redo"]) {
     assert.ok(toolsBar.includes(`label: "${label}"`) || toolsBar.includes(`aria-label="${label}"`), `missing ${label}`);
   }
@@ -590,7 +592,8 @@ test("Compact Layers panel docks right and controls its functional stack and mas
   assert.match(layersPanel, /aria-label="Layers panel title"/);
   assert.match(layersPanel, /role="heading" aria-level=\{2\}/);
   assert.doesNotMatch(layersPanel, /Channels|Paths|Kind|Layers panel menu/);
-  assert.match(layersPanel, /h-7 w-7[^\"]*rounded-full[^\"]*bg-accent[^\"]*text-accent-foreground/);
+  assert.match(layersPanel, /h-\[42px\] w-\[42px\][^\"]*rounded-2xl border border-border bg-bg-surface\/95 p-1\.5 text-text-primary shadow-lg backdrop-blur/);
+  assert.match(layersPanel, /<span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-md transition-opacity group-hover:opacity-90"/);
   assert.match(layersPanel, /Opacity:/);
   assert.match(layersPanel, /Lock:/);
   assert.match(layersPanel, /Fill:/);
@@ -804,7 +807,8 @@ test("Edit sidebar starts hidden, reveals a rail, and exposes the owner-requeste
   assert.match(editSidebar, /const hasPanel = railVisible && open/);
   assert.match(editSidebar, /aria-label=\{hasPanel \? "Collapse Edit sidebar" : railVisible \? "Hide Edit sidebar" : "Expand Edit sidebar"\}/);
   assert.match(editSidebar, /style=\{\{ left: hasPanel \? "calc\(3rem \+ " \+ PANEL_WIDTH \+ "\)" : railVisible \? "3rem" : 0 \}\}/);
-  assert.match(editSidebar, /h-7 w-7[^"]*rounded-full[^"]*bg-accent[^"]*text-accent-foreground/);
+  assert.match(editSidebar, /h-\[42px\] w-\[42px\][^\"]*rounded-2xl border border-border bg-bg-surface\/95 p-1\.5 text-text-primary shadow-lg backdrop-blur/);
+  assert.match(editSidebar, /<span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-md transition-opacity group-hover:opacity-90"/);
   assert.match(editSidebar, /aria-label="Edit sidebar rail"/);
   assert.match(editSidebar, /border-border bg-bg-surface\/95 py-2 text-text-primary/);
   assert.match(editSidebar, /border-border bg-bg px-3 text-text-primary/);

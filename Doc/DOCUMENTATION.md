@@ -2994,3 +2994,10 @@ S7). The list is kept as the finding it was:
 
 None of these is a regression from recent work; all seven predate it and are now written down instead of being
 rediscovered one at a time.
+
+
+## Editor side-toggle styling (2026-12-03)
+
+The Edit sidebar and Layers panel arrows now use the same rounded light dock shell and compact accent circle as the bottom-center Tools toggle. Arrow directions, panel actions, labels, and expanded-state semantics are unchanged.
+
+Verified: `npm run test:canvas-shell` (32/32), `npx tsc -p apps/web/tsconfig.json --noEmit`, ESLint on both changed components, and `npm run build --workspace=apps/web`.
