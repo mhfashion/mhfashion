@@ -822,6 +822,8 @@ test("Edit sidebar starts hidden, reveals a rail, and exposes the owner-requeste
   assert.deepEqual(railOrder, ["Designs", "Elements", "Photos", "Patterns", "Text", "Uploads", "Image Create"]);
   assert.match(editSidebar, /Search photos/);
   assert.match(editSidebar, /aria-label="Photo library"/);
+  assert.match(editSidebar, /object-contain p-1/);
+  assert.doesNotMatch(editSidebar, /<img src=\{photo\.thumbUrl \?\? photo\.url\}[^>]*object-cover/);
   assert.match(editSidebar, /onAddPhoto\(photo\)/);
   assert.match(editSidebar, /Search patterns/);
   assert.match(editSidebar, /aria-label="Pattern library"/);

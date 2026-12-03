@@ -105,7 +105,7 @@ function PhotoCard({ photo, onAdd }: { photo: PhotoLibraryEntry; onAdd: () => vo
       <span className={CARD_FRAME}>
         {/* The photo is a remote placeholder until licensed stock lands in R2. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.thumbUrl ?? photo.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <img src={photo.thumbUrl ?? photo.url} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
       </span>
     </button>
   );

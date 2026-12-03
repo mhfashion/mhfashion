@@ -16,6 +16,11 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-04 — Preserve photo proportions in the Editor Photos cards
+
+- Replaced the Editor Photos thumbnail card’s `object-cover` behavior with `object-contain` plus a small inner margin. Portrait, landscape, square, and transparent photos now remain visually proportional instead of being cropped or appearing distorted inside the square card.
+- Confirmed that adding a Photo to the canvas already uses its catalogue `width`/`height` with the aspect-ratio-preserving `imageLayerBox()` calculation. Added a regression assertion for the sidebar rendering.
+
 ### 2026-12-04 — Admin PNG uploads automatically create the R2 photo catalogue
 
 - Added authenticated `POST /api/admin/photos` and `/admin/photos`. The browser accepts PNG only, creates a max-512px WebP thumbnail with `createImageBitmap`/canvas, and sends the original plus thumbnail in `FormData`; the server remains authoritative for role checks, byte/type validation, metadata, licence record, and R2 writes.
