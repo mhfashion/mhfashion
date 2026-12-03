@@ -35,8 +35,8 @@ function MockupSvgSurface() {
   );
 }
 
-export default function EditorMockupPreview() {
-  const [show3D, setShow3D] = useState(false);
+export default function EditorMockupPreview({ mode = "2d" }: { mode?: "2d" | "3d" }) {
+  const show3D = mode === "3d";
   const [rotation, setRotation] = useState(18);
   const rotationDragRef = useRef<RotationDrag | null>(null);
 
@@ -99,17 +99,6 @@ export default function EditorMockupPreview() {
             </div>
           )}
         </div>
-        <button
-          type="button"
-          aria-label={show3D ? "Show SVG mockup" : "Open 3D mockup"}
-          aria-pressed={show3D}
-          title={show3D ? "Show SVG mockup" : "Open 3D mockup"}
-          onClick={() => setShow3D((current) => !current)}
-          className="absolute -right-2.5 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-500 shadow-sm ring-2 ring-white outline-none hover:bg-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-700"
-          data-editor-3d-toggle="true"
-        >
-          <span className="sr-only">{show3D ? "Return to SVG mockup" : "View mockup in 3D"}</span>
-        </button>
       </div>
       {show3D && (
         <label className="mt-2 flex items-center gap-2 px-1 text-[10px] text-text-secondary">

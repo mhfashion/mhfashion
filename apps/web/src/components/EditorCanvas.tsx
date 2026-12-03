@@ -191,8 +191,14 @@ const touchMidpoint = (touches: TouchList) => ({
   x: (touches[0].clientX + touches[1].clientX) / 2,
   y: (touches[0].clientY + touches[1].clientY) / 2,
 });
-type WorkspaceNode = "Print canvas" | "Mockup";
+type WorkspaceNode = "Print canvas" | "Mockup" | "3D Mockup";
 type Point = { x: number; y: number };
+type Connector = { start: Point; end: Point };
+
+function workspaceCurvePath({ start, end }: Connector) {
+  const bend = Math.max(36, Math.abs(end.x - start.x) * 0.42);
+  return `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`;
+}
 type PenAnchorDrag = { pointerId: number; index: number; point: Point; corner: boolean };
 type PenEditDrag = { pointerId: number; layerId: string; pathIndex: number; index: number; kind: "anchor" | "handle-in" | "handle-out"; start: Point; origin: EditorPenAnchor };
 type CanvasBounds = { x: number; y: number; width: number; height: number };
@@ -565,6 +571,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [touchPanEnabled, setTouchPanEnabled] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [mockupOpen, setMockupOpen] = useState(false);
+  const [mockup3DOpen, setMockup3DOpen] = useState(false);
+  const [mockupMenuOpen, setMockupMenuOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
@@ -921,6 +929,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [nodePositions, setNodePositions] = useState<Record<WorkspaceNode, Point>>({
     "Print canvas": { x: 0, y: 0 },
     Mockup: { x: 0, y: 0 },
+    "3D Mockup": { x: 0, y: 0 },
   });
   const [draggingNode, setDraggingNode] = useState<WorkspaceNode | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -1015,7 +1024,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasNodeRef = useRef<HTMLCanvasElement>(null);
   const mockupNodeRef = useRef<HTMLElement>(null);
-  const [mockupConnector, setMockupConnector] = useState<{ start: Point; end: Point } | null>(null);
+  const mockup3DNodeRef = useRef<HTMLElement>(null);
+  const [mockupConnectors, setMockupConnectors] = useState<Connector[]>([]);
   const menuRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<PanStart | null>(null);
   const panGestureRef = useRef(false);
@@ -2940,21 +2950,34 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
 
   useEffect(() => {
     if (!mockupOpen) {
-      setMockupConnector(null);
+      setMockupConnectors([]);
       return;
     }
     const measure = () => {
       const workspace = workspaceRef.current;
       const canvas = canvasNodeRef.current?.closest("section");
       const mockup = mockupNodeRef.current;
+      const mockup3D = mockup3DNodeRef.current;
       if (!workspace || !canvas || !mockup) return;
       const workspaceRect = workspace.getBoundingClientRect();
       const canvasRect = canvas.getBoundingClientRect();
       const mockupRect = mockup.getBoundingClientRect();
-      setMockupConnector({
+      const svgConnector = {
         start: { x: canvasRect.right - workspaceRect.left, y: canvasRect.top - workspaceRect.top + canvasRect.height / 2 },
         end: { x: mockupRect.left - workspaceRect.left, y: mockupRect.top - workspaceRect.top + mockupRect.height / 2 },
-      });
+      };
+      if (!mockup3D) {
+        setMockupConnectors([svgConnector]);
+        return;
+      }
+      const mockup3DRect = mockup3D.getBoundingClientRect();
+      setMockupConnectors([
+        svgConnector,
+        {
+          start: { x: mockupRect.right - workspaceRect.left, y: mockupRect.top - workspaceRect.top + mockupRect.height / 2 },
+          end: { x: mockup3DRect.left - workspaceRect.left, y: mockup3DRect.top - workspaceRect.top + mockup3DRect.height / 2 },
+        },
+      ]);
     };
     const frame = requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
@@ -2962,7 +2985,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
     };
-  }, [mockupOpen, nodePositions, zoom, pan]);
+  }, [mockupOpen, mockup3DOpen, nodePositions, zoom, pan]);
 
   return (
     <main className="relative flex h-full min-h-0 flex-col overflow-hidden bg-bg text-text-primary">
@@ -3001,18 +3024,15 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
               "--editor-inverse-zoom": 1 / zoom,
             } as React.CSSProperties}
           >
-            {mockupOpen && mockupConnector && (
+            {mockupOpen && mockupConnectors.length > 0 && (
               <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible">
-                <path
-                  d={`M ${mockupConnector.start.x} ${mockupConnector.start.y} C ${mockupConnector.start.x + Math.max(36, Math.abs(mockupConnector.end.x - mockupConnector.start.x) * 0.42)} ${mockupConnector.start.y}, ${mockupConnector.end.x - Math.max(36, Math.abs(mockupConnector.end.x - mockupConnector.start.x) * 0.42)} ${mockupConnector.end.y}, ${mockupConnector.end.x} ${mockupConnector.end.y}`}
-                  stroke="var(--color-accent, #c7f36b)"
-                  strokeWidth="1.25"
-                  strokeLinecap="round"
-                  fill="none"
-                  vectorEffect="non-scaling-stroke"
-                />
-                <circle cx={mockupConnector.start.x} cy={mockupConnector.start.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-                <circle cx={mockupConnector.end.x} cy={mockupConnector.end.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                {mockupConnectors.map((connector, index) => (
+                  <g key={`mockup-connector-${index}`}>
+                    <path d={workspaceCurvePath(connector)} stroke="var(--color-accent, #c7f36b)" strokeWidth="1.25" strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
+                    <circle cx={connector.start.x} cy={connector.start.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                    <circle cx={connector.end.x} cy={connector.end.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                  </g>
+                ))}
               </svg>
             )}
             <section
@@ -3326,7 +3346,57 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions.Mockup.x}px, ${nodePositions.Mockup.y}px)` }}
               >
-                <EditorMockupPreview />
+                <EditorMockupPreview mode="2d" />
+                <button
+                  type="button"
+                  aria-label="Mockup options"
+                  aria-haspopup="menu"
+                  aria-expanded={mockupMenuOpen}
+                  title="Mockup options"
+                  data-editor-mockup-interactive="true"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => setMockupMenuOpen((open) => !open)}
+                  className="-m-[15px] absolute -right-2.5 top-1/2 z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-accent md:m-0 md:h-3.5 md:w-3.5"
+                >
+                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent shadow-sm ring-1 ring-accent/40 hover:bg-accent/80"><span className="h-1 w-1 rounded-full bg-accent-foreground" /></span>
+                </button>
+                {mockupMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Mockup options"
+                    data-editor-mockup-interactive="true"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    className="absolute right-0 top-1/2 z-40 mt-1 min-w-28 translate-x-full -translate-y-1/2 rounded border border-border bg-bg-surface p-0.5 shadow-lg"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMockup3DOpen(true);
+                        setMockupMenuOpen(false);
+                      }}
+                      className="flex h-8 w-full items-center gap-1 rounded px-1.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      <ImagePlus size={11} aria-hidden="true" />
+                      <span>Add Mockup</span>
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+            {mockupOpen && mockup3DOpen && (
+              <section
+                ref={mockup3DNodeRef}
+                aria-label="3D mockup preview"
+                onPointerDown={(event) => startNodeDrag("3D Mockup", event)}
+                onPointerMove={moveNodeDrag}
+                onPointerUp={endNodeDrag}
+                onPointerCancel={endNodeDrag}
+                onLostPointerCapture={endNodeDrag}
+                className={`relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
+                style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
+              >
+                <EditorMockupPreview mode="3d" />
               </section>
             )}
           </div>

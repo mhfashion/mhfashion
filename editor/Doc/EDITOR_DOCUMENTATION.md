@@ -176,3 +176,8 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 ## 2026-12-04 — Mockup connector visual refinement
 
 Live `/create` runtime ၏ Canvas–Mockup connector ကို dashed/အတုံးအတုံး line မဟုတ်ဘဲ တစ်ဆက်တည်း solid Bézier curve အဖြစ် ပြောင်းထားသည်။ Curve သည် node နှစ်ခု၏ endpoint များကို smooth အဖြစ် ချိတ်ဆက်ပြီး accent endpoint circles နှင့် theme color ကို ဆက်လက်အသုံးပြုသည်။
+
+
+## 2026-12-04 — SVG Mockup options circle နှင့် separate 3D node
+
+SVG Mockup node ၏ ညာဘက်တွင် Canvas node နှင့် style/interaction တူညီသော accent option circle ထည့်ထားသည်။ ၎င်းတွင် Grid မပါဘဲ `Add Mockup` တစ်ခုတည်းပါရှိပြီး နှိပ်လိုက်သောအခါ SVG Mockup အတွင်းမဝင်ဘဲ သီးခြား `3D Mockup` workspace node အသစ် ပေါ်လာသည်။ Canvas–SVG နှင့် SVG–3D ကြား connector များသည် node ရွှေ့သည့်အခါ လိုက်ပါသော solid curved Bézier lines နှင့် endpoint circles များဖြစ်သည်။
