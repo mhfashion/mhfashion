@@ -191,7 +191,7 @@ const touchMidpoint = (touches: TouchList) => ({
   x: (touches[0].clientX + touches[1].clientX) / 2,
   y: (touches[0].clientY + touches[1].clientY) / 2,
 });
-type WorkspaceNode = "Print canvas";
+type WorkspaceNode = "Print canvas" | "Mockup";
 type Point = { x: number; y: number };
 type PenAnchorDrag = { pointerId: number; index: number; point: Point; corner: boolean };
 type PenEditDrag = { pointerId: number; layerId: string; pathIndex: number; index: number; kind: "anchor" | "handle-in" | "handle-out"; start: Point; origin: EditorPenAnchor };
@@ -920,6 +920,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   }
   const [nodePositions, setNodePositions] = useState<Record<WorkspaceNode, Point>>({
     "Print canvas": { x: 0, y: 0 },
+    Mockup: { x: 0, y: 0 },
   });
   const [draggingNode, setDraggingNode] = useState<WorkspaceNode | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -1013,6 +1014,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const canvasNodeRef = useRef<HTMLCanvasElement>(null);
+  const mockupNodeRef = useRef<HTMLElement>(null);
+  const [mockupConnector, setMockupConnector] = useState<{ start: Point; end: Point } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const panStartRef = useRef<PanStart | null>(null);
   const panGestureRef = useRef(false);
@@ -2935,6 +2938,32 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const activeToolCursor = activeTool === "pen" ? "cursor-crosshair" : activeTool === "pencil" ? "cursor-crosshair" : activeTool === "brush" ? "cursor-crosshair" : activeTool === "eraser" ? "cursor-cell" : activeTool === "shape" || activeTool === "gradient" ? "cursor-crosshair" : activeTool === "text" ? "cursor-text" : activeTool === "move" ? "cursor-move" : activeTool === "hand" ? "cursor-grab" : "cursor-default";
   const activeToolCursorStyle = editorToolCursor(activeTool);
 
+  useEffect(() => {
+    if (!mockupOpen) {
+      setMockupConnector(null);
+      return;
+    }
+    const measure = () => {
+      const workspace = workspaceRef.current;
+      const canvas = canvasNodeRef.current?.closest("section");
+      const mockup = mockupNodeRef.current;
+      if (!workspace || !canvas || !mockup) return;
+      const workspaceRect = workspace.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      const mockupRect = mockup.getBoundingClientRect();
+      setMockupConnector({
+        start: { x: canvasRect.right - workspaceRect.left, y: canvasRect.top - workspaceRect.top + canvasRect.height / 2 },
+        end: { x: mockupRect.left - workspaceRect.left, y: mockupRect.top - workspaceRect.top + mockupRect.height / 2 },
+      });
+    };
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measure);
+    };
+  }, [mockupOpen, nodePositions, zoom, pan]);
+
   return (
     <main className="relative flex h-full min-h-0 flex-col overflow-hidden bg-bg text-text-primary">
       <div role="toolbar" aria-label="Touch view controls" className="z-40 hidden shrink-0 items-center justify-center gap-1 border-b border-border bg-bg px-2 py-1 [@media(pointer:coarse)]:flex">
@@ -2972,6 +3001,22 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
               "--editor-inverse-zoom": 1 / zoom,
             } as React.CSSProperties}
           >
+            {mockupOpen && mockupConnector && (
+              <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible">
+                <line
+                  x1={mockupConnector.start.x}
+                  y1={mockupConnector.start.y}
+                  x2={mockupConnector.end.x}
+                  y2={mockupConnector.end.y}
+                  stroke="var(--color-accent, #c7f36b)"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 4"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <circle cx={mockupConnector.start.x} cy={mockupConnector.start.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                <circle cx={mockupConnector.end.x} cy={mockupConnector.end.y} r="4" fill="var(--color-accent, #c7f36b)" stroke="white" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+              </svg>
+            )}
             <section
               aria-label="Print canvas"
               onPointerDown={(event) => startNodeDrag("Print canvas", event)}
@@ -3272,7 +3317,17 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
               </div>
             </section>
             {mockupOpen && (
-              <section aria-label="SVG mockup preview" className="relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center md:ml-6">
+              <section
+                ref={mockupNodeRef}
+                aria-label="SVG mockup preview"
+                onPointerDown={(event) => startNodeDrag("Mockup", event)}
+                onPointerMove={moveNodeDrag}
+                onPointerUp={endNodeDrag}
+                onPointerCancel={endNodeDrag}
+                onLostPointerCapture={endNodeDrag}
+                className={`relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
+                style={{ transform: `translate(${nodePositions.Mockup.x}px, ${nodePositions.Mockup.y}px)` }}
+              >
                 <EditorMockupPreview />
               </section>
             )}

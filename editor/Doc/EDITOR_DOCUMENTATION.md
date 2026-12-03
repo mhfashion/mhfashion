@@ -148,3 +148,26 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 
 - လက်ရှိ 3D သည် production GLB/GLTF cloth simulation မဟုတ်သေးပါ။ User ပေးထားသော SVG template ကို source silhouette/print mapping အဖြစ်သုံးထားသော interactive 3D-style preview ဖြစ်သည်။
 - နောက်တစ်ဆင့်တွင် actual GLB model ရရှိပါက print-area node သို့ artwork texture projection နှင့် model-based camera/lighting ကို ဆက်လက်ချိတ်ဆက်နိုင်သည်။
+
+
+## 2026-12-04 — Live Web `/create` runtime integration fix
+
+### ပြင်ထားသော files
+
+- `apps/web/src/components/EditorCanvas.tsx`
+- `apps/web/src/components/EditorMockupPreview.tsx`
+
+### ပြင်ထားသော behavior
+
+- ယခင် `/create` route သည် `editor/src/components/KittlCanvas.tsx` မဟုတ်ဘဲ Web App ထဲရှိ `EditorCanvas` အဟောင်းကို render လုပ်နေသောကြောင့် standalone editor ပြင်ဆင်ချက်များကို user မမြင်ရခြင်းကို အတည်ပြုပြင်ဆင်ထားသည်။
+- လက်ရှိ live runtime ၏ `Add Mockup` သည် Canvas အတွင်းထည့်ထားသော preview မဟုတ်တော့ဘဲ workspace ထဲတွင် သီးခြား draggable Mockup node အဖြစ် render လုပ်သည်။ Canvas နှင့် Mockup ကြား accent dashed connector line နှင့် endpoint circles များကို node ရွှေ့ခြင်း၊ zoom နှင့် pan အလိုက် ပြန်တွက်ပေးသည်။
+- Live mockup သည် obsolete `mockups/t shirt patten.svg` URL မသုံးတော့ဘဲ `mockups/editor/templates/tshirtpatten.svg` R2 key နှင့် `/editor/mockups/2d/tshirtpatten.svg` local fallback ကို အသုံးပြုသည်။
+
+### Boundary status
+
+- Public standalone `editor/src/index.ts` runtime export သို့ route ကို ပြောင်းခြင်းသည် alias/package resolution နှင့် `KittlCanvas` ၏ editor-local imports များကို သီးခြားအဆင့်အဖြစ် ဆက်လက်လုပ်ရမည်။ ယခု commit တွင် user မြင်နေရသော live `/create` runtime ကို အရင်ဆုံး အမှန်တကယ် ပြင်ထားပြီး standalone public runtime adapter မပြီးသေးကြောင်း ဖုံးကွယ်မထားပါ။
+
+### Validation status
+
+- `git diff --check` အောင်မြင်သည်။
+- Sparse checkout တွင် `node_modules` မရှိသဖြင့် `npm run build --workspace=apps/web` ကို run မလုပ်နိုင်သေးပါ။

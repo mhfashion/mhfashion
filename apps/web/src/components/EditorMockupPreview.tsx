@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 
-export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
+export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/editor/templates/tshirtpatten.svg";
+export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
 
 type RotationDrag = {
   pointerId: number;
@@ -21,6 +22,9 @@ function MockupSvgSurface() {
     >
       <image
         href={EDITOR_TSHIRT_MOCKUP_SVG_URL}
+        onError={(event) => {
+          event.currentTarget.setAttribute("href", EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK);
+        }}
         x="0"
         y="0"
         width="3000"
