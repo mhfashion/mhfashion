@@ -142,6 +142,7 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 - User ပေးထားသော SVG ၏ `viewBox="0 0 3000 3500"` နှင့် lower front/back T-shirt paths များအပေါ်တွင် 2D artwork print areas နှစ်ခု map လုပ်ထားသည်။
 - 3D preview သည် 2D Mockup ကို အစားမထိုးဘဲ `3D Mockup` ကို ထပ်မံဖွင့်သောအခါ သီးခြား panel အဖြစ် ပေါ်လာသည်။ Supplied SVG pattern ၏ torso, left sleeve နှင့် right sleeve pieces ကို ချိတ်ဆက်ထားသော front/back shirt faces, fabric shading, neck/seam lines နှင့် perspective rotation/tilt controls ပါသော CSS/SVG T-shirt prototype ဖြစ်သည်။
 - 3D T-shirt ၏ front/back artwork နှစ်ဖက်စလုံးသည် 2D mockup နှင့် တူညီသော `layers`, transforms, rotations နှင့် mask data ကို အသုံးပြုသည်။
+- `Add Mockup` ကိုနှိပ်လျှင် 3D Mockup သည် 2D SVG Mockup ကဲ့သို့ workspace ထဲတွင် သီးခြား box/node အသစ်အဖြစ် ပေါ်လာသည်။ Canvas နှင့် mockup node များကြား accent-colored connector line နှင့် endpoint circles များ ရှိပြီး mockup header ကို drag လုပ်ကာ နေရာရွှေ့နိုင်သည်။
 
 ### Implementation boundary
 

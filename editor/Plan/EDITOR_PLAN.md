@@ -102,4 +102,5 @@ Editor ၏ presentation flow ကို အောက်ပါအဆင့်သ�
 - R2 object key ကို `mockups/editor/templates/tshirtpatten.svg` အဖြစ် သတ်မှတ်ထားပြီး `NEXT_PUBLIC_R2_PUBLIC_URL` ရှိပါက Editor သည် R2 URL ကိုအသုံးပြုမည်။ မရှိသေးပါက `/editor/mockups/2d/tshirtpatten.svg` local fallback ကို အသုံးပြုမည်။
 - `garment-panels.svg` ကို general/previous flat template အဖြစ် repository တွင်ထားသော်လည်း active Editor mockup source မဟုတ်တော့ပါ။
 - Canvas menu တွင် `2D SVG Mockup` သည် default အနေဖြင့်ဖွင့်ထားပြီး `3D Mockup` ကို toggle လုပ်၍ connected preview အဖြစ် စမ်းသပ်နိုင်သည်။
+- `Add Mockup` ဖြင့်ဖွင့်သော 3D Mockup သည် 2D SVG Mockup ကဲ့သို့ သီးခြား workspace node/box ဖြစ်ရမည်။ Canvas နှင့် connector line/end circles ပါရမည်၊ mockup header ကို drag လုပ်၍ node position ပြောင်းနိုင်ရမည်။
 - `MockupArtwork` ၏ Front/Back menu, state, connector line နှင့် render block များကို main Editor UI မှ ဖယ်ရှားပြီးဖြစ်သည်။
