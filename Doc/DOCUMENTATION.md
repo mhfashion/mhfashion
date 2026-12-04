@@ -3031,3 +3031,42 @@ rediscovered one at a time.
 The Edit sidebar and Layers panel arrows now use the same rounded light dock shell and compact accent circle as the bottom-center Tools toggle. Arrow directions, panel actions, labels, and expanded-state semantics are unchanged.
 
 Verified: `npm run test:canvas-shell` (32/32), `npx tsc -p apps/web/tsconfig.json --noEmit`, ESLint on both changed components, and `npm run build --workspace=apps/web`.
+
+
+## 2026-12-05 — Real GLB T-shirt garment viewer first pass
+
+### ပြင်ထားသော files
+
+- `apps/web/src/components/EditorMockupPreview.tsx`
+- `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb`
+- `apps/web/package.json`
+- `package-lock.json`
+- `Doc/R2-STORAGE.md`
+- `Plan/PLAN.md`
+- `editor/Doc/EDITOR_DOCUMENTATION.md`
+- `tests/glb-mockup.test.cjs`
+
+### ပြင်ထားသော behavior
+
+- CSS/SVG-only 3D preview အစား Three.js `GLTFLoader` ဖြင့် real GLB garment mesh ကို browser ထဲ load/render လုပ်သည်။ Mesh သည် camera lighting, shadow, PBR texture နှင့် pointer/slider Y-axis rotation ပါသည်။
+- 2D mode သည် R2 ရှိ `mockups/t shirt patten.svg` ကို ဆက်လက်အသုံးပြုပြီး local `/editor/mockups/2d/tshirtpatten.svg` fallback ကို မဖယ်ရှားထားပါ။
+- 3D mode သည် `models/t-shirt.glb` ကို အရင်စမ်းပြီး local generated GLB fallback သို့ ပြောင်းသည်။ နှစ်ခုလုံး fail လျှင် connected SVG/CSS fallback ပြန်ပြသည်။
+- `front-body`, `back-body`, `left-sleeve`, `right-sleeve` IDs ကို source panel semantics အဖြစ် UI metadata တွင် ထားရှိသည်။
+
+### Generated-model inspection
+
+- glTF 2.0 file size: 3,273,168 bytes (3.27 MB), 5 MB contract အောက်။
+- `POSITION`, `NORMAL`, `TEXCOORD_0` ပါဝင်ပြီး embedded JPEG colour/ORM နှင့် PNG normal textures ပါဝင်သည်။
+- First generated model သည် one node, one mesh, one primitive, one material ဖြစ်သောကြောင့် front/back/sleeve material regions ကို generator က မခွဲပေးသေးပါ။ ထို့ကြောင့် exact SVG artwork wrapping ကို ဤ pass တွင် မပြီးသေးဟု မှတ်တမ်းတင်သည်။
+- SVG cutting-panel reference နှင့် 2D behavior မပျက်စေရန် source SVG ကို မပြောင်းလဲထားပါ။
+
+### R2 status and boundary
+
+- Production target key သည် `models/t-shirt.glb` ဖြစ်သည်။ Sandbox CLI upload သည် invalid Cloudflare token ကြောင့် မအောင်မြင်သေးသဖြင့် local fallback ဖြင့် build အောင်မြင်ထားပြီး authenticated asset Worker/Admin upload ဖြင့် R2 object တင်ရန် ကျန်ရှိသည်။
+- This is a real GLB garment rendering slice, not a claim that the generated model already has Pacdora-level panel UV mapping. Next model-authoring pass သည် explicit four-region materials, `PRINT_AREA` node နှင့် front/back/sleeve artwork textures ကို ထည့်ရမည်။
+
+### Validation
+
+- `npm run build --workspace=apps/web` အောင်မြင်။
+- `npm run lint --workspace=apps/web` တွင် errors 0၊ existing warnings 40 ရှိသည်။
+- GLB header, file size, UV metadata နှင့် four named SVG panel IDs စစ်ဆေးပြီးဖြစ်သည်။

@@ -187,3 +187,10 @@ Live `/create` runtime ၏ Canvas–Mockup connector ကို dashed/အတု�
 ## 2026-12-04 — SVG Mockup options circle နှင့် separate 3D node
 
 SVG Mockup node ၏ ညာဘက်တွင် Canvas node နှင့် style/interaction တူညီသော accent option circle ထည့်ထားသည်။ ၎င်းတွင် Grid မပါဘဲ `Add Mockup` တစ်ခုတည်းပါရှိပြီး နှိပ်လိုက်သောအခါ SVG Mockup အတွင်းမဝင်ဘဲ သီးခြား `3D Mockup` workspace node အသစ် ပေါ်လာသည်။ Canvas–SVG နှင့် SVG–3D ကြား connector များသည် node ရွှေ့သည့်အခါ လိုက်ပါသော solid curved Bézier lines နှင့် endpoint circles များဖြစ်သည်။
+
+
+## 2026-12-05 — Real GLB garment viewer first pass
+
+The live Web `EditorMockupPreview` now uses Three.js `GLTFLoader` in 3D mode. It loads `models/t-shirt.glb` from the public R2 origin, falls back to `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb`, and finally falls back to the connected SVG/CSS preview if both GLB URLs fail. The 2D mode continues to load the existing R2 SVG and its local fallback without modification.
+
+The generated model is a valid 3.27 MB glTF 2.0 garment mesh with UVs and embedded PBR textures. The current first-pass export has one mesh/material, so the four supplied SVG IDs remain semantic panel references rather than claiming exact material separation. A later authoring pass is required for explicit front/back/sleeve UV regions, artwork texture projection, and a `PRINT_AREA` node. The viewer's rotation control and fallback states are implemented now; cloth simulation and exact Pacdora-level mapping are not yet claimed.

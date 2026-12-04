@@ -5691,3 +5691,12 @@ The check is a browser measurement, so it is not in the unit suite; do it on eve
 4. A pill with a fixed label gets `min-w` equal to its wider (Burmese) label and centres its text.
 5. Add the new value to `tests/myanmar-typography.test.cjs` ("a language switch never resizes a banner,
    tile or card") so the contract cannot drift.
+
+
+## 2026-12-05 — First real GLB garment implementation
+
+The first real 3D scope is one oversized short-sleeve T-shirt. The Web Editor now loads a generated GLB with Three.js/GLTFLoader, camera lighting, PBR materials, shadows, and user rotation while preserving the existing R2 SVG as the 2D/cutting-panel source. The browser load order is `models/t-shirt.glb` in the public R2 bucket, then the committed local fallback `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb`, then the connected SVG/CSS prototype.
+
+Inspection confirmed a valid 3.27 MB glTF 2.0 model with UV coordinates and embedded colour/ORM/normal textures, under the existing 5 MB model contract. The generated asset currently has one mesh and one material, so this pass does not claim exact front/back/left-sleeve/right-sleeve artwork wrapping. The supplied SVG IDs remain the semantic source: `front-body`, `back-body`, `left-sleeve`, and `right-sleeve`.
+
+Remaining 3D work is explicit: upload `models/t-shirt.glb` through the authenticated R2 asset path, author or retopologize four identifiable material/UV regions, add a `PRINT_AREA` node, render Editor artwork into front/back/sleeve textures, and validate the result on the live WebGL viewer. The Cloudflare CLI upload was attempted but rejected by the current sandbox token, so the local fallback is intentionally retained and the limitation is documented rather than hidden.

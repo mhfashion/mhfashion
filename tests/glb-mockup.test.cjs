@@ -1,0 +1,32 @@
+const assert = require("node:assert/strict");
+const { readFileSync, statSync } = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+
+const root = path.join(__dirname, "..");
+const component = readFileSync(path.join(root, "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
+const svg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirtpatten.svg"), "utf8");
+const glbPath = path.join(root, "apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb");
+
+test("the T-shirt GLB fallback is a valid under-5 MB glTF binary", () => {
+  const bytes = readFileSync(glbPath);
+  assert.equal(bytes.subarray(0, 4).toString("ascii"), "glTF");
+  assert.equal(bytes.readUInt32LE(4), 2);
+  assert.equal(bytes.readUInt32LE(8), bytes.length);
+  assert.ok(statSync(glbPath).size < 5_000_000);
+});
+
+test("the live mockup keeps the R2 model URL and local fallback", () => {
+  assert.match(component, /models\/t-shirt\.glb/);
+  assert.match(component, /mockups\/3d\/tshirt-oversized-base\.glb/);
+  assert.match(component, /GLTFLoader/);
+});
+
+test("the supplied SVG remains the four-panel source of truth", () => {
+  for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
+    assert.match(svg, new RegExp(`id=["']${id}["']`));
+    assert.match(component, new RegExp(id));
+  }
+  assert.match(component, /mockups\/t%20shirt%20patten\.svg/);
+  assert.match(component, /editor\/mockups\/2d\/tshirtpatten\.svg/);
+});

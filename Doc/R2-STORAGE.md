@@ -125,15 +125,23 @@ never falls back to the catalogue layout because a 4:5 photo does not fit a squa
 
 ### 3.1d 3D mockups — `mockups/3d/<product-slug>/<look>.webp` + `models/<product-slug>.glb`
 
-The 3D viewer is not built yet, but the folders exist so the assets can be uploaded once and not
-migrated later:
+The first real GLB viewer slice is now implemented. The generated oversized short-sleeve base model is
+staged locally at `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb` and the production R2
+target is `models/t-shirt.glb` (3.27 MB, below the 5 MB model limit). The Web Editor tries that R2 URL
+first and falls back to the local GLB, then to the connected SVG/CSS preview if both model loads fail.
+The current sandbox Cloudflare CLI token could not authenticate the R2 upload, so the public object must
+still be uploaded through the authenticated asset Worker/Admin upload path before the R2 URL is live.
 
-- `models/<product-slug>.glb` — one garment model per product, Y-up, metres, origin at the centre
-  of the chest print area, ≤ 5 MB, Draco-compressed. This is the file the viewer loads.
+- `models/<product-slug>.glb` — one garment model per product, Y-up, metres, origin at the centre of the chest print area, ≤ 5 MB, Draco-compressed where the export supports it. This is the file the viewer loads.
 - `mockups/3d/<product-slug>/<look>.webp` — a rendered still per colour, same `<look>` keys as the
   catalogue, used as the poster frame before the model finishes loading and for cards.
-- The model carries a `PRINT_AREA` empty (or a named node `print-area`) so the viewer can project
-  the design onto the chest without guessing coordinates.
+- The model carries a `PRINT_AREA` empty (or a named node `print-area`) so the viewer can project the design onto the chest without guessing coordinates.
+
+The generated first-pass model is valid glTF 2.0 with UVs and embedded PBR colour/ORM/normal textures,
+but it currently exposes one mesh and one material rather than four named front/back/sleeve materials.
+The SVG IDs `front-body`, `back-body`, `left-sleeve`, and `right-sleeve` therefore remain the logical
+panel source and the 2D SVG remains the authoritative cutting-panel reference until a panel-aware UV
+authoring pass adds explicit regions and a `print-area` node.
 
 `mockupCandidates(slug, selection, { set: "3d" })` already builds the render URLs; nothing else in
 the app reads them yet.
