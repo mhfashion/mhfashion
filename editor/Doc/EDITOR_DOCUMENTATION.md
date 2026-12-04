@@ -209,3 +209,8 @@ Remote `main` ၏ Canvas source size `4500 × 5400` ကို source of truth �
 ## 2026-12-05 — Explicit drag-to-path Mockup placement
 
 Canvas artwork သည် SVG Mockup သို့ အလိုအလျောက် မဝင်တော့ပါ။ User သည် `Move` tool ဖြင့် Canvas artwork ကို SVG Mockup ၏ `front-body`, `back-body`, `left-sleeve` သို့မဟုတ် `right-sleeve` path region ပေါ်သို့ ဆွဲပြီး pointer လွှတ်မှသာ placement ကို သိမ်းသည်။ Placement မရှိသေးလျှင် Mockup သည် source SVG နှင့် grid သာပြပြီး artwork မပြပါ။ သိမ်းထားသော panel နှင့် offset ကို SVG Mockup နှင့် 3D Mockup နှစ်ခုလုံးသို့ ပို့ပြီး 3D preview တွင်လည်း ထို path-relative artwork position ကို ပြသသည်။
+
+
+## 2026-12-05 — Mockup artwork placement repositioning နှင့် 3D sync
+
+SVG path ပေါ်သို့ artwork ကို drop ပြီးနောက် placement hit area ကို ထပ်မံ drag လုပ်၍ SVG Mockup အတွင်း offset နေရာကို ပြောင်းနိုင်သည်။ `offsetX`/`offsetY` ကို shared placement state အဖြစ်ထားသောကြောင့် SVG ပေါ်တွင် ပြောင်းထားသည့်နေရာသည် 3D Mockup overlay သို့ တစ်ပြိုင်နက် update ဖြစ်ပြီး 3D rotation အတိုင်း overlay လည်း လိုက်ပါသည်။

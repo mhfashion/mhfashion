@@ -194,6 +194,7 @@ const touchMidpoint = (touches: TouchList) => ({
 type WorkspaceNode = "Print canvas" | "Mockup" | "3D Mockup";
 type Point = { x: number; y: number };
 type Connector = { start: Point; end: Point };
+type PlacementDrag = { pointerId: number; startX: number; startY: number; origin: MockupArtworkPlacement };
 const MOCKUP_PANEL_BOUNDS: Record<MockupPanelId, { x: number; y: number; width: number; height: number }> = {
   "front-body": { x: 152, y: 1395, width: 1245, height: 1215 },
   "back-body": { x: 1618, y: 1478, width: 1245, height: 1630 },
@@ -1045,6 +1046,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const panGestureRef = useRef(false);
   const pinchStartRef = useRef<PinchFrame | null>(null);
   const activeNodeDragRef = useRef<ActiveNodeDrag | null>(null);
+  const placementDragRef = useRef<PlacementDrag | null>(null);
   const activeArtworkStrokeRef = useRef<ActiveArtworkStroke | null>(null);
   const activeShapeDragRef = useRef<ActiveShapeDrag | null>(null);
   const activeGradientDragRef = useRef<ActiveGradientDrag | null>(null);
@@ -1822,6 +1824,38 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       }
     }
     canvasArtworkDragRef.current = null;
+  }
+
+  function startMockupPlacementMove(event: React.PointerEvent<SVGRectElement>) {
+    if (!mockupArtworkPlacement || event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    placementDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      origin: mockupArtworkPlacement,
+    };
+  }
+
+  function moveMockupPlacement(event: React.PointerEvent<SVGRectElement>) {
+    const drag = placementDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const card = mockupNodeRef.current?.querySelector<HTMLElement>('[data-editor-mockup-view="svg"]');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    setMockupArtworkPlacement({
+      ...drag.origin,
+      offsetX: drag.origin.offsetX + ((event.clientX - drag.startX) / Math.max(rect.width, 1)) * 3000,
+      offsetY: drag.origin.offsetY + ((event.clientY - drag.startY) / Math.max(rect.height, 1)) * 3500,
+    });
+  }
+
+  function endMockupPlacementMove(event: React.PointerEvent<SVGRectElement>) {
+    if (placementDragRef.current?.pointerId === event.pointerId) placementDragRef.current = null;
   }
 
   function startCanvasLayerResize(event: React.PointerEvent<SVGCircleElement>) {
@@ -3386,7 +3420,15 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions.Mockup.x}px, ${nodePositions.Mockup.y}px)` }}
               >
-                <EditorMockupPreview mode="2d" artworkSvg={mockupArtworkSvg} showGrid={showGrid} placement={mockupArtworkPlacement} />
+                <EditorMockupPreview
+                  mode="2d"
+                  artworkSvg={mockupArtworkSvg}
+                  showGrid={showGrid}
+                  placement={mockupArtworkPlacement}
+                  onPlacementPointerDown={startMockupPlacementMove}
+                  onPlacementPointerMove={moveMockupPlacement}
+                  onPlacementPointerUp={endMockupPlacementMove}
+                />
                 <button
                   type="button"
                   aria-label="Mockup options"
