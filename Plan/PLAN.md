@@ -86,6 +86,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Photo image URL fix (2026-12-03):** The Photos cards showed broken-image icons because the `mh-fashion-assets` managed R2 public domain was disabled and no custom domain existed; the PNG format was not the cause. The managed public origin `https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev` is now enabled and returns `200 OK` for both photo thumbnails. `R2_MOCKUP_BASE` still prefers `NEXT_PUBLIC_R2_PUBLIC_URL` and now falls back to this verified public origin when a build omits the variable.
 
+**Named-panel mockup trial (2026-12-05):** The supplied T-shirt SVG now uses `front-body`, `back-body`, `left-sleeve`, and `right-sleeve` path IDs. The revised SVG is stored in the existing R2 trial key `mockups/t shirt patten.svg` and mirrored in the local 2D fallback. The live Web 3D preview now assembles those named panel semantics into one connected T-shirt silhouette with front/back faces, sleeve seams, and rotation controls. This remains an SVG/CSS prototype; GLB mesh, cloth simulation, and UV texture projection are deferred.
+
 ---
 
 ## 1. Overview

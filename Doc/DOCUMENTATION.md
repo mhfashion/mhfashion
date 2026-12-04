@@ -16,6 +16,12 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-05 — Build the connected T-shirt panel trial from the revised SVG
+
+- Updated the supplied SVG in the local 2D fallback and uploaded the revised asset to the existing R2 key `mockups/t shirt patten.svg`. The public object returns `image/svg+xml` and contains the four named paths `front-body`, `back-body`, `left-sleeve`, and `right-sleeve`.
+- Updated the live Web `EditorMockupPreview` 3D mode to use those named panel semantics: torso plus two sleeves are rendered as one connected T-shirt silhouette, with front/back face selection, seam lines, fabric shading, and rotation.
+- The 2D mode continues to render the R2 SVG directly. This is an SVG/CSS connected-panel prototype, not yet a production GLB/GLTF model or cloth simulation.
+
 ### 2026-12-04 — Use the existing R2 T-shirt SVG for the mockup trial
 
 - Audited the live `mh-fashion-assets` bucket and confirmed the supplied SVG exists at the legacy flat key `mockups/t shirt patten.svg` (2,161 bytes, `image/svg+xml`); the newer `mockups/editor/templates/tshirtpatten.svg` key is not currently present.

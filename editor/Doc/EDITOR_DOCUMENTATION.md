@@ -149,6 +149,12 @@ Repository တွင် R2 public bucket convention နှင့် object key �
 - လက်ရှိ 3D သည် production GLB/GLTF cloth simulation မဟုတ်သေးပါ။ User ပေးထားသော SVG template ကို source silhouette/print mapping အဖြစ်သုံးထားသော interactive 3D-style preview ဖြစ်သည်။
 - နောက်တစ်ဆင့်တွင် actual GLB model ရရှိပါက print-area node သို့ artwork texture projection နှင့် model-based camera/lighting ကို ဆက်လက်ချိတ်ဆက်နိုင်သည်။
 
+### 2026-12-05 — Named SVG panel connection trial
+
+- The revised SVG now names the four source paths `front-body`, `back-body`, `left-sleeve`, and `right-sleeve`.
+- The live Web preview uses those panel roles to draw a connected torso-and-sleeves T-shirt silhouette for the 3D trial; the 2D view still loads the R2 SVG unchanged.
+- The preview is deliberately still an SVG/CSS prototype. It does not claim a GLB mesh, UV unwrap, cloth simulation, or production-grade side geometry.
+
 
 ## 2026-12-04 — Live Web `/create` runtime integration fix
 
