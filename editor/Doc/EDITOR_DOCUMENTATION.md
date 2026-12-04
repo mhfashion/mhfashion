@@ -194,3 +194,8 @@ SVG Mockup node ၏ ညာဘက်တွင် Canvas node နှင့် styl
 The live Web `EditorMockupPreview` now uses Three.js `GLTFLoader` in 3D mode. It loads `models/t-shirt.glb` from the public R2 origin, falls back to `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb`, and finally falls back to the connected SVG/CSS preview if both GLB URLs fail. The 2D mode continues to load the existing R2 SVG and its local fallback without modification.
 
 The generated model is a valid 3.27 MB glTF 2.0 garment mesh with UVs and embedded PBR textures. The current first-pass export has one mesh/material, so the four supplied SVG IDs remain semantic panel references rather than claiming exact material separation. A later authoring pass is required for explicit front/back/sleeve UV regions, artwork texture projection, and a `PRINT_AREA` node. The viewer's rotation control and fallback states are implemented now; cloth simulation and exact Pacdora-level mapping are not yet claimed.
+
+
+## 2026-12-05 — Canvas နှင့် Mockup box size တူညီအောင်ပြင်ခြင်း
+
+Remote `main` ၏ Canvas source size `4500 × 5400` ကို source of truth အဖြစ်ယူပြီး Canvas aspect ratio `5:6` နှင့် width class `18.25rem` ကို SVG Mockup node နှင့် 3D Mockup node နှစ်ခုလုံးတွင် တူညီအောင် ပြင်ထားသည်။ ထို့ကြောင့် preview card ၏ width/height ratio နှင့် workspace node width သည် Canvas box နှင့် ကိုက်ညီသည်။

@@ -108,7 +108,7 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
       model.scale.setScalar(scale);
       model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
       garment.add(model);
-      // Fit the full garment inside the square canvas. Using the bounding sphere rather than
+      // Fit the full garment inside the Canvas-matching 5:6 preview card. Using the bounding sphere rather than
       // a fixed camera distance prevents the collar and hem from being cropped at any rotation.
       model.updateMatrixWorld(true);
       const fittedBounds = new THREE.Box3().setFromObject(model);
@@ -207,7 +207,7 @@ export default function EditorMockupPreview({ mode = "2d" }: { mode?: "2d" | "3d
         {show3D && <span aria-live="polite">{Math.round(rotation)}°</span>}
       </div>
       <div className="relative overflow-visible">
-        <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
+        <div className="relative aspect-[5/6] w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
               <ThreeDPreview rotation={rotation} onModelError={handleModelError} />

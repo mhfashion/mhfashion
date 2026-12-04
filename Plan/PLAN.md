@@ -5704,4 +5704,4 @@ Remaining 3D work is explicit: upload `models/t-shirt.glb` through the authentic
 
 ## 2026-12-05 — 3D Mockup visual correction
 
-The 3D preview no longer displays the blue panel-name labels. Its card uses the same square presentation ratio as the Editor canvas. The GLB viewer fits the model from its bounding sphere with safety padding so the top and bottom of the garment stay inside the viewport while rotating. The generated model's material is tinted to the supplied SVG's current `.st0` colour, `#ED1E24`, while preserving fabric texture and folds. The source SVG and its named panel IDs remain unchanged.
+The 3D preview no longer displays the blue panel-name labels. Its card uses the Editor canvas's 5:6 presentation ratio and matching workspace width. The GLB viewer fits the model from its bounding sphere with safety padding so the top and bottom of the garment stay inside the viewport while rotating. The generated model's material is tinted to the supplied SVG's current `.st0` colour, `#ED1E24`, while preserving fabric texture and folds. The source SVG and its named panel IDs remain unchanged.

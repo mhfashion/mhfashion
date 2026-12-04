@@ -3343,7 +3343,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 onPointerUp={endNodeDrag}
                 onPointerCancel={endNodeDrag}
                 onLostPointerCapture={endNodeDrag}
-                className={`relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
+                className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions.Mockup.x}px, ${nodePositions.Mockup.y}px)` }}
               >
                 <EditorMockupPreview mode="2d" />
@@ -3393,7 +3393,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 onPointerUp={endNodeDrag}
                 onPointerCancel={endNodeDrag}
                 onLostPointerCapture={endNodeDrag}
-                className={`relative z-20 w-[min(15.75rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
+                className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
                 <EditorMockupPreview mode="3d" />
