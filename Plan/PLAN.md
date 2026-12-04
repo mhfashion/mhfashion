@@ -5700,3 +5700,8 @@ The first real 3D scope is one oversized short-sleeve T-shirt. The Web Editor no
 Inspection confirmed a valid 3.27 MB glTF 2.0 model with UV coordinates and embedded colour/ORM/normal textures, under the existing 5 MB model contract. The generated asset currently has one mesh and one material, so this pass does not claim exact front/back/left-sleeve/right-sleeve artwork wrapping. The supplied SVG IDs remain the semantic source: `front-body`, `back-body`, `left-sleeve`, and `right-sleeve`.
 
 Remaining 3D work is explicit: upload `models/t-shirt.glb` through the authenticated R2 asset path, author or retopologize four identifiable material/UV regions, add a `PRINT_AREA` node, render Editor artwork into front/back/sleeve textures, and validate the result on the live WebGL viewer. The Cloudflare CLI upload was attempted but rejected by the current sandbox token, so the local fallback is intentionally retained and the limitation is documented rather than hidden.
+
+
+## 2026-12-05 — 3D Mockup visual correction
+
+The 3D preview no longer displays the blue panel-name labels. Its card uses the same square presentation ratio as the Editor canvas. The GLB viewer fits the model from its bounding sphere with safety padding so the top and bottom of the garment stay inside the viewport while rotating. The generated model's material is tinted to the supplied SVG's current `.st0` colour, `#ED1E24`, while preserving fabric texture and folds. The source SVG and its named panel IDs remain unchanged.

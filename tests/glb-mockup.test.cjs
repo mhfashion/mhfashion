@@ -30,3 +30,10 @@ test("the supplied SVG remains the four-panel source of truth", () => {
   assert.match(component, /mockups\/t%20shirt%20patten\.svg/);
   assert.match(component, /editor\/mockups\/2d\/tshirtpatten\.svg/);
 });
+
+test("the 3D card follows the canvas ratio and does not render panel-name badges", () => {
+  assert.match(component, /aspect-square/);
+  assert.match(component, /SVG_MOCKUP_COLOR = "#ED1E24"/);
+  assert.match(component, /material\.color\.set\(SVG_MOCKUP_COLOR\)/);
+  assert.doesNotMatch(component, /aria-label="SVG panel mapping source"/);
+});

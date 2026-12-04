@@ -10,6 +10,8 @@ export const EDITOR_TSHIRT_MODEL_URL = "https://pub-0ad8fb6584684739bddd9da2801d
 export const EDITOR_TSHIRT_MODEL_FALLBACK = "/editor/mockups/3d/tshirt-oversized-base.glb";
 
 const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleeve"] as const;
+// The supplied cutting SVG uses this colour for all four source panels (.st0).
+const SVG_MOCKUP_COLOR = "#ED1E24";
 const TORSO_PATH = "M270 118 L350 76 Q500 205 650 76 L730 118 L730 1090 L270 1090Z";
 const LEFT_SLEEVE_PATH = "M270 135 L178 190 L78 292 L178 438 L270 378Z";
 const RIGHT_SLEEVE_PATH = "M730 135 L822 190 L922 292 L822 438 L730 378Z";
@@ -91,6 +93,9 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach((material) => {
           if (material instanceof THREE.MeshStandardMaterial) {
+            // Keep the generated fabric texture's folds/normal map, but tint the garment to
+            // the same source colour as the SVG cutting panels.
+            material.color.set(SVG_MOCKUP_COLOR);
             material.roughness = Math.max(material.roughness, 0.72);
             material.metalness = Math.min(material.metalness, 0.04);
           }
@@ -99,10 +104,19 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
       const center = bounds.getCenter(new THREE.Vector3());
-      const scale = 1.9 / Math.max(size.x, size.y, size.z, 0.001);
+      const scale = 1.35 / Math.max(size.x, size.y, size.z, 0.001);
       model.scale.setScalar(scale);
       model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
       garment.add(model);
+      // Fit the full garment inside the square canvas. Using the bounding sphere rather than
+      // a fixed camera distance prevents the collar and hem from being cropped at any rotation.
+      model.updateMatrixWorld(true);
+      const fittedBounds = new THREE.Box3().setFromObject(model);
+      const fittedSphere = fittedBounds.getBoundingSphere(new THREE.Sphere());
+      const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+      const fitDistance = (fittedSphere.radius / Math.sin(verticalFov / 2)) * 1.2;
+      camera.position.set(0, fittedSphere.center.y, Math.max(fitDistance, 2.2));
+      camera.lookAt(fittedSphere.center);
     }, undefined, () => {
       if (disposed) return;
       if (allowFallback) load(EDITOR_TSHIRT_MODEL_FALLBACK, false);
@@ -156,9 +170,6 @@ function ThreeDPreview({ rotation, onModelError }: { rotation: number; onModelEr
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
       <GLBGarmentSurface rotation={rotation} onError={onModelError} />
-      <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1" aria-label="SVG panel mapping source">
-        {SOURCE_PANEL_IDS.map((panel) => <span key={panel} className="rounded bg-white/85 px-1.5 py-0.5 text-[9px] text-slate-600 shadow-sm">{panel}</span>)}
-      </div>
     </div>
   );
 }
@@ -196,7 +207,7 @@ export default function EditorMockupPreview({ mode = "2d" }: { mode?: "2d" | "3d
         {show3D && <span aria-live="polite">{Math.round(rotation)}°</span>}
       </div>
       <div className="relative overflow-visible">
-        <div className="relative aspect-[6/7] w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
+        <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
               <ThreeDPreview rotation={rotation} onModelError={handleModelError} />

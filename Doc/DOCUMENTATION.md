@@ -3070,3 +3070,12 @@ Verified: `npm run test:canvas-shell` (32/32), `npx tsc -p apps/web/tsconfig.jso
 - `npm run build --workspace=apps/web` အောင်မြင်။
 - `npm run lint --workspace=apps/web` တွင် errors 0၊ existing warnings 40 ရှိသည်။
 - GLB header, file size, UV metadata နှင့် four named SVG panel IDs စစ်ဆေးပြီးဖြစ်သည်။
+
+
+## 2026-12-05 — 3D Mockup visual correction from screenshot
+
+The visible blue panel-name badges were removed from the 3D preview. The preview card now uses a square aspect ratio to match the Editor canvas, and the GLB camera uses a bounding-sphere fit with safety padding so the collar and hem remain visible during rotation instead of being cropped at the top or bottom.
+
+The supplied SVG defines all four cutting panels with `.st0 { fill: #ED1E24; }`. The GLB material now keeps the generated fabric texture and folds but applies `#ED1E24` as its material tint, so the 3D garment colour follows the current SVG source colour. The existing 2D SVG R2/local fallback remains unchanged.
+
+The focused GLB test suite now covers the square ratio, source red colour, material tint, and absence of visible panel-name badges.
