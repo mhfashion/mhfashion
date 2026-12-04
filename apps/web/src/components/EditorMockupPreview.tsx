@@ -84,32 +84,14 @@ function MockupSvgSurface({ artworkSvg, showGrid, placement, onPlacementPointerD
   );
 }
 
-function TShirtFace({ face, placement }: { face: ShirtFace; placement?: MockupArtworkPlacement | null }) {
+function TShirtFace({ face }: { face: ShirtFace }) {
   const gradientId = `editor-shirt-fabric-${face}`;
-  const facePanel: MockupPanelId = face === "front" ? "front-body" : "back-body";
-  const placedArtworkSvg = placement?.artworkSvg;
-  const panelClipId = `editor-connected-shirt-${face}-clip`;
-  const artworkTransform = placement?.panel === facePanel
-    ? `translate(${275 + placement.offsetX * 0.18} ${180 + placement.offsetY * 0.18}) scale(0.46 0.68)`
-    : placement?.panel === "left-sleeve"
-      ? `translate(${90 + placement.offsetX * 0.18} ${175 + placement.offsetY * 0.18}) scale(0.25 0.23)`
-      : placement?.panel === "right-sleeve"
-        ? `translate(${655 + placement.offsetX * 0.18} ${175 + placement.offsetY * 0.18}) scale(0.25 0.23)`
-        : null;
   return (
     <svg viewBox="0 0 1000 1200" role="img" aria-label={`${face === "front" ? "Front" : "Back"} connected T-shirt panels`} className="h-full w-full">
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7f8f9" /><stop offset="0.5" stopColor="#d8dde1" /><stop offset="1" stopColor="#aab2b8" /></linearGradient>
-        <clipPath id={panelClipId}>
-          {placement?.panel === "left-sleeve" && <path d={LEFT_SLEEVE_PATH} />}
-          {placement?.panel === "right-sleeve" && <path d={RIGHT_SLEEVE_PATH} />}
-          {placement?.panel === facePanel && <path d={TORSO_PATH} />}
-        </clipPath>
-      </defs>
+      <defs><linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7f8f9" /><stop offset="0.5" stopColor="#d8dde1" /><stop offset="1" stopColor="#aab2b8" /></linearGradient></defs>
       <g data-source-panel={SOURCE_PANEL_IDS[2]}><path d={LEFT_SLEEVE_PATH} fill={`url(#${gradientId})`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" /></g>
       <g data-source-panel={SOURCE_PANEL_IDS[3]}><path d={RIGHT_SLEEVE_PATH} fill={`url(#${gradientId})`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" /></g>
       <g data-source-panel={face === "front" ? SOURCE_PANEL_IDS[0] : SOURCE_PANEL_IDS[1]}><path d={TORSO_PATH} fill={`url(#${gradientId})`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" /></g>
-      {placedArtworkSvg && artworkTransform && <g clipPath={`url(#${panelClipId})`} transform={artworkTransform} data-editor-3d-connected-artwork="true"><g dangerouslySetInnerHTML={{ __html: placedArtworkSvg }} /></g>}
       <path d="M270 135 L270 1090 M730 135 L730 1090" fill="none" stroke="#8d979e" strokeWidth="4" opacity=".55" />
       <path d="M178 438 L270 378 M822 438 L730 378" fill="none" stroke="#879198" strokeWidth="5" opacity=".8" />
       <path d={face === "front" ? FRONT_NECK_PATH : BACK_NECK_PATH} fill="none" stroke="#879198" strokeWidth="9" strokeLinecap="round" opacity=".85" />
@@ -236,16 +218,7 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
 }
 
 function ThreeDPreview({ rotation, onModelError, artworkSvg, placement }: { rotation: number; onModelError: () => void; artworkSvg?: string; placement?: MockupArtworkPlacement | null }) {
-  if (placement?.artworkSvg) {
-    return (
-      <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa] [perspective:900px]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")} data-editor-3d-placement-mode="connected-svg">
-        <div className="relative h-full w-full [transform-style:preserve-3d]" style={{ transform: `rotateX(-7deg) rotateY(${rotation}deg)` }}>
-          <div className="absolute inset-0 [backface-visibility:hidden] [transform:translateZ(10px)]"><TShirtFace face="front" placement={placement} /></div>
-          <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg) translateZ(10px)]"><TShirtFace face="back" placement={placement} /></div>
-        </div>
-      </div>
-    );
-  }
+  const placedArtworkSvg = placement?.artworkSvg || artworkSvg;
   const offsetX = (placement?.offsetX ?? 0) * 0.5;
   const offsetY = (placement?.offsetY ?? 0) * 0.35;
   const artworkTransform = placement?.panel === "left-sleeve"
@@ -256,9 +229,9 @@ function ThreeDPreview({ rotation, onModelError, artworkSvg, placement }: { rota
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
       <GLBGarmentSurface rotation={rotation} onError={onModelError} />
-      {artworkSvg && placement && (
+      {placedArtworkSvg && placement && (
         <svg viewBox="0 0 1000 1200" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" style={{ transform: `rotateY(${rotation}deg)`, transformOrigin: "center" }}>
-          <g transform={artworkTransform} dangerouslySetInnerHTML={{ __html: artworkSvg }} />
+          <g transform={artworkTransform} dangerouslySetInnerHTML={{ __html: placedArtworkSvg }} />
         </svg>
       )}
     </div>

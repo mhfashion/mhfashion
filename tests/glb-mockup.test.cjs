@@ -44,8 +44,9 @@ test("a mockup placement owns an artwork snapshot instead of live layer visibili
   assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /artworkSvg: mockupArtworkSvg/);
 });
 
-test("the placed artwork is rendered inside connected SVG-derived 3D panels", () => {
-  assert.match(component, /data-editor-3d-connected-artwork="true"/);
-  assert.match(component, /clipPath=\{`url\(#\$\{panelClipId\}\)`\}/);
-  assert.match(component, /data-editor-3d-placement-mode="connected-svg"/);
+test("the original GLB garment remains the 3D surface when artwork is placed", () => {
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} \/>/);
+  assert.match(component, /const placedArtworkSvg = placement\?\.artworkSvg \|\| artworkSvg/);
+  assert.match(component, /dangerouslySetInnerHTML=\{\{ __html: placedArtworkSvg \}\}/);
+  assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });
