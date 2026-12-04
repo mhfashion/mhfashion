@@ -204,3 +204,8 @@ Remote `main` ၏ Canvas source size `4500 × 5400` ကို source of truth �
 ## 2026-12-05 — SVG Mockup grid နှင့် Canvas artwork path overlay
 
 `Show Grid` ကို Canvas တစ်ခုတည်းတွင် မကန့်သတ်တော့ဘဲ SVG Mockup ၏ `front-body`, `back-body`, `left-sleeve`, `right-sleeve` paths အတွင်းတွင်ပါ clip လုပ်၍ ပြသထားသည်။ Canvas ၏ export artwork SVG ကို live snapshot အဖြစ်ယူပြီး အဆိုပါ SVG panel paths များပေါ်သို့ artwork overlay အဖြစ် map/clip လုပ်ထားသောကြောင့် Canvas ပေါ်က ဆွဲထားသော layer များသည် SVG Mockup printable paths ပေါ်တွင် preview ဖြစ်လာသည်။
+
+
+## 2026-12-05 — Explicit drag-to-path Mockup placement
+
+Canvas artwork သည် SVG Mockup သို့ အလိုအလျောက် မဝင်တော့ပါ။ User သည် `Move` tool ဖြင့် Canvas artwork ကို SVG Mockup ၏ `front-body`, `back-body`, `left-sleeve` သို့မဟုတ် `right-sleeve` path region ပေါ်သို့ ဆွဲပြီး pointer လွှတ်မှသာ placement ကို သိမ်းသည်။ Placement မရှိသေးလျှင် Mockup သည် source SVG နှင့် grid သာပြပြီး artwork မပြပါ။ သိမ်းထားသော panel နှင့် offset ကို SVG Mockup နှင့် 3D Mockup နှစ်ခုလုံးသို့ ပို့ပြီး 3D preview တွင်လည်း ထို path-relative artwork position ကို ပြသသည်။

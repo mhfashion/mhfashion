@@ -4,7 +4,7 @@ import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
-import EditorMockupPreview from "@/components/EditorMockupPreview";
+import EditorMockupPreview, { type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
 import { editorToolsBarClearance } from "@/lib/editor-viewport";
@@ -194,6 +194,12 @@ const touchMidpoint = (touches: TouchList) => ({
 type WorkspaceNode = "Print canvas" | "Mockup" | "3D Mockup";
 type Point = { x: number; y: number };
 type Connector = { start: Point; end: Point };
+const MOCKUP_PANEL_BOUNDS: Record<MockupPanelId, { x: number; y: number; width: number; height: number }> = {
+  "front-body": { x: 152, y: 1395, width: 1245, height: 1215 },
+  "back-body": { x: 1618, y: 1478, width: 1245, height: 1630 },
+  "left-sleeve": { x: 325, y: 330, width: 1030, height: 650 },
+  "right-sleeve": { x: 1645, y: 330, width: 1030, height: 650 },
+};
 
 function workspaceCurvePath({ start, end }: Connector) {
   const bend = Math.max(36, Math.abs(end.x - start.x) * 0.42);
@@ -573,6 +579,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [mockupOpen, setMockupOpen] = useState(false);
   const [mockup3DOpen, setMockup3DOpen] = useState(false);
   const [mockupMenuOpen, setMockupMenuOpen] = useState(false);
+  const [mockupArtworkPlacement, setMockupArtworkPlacement] = useState<MockupArtworkPlacement | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
@@ -1787,8 +1794,34 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       y: Math.max(-limit, Math.min(limit, origin.y + delta.y)),
     }])) }));
   }
+
+  function mockupPlacementAtPointer(clientX: number, clientY: number): MockupArtworkPlacement | null {
+    const card = mockupNodeRef.current?.querySelector<HTMLElement>('[data-editor-mockup-view="svg"]');
+    if (!card) return null;
+    const rect = card.getBoundingClientRect();
+    const x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 3000;
+    const y = ((clientY - rect.top) / Math.max(rect.height, 1)) * 3500;
+    const panel = (Object.entries(MOCKUP_PANEL_BOUNDS) as [MockupPanelId, (typeof MOCKUP_PANEL_BOUNDS)[MockupPanelId]][])
+      .find(([, bounds]) => x >= bounds.x && x <= bounds.x + bounds.width && y >= bounds.y && y <= bounds.y + bounds.height);
+    if (!panel) return null;
+    const [panelId, bounds] = panel;
+    return {
+      panel: panelId,
+      offsetX: x - (bounds.x + bounds.width / 2),
+      offsetY: y - (bounds.y + bounds.height / 2),
+    };
+  }
+
   function endCanvasArtworkMove(event: React.PointerEvent<Element>) {
-    if (canvasArtworkDragRef.current?.pointerId === event.pointerId) canvasArtworkDragRef.current = null;
+    if (canvasArtworkDragRef.current?.pointerId !== event.pointerId) return;
+    if (mockupOpen && mockupArtworkSvg) {
+      const placement = mockupPlacementAtPointer(event.clientX, event.clientY);
+      if (placement) {
+        setMockupArtworkPlacement(placement);
+        setToolNotice(`Artwork placed on ${placement.panel}`);
+      }
+    }
+    canvasArtworkDragRef.current = null;
   }
 
   function startCanvasLayerResize(event: React.PointerEvent<SVGCircleElement>) {
@@ -3353,7 +3386,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions.Mockup.x}px, ${nodePositions.Mockup.y}px)` }}
               >
-                <EditorMockupPreview mode="2d" artworkSvg={mockupArtworkSvg} showGrid={showGrid} />
+                <EditorMockupPreview mode="2d" artworkSvg={mockupArtworkSvg} showGrid={showGrid} placement={mockupArtworkPlacement} />
                 <button
                   type="button"
                   aria-label="Mockup options"
@@ -3403,7 +3436,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
-                <EditorMockupPreview mode="3d" />
+                <EditorMockupPreview mode="3d" artworkSvg={mockupArtworkSvg} placement={mockupArtworkPlacement} />
               </section>
             )}
           </div>

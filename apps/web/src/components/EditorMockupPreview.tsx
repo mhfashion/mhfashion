@@ -29,12 +29,13 @@ const PANEL_ARTWORK_TRANSFORMS = {
   "left-sleeve": "translate(325 330) scale(1.15 0.58)",
   "right-sleeve": "translate(1645 330) scale(1.15 0.58)",
 } as const;
-type MockupPanelId = keyof typeof PANEL_PATHS;
 
 type RotationDrag = { pointerId: number; startX: number; startRotation: number };
 type ShirtFace = "front" | "back";
+export type MockupPanelId = keyof typeof PANEL_PATHS;
+export type MockupArtworkPlacement = { panel: MockupPanelId; offsetX: number; offsetY: number };
 
-function MockupSvgSurface({ artworkSvg, showGrid }: { artworkSvg?: string; showGrid?: boolean }) {
+function MockupSvgSurface({ artworkSvg, showGrid, placement }: { artworkSvg?: string; showGrid?: boolean; placement?: MockupArtworkPlacement | null }) {
   return (
     <svg viewBox="0 0 3000 3500" role="img" aria-label="T-shirt SVG mockup" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <image
@@ -54,8 +55,8 @@ function MockupSvgSurface({ artworkSvg, showGrid }: { artworkSvg?: string; showG
       </defs>
       {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
         <g key={`panel-overlay-${panel}`} clipPath={`url(#editor-mockup-clip-${panel})`} pointerEvents="none">
-          {artworkSvg && (
-            <g transform={PANEL_ARTWORK_TRANSFORMS[panel]} dangerouslySetInnerHTML={{ __html: artworkSvg }} />
+          {artworkSvg && placement?.panel === panel && (
+            <g transform={`translate(${placement.offsetX} ${placement.offsetY}) ${PANEL_ARTWORK_TRANSFORMS[panel]}`} dangerouslySetInnerHTML={{ __html: artworkSvg }} />
           )}
           {showGrid && <path d={PANEL_PATHS[panel]} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
         </g>
@@ -197,15 +198,25 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
   return <div ref={hostRef} className="absolute inset-0" data-editor-glb-viewer="true" />;
 }
 
-function ThreeDPreview({ rotation, onModelError }: { rotation: number; onModelError: () => void }) {
+function ThreeDPreview({ rotation, onModelError, artworkSvg, placement }: { rotation: number; onModelError: () => void; artworkSvg?: string; placement?: MockupArtworkPlacement | null }) {
+  const artworkTransform = placement?.panel === "left-sleeve"
+    ? "translate(70 365) scale(0.24 0.18)"
+    : placement?.panel === "right-sleeve"
+      ? "translate(690 365) scale(0.24 0.18)"
+      : "translate(200 270) scale(0.6 0.45)";
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
       <GLBGarmentSurface rotation={rotation} onError={onModelError} />
+      {artworkSvg && placement && (
+        <svg viewBox="0 0 1000 1200" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full">
+          <g transform={artworkTransform} dangerouslySetInnerHTML={{ __html: artworkSvg }} />
+        </svg>
+      )}
     </div>
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid = false }: { mode?: "2d" | "3d"; artworkSvg?: string; showGrid?: boolean }) {
+export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid = false, placement = null }: { mode?: "2d" | "3d"; artworkSvg?: string; showGrid?: boolean; placement?: MockupArtworkPlacement | null }) {
   const show3D = mode === "3d";
   const [rotation, setRotation] = useState(18);
   const [modelFailed, setModelFailed] = useState(false);
@@ -241,7 +252,7 @@ export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid 
         <div className="relative aspect-[5/6] w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
-              <ThreeDPreview rotation={rotation} onModelError={handleModelError} />
+              <ThreeDPreview rotation={rotation} onModelError={handleModelError} artworkSvg={artworkSvg} placement={placement} />
             </div>
           ) : show3D ? (
             <div className="absolute inset-2 flex items-center justify-center [perspective:900px]" data-editor-mockup-interactive="true">
@@ -251,7 +262,7 @@ export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid 
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface artworkSvg={artworkSvg} showGrid={showGrid} /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface artworkSvg={artworkSvg} showGrid={showGrid} placement={placement} /></div>
           )}
         </div>
       </div>
