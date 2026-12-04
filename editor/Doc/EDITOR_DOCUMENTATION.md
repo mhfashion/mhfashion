@@ -214,3 +214,10 @@ Canvas artwork သည် SVG Mockup သို့ အလိုအလျောက�
 ## 2026-12-05 — Mockup artwork placement repositioning နှင့် 3D sync
 
 SVG path ပေါ်သို့ artwork ကို drop ပြီးနောက် placement hit area ကို ထပ်မံ drag လုပ်၍ SVG Mockup အတွင်း offset နေရာကို ပြောင်းနိုင်သည်။ `offsetX`/`offsetY` ကို shared placement state အဖြစ်ထားသောကြောင့် SVG ပေါ်တွင် ပြောင်းထားသည့်နေရာသည် 3D Mockup overlay သို့ တစ်ပြိုင်နက် update ဖြစ်ပြီး 3D rotation အတိုင်း overlay လည်း လိုက်ပါသည်။
+
+
+## 2026-12-05 — Mockup placement snapshot နှင့် connected 3D surface
+
+Canvas layer ကို hide/delete/visibility ပြောင်းသော်လည်း SVG Mockup ထဲသို့ drop လုပ်ပြီးသား artwork မပျောက်စေရန် drop အချိန်တွင် serialized `artworkSvg` ကို `MockupArtworkPlacement` ထဲသို့ snapshot သိမ်းထားသည်။ ထို့ကြောင့် Mockup သည် live Canvas layer visibility ကို မလိုက်တော့ဘဲ user ချထားပြီးသား artwork ကို ထိန်းသိမ်းထားသည်။
+
+3D Mockup တွင် placement ရှိသောအခါ artwork ကို GLB အပေါ်သို့ floating overlay အဖြစ် မထားတော့ဘဲ supplied SVG source ၏ torso/sleeve panel paths များကို clip လုပ်ထားသော connected SVG-derived shirt faces အတွင်း render လုပ်သည်။ Front/back face နှစ်ဖက်သည် တစ်ခုတည်းသော connected garment surface အဖြစ် rotate လုပ်ပြီး placement offsets ကို ဆက်လက်လိုက်နာသည်။ Placement မရှိသေးချိန်တွင် real GLB viewer ကို ဆက်လက်အသုံးပြုသည်။

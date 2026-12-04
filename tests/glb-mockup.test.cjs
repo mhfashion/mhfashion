@@ -37,3 +37,15 @@ test("the 3D card follows the canvas ratio and does not render panel-name badges
   assert.match(component, /material\.color\.set\(SVG_MOCKUP_COLOR\)/);
   assert.doesNotMatch(component, /aria-label="SVG panel mapping source"/);
 });
+
+test("a mockup placement owns an artwork snapshot instead of live layer visibility", () => {
+  assert.match(component, /MockupArtworkPlacement = \{ panel: MockupPanelId; offsetX: number; offsetY: number; artworkSvg: string \}/);
+  assert.match(component, /const placedArtworkSvg = placement\?\.artworkSvg \|\| artworkSvg/);
+  assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /artworkSvg: mockupArtworkSvg/);
+});
+
+test("the placed artwork is rendered inside connected SVG-derived 3D panels", () => {
+  assert.match(component, /data-editor-3d-connected-artwork="true"/);
+  assert.match(component, /clipPath=\{`url\(#\$\{panelClipId\}\)`\}/);
+  assert.match(component, /data-editor-3d-placement-mode="connected-svg"/);
+});

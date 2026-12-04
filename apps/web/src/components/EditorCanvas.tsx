@@ -1811,6 +1811,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       panel: panelId,
       offsetX: x - (bounds.x + bounds.width / 2),
       offsetY: y - (bounds.y + bounds.height / 2),
+      artworkSvg: mockupArtworkSvg,
     };
   }
 
