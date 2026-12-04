@@ -586,6 +586,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [isDrawingStroke, setIsDrawingStroke] = useState(false);
   const [toolNotice, setToolNotice] = useState("");
   const exportSvgRef = useRef<SVGSVGElement>(null);
+  const [mockupArtworkSvg, setMockupArtworkSvg] = useState("");
   const [selectedShape, setSelectedShape] = useState<EditorShapePreset>("rectangle");
   const [shapeDrawing, setShapeDrawing] = useState<ActiveShapeDrag | null>(null);
   const [gradientDrawing, setGradientDrawing] = useState<ActiveGradientDrag | null>(null);
@@ -614,6 +615,12 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(["layer-1"]);
   const [layers, setLayers] = useState<EditorArtworkLayer[]>(() => [createEditorArtworkLayer("layer-1", "Layer 1")]);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setMockupArtworkSvg(serializeArtworkSvg(exportSvgRef.current));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [layers, canvasLayerTransforms, canvasLayerScales, canvasLayerRotations]);
   // A hosted font is fetched only when a text layer asks for it, here and in the Adjustment box.
   const textFontFamilies = useMemo(
     () => layers.flatMap((layer) => (layer.text ? [layer.text.fontFamily ?? EDITOR_TEXT_FONT_FAMILY] : [])),
@@ -3346,7 +3353,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions.Mockup.x}px, ${nodePositions.Mockup.y}px)` }}
               >
-                <EditorMockupPreview mode="2d" />
+                <EditorMockupPreview mode="2d" artworkSvg={mockupArtworkSvg} showGrid={showGrid} />
                 <button
                   type="button"
                   aria-label="Mockup options"

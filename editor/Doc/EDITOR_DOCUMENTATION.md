@@ -199,3 +199,8 @@ The generated model is a valid 3.27 MB glTF 2.0 garment mesh with UVs and embedd
 ## 2026-12-05 — Canvas နှင့် Mockup box size တူညီအောင်ပြင်ခြင်း
 
 Remote `main` ၏ Canvas source size `4500 × 5400` ကို source of truth အဖြစ်ယူပြီး Canvas aspect ratio `5:6` နှင့် width class `18.25rem` ကို SVG Mockup node နှင့် 3D Mockup node နှစ်ခုလုံးတွင် တူညီအောင် ပြင်ထားသည်။ ထို့ကြောင့် preview card ၏ width/height ratio နှင့် workspace node width သည် Canvas box နှင့် ကိုက်ညီသည်။
+
+
+## 2026-12-05 — SVG Mockup grid နှင့် Canvas artwork path overlay
+
+`Show Grid` ကို Canvas တစ်ခုတည်းတွင် မကန့်သတ်တော့ဘဲ SVG Mockup ၏ `front-body`, `back-body`, `left-sleeve`, `right-sleeve` paths အတွင်းတွင်ပါ clip လုပ်၍ ပြသထားသည်။ Canvas ၏ export artwork SVG ကို live snapshot အဖြစ်ယူပြီး အဆိုပါ SVG panel paths များပေါ်သို့ artwork overlay အဖြစ် map/clip လုပ်ထားသောကြောင့် Canvas ပေါ်က ဆွဲထားသော layer များသည် SVG Mockup printable paths ပေါ်တွင် preview ဖြစ်လာသည်။

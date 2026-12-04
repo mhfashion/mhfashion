@@ -17,11 +17,24 @@ const LEFT_SLEEVE_PATH = "M270 135 L178 190 L78 292 L178 438 L270 378Z";
 const RIGHT_SLEEVE_PATH = "M730 135 L822 190 L922 292 L822 438 L730 378Z";
 const FRONT_NECK_PATH = "M350 122 Q500 220 650 122";
 const BACK_NECK_PATH = "M370 112 Q500 156 630 112";
+const PANEL_PATHS = {
+  "front-body": "M265.6,1475.6l322.3-80.6c0,0-32.6,214.3,178.3,272.6c0,0,209.1-5.1,204-272.6l315.4,85.7c0,0-137.1,481.7,109.7,495.4v1129.7H152.4V1979.6C152.4,1979.6,406.1,2025.9,265.6,1475.6z",
+  "back-body": "M1618.1,1975.3l1.7,1131.4l1244.6,3.4V1975.3c0,0-224.6,42.9-114.9-497.1l-324-87.4c0,0-130.3,113.1-372,6.9l-325.7,85.7C1727.9,1483.3,1858.1,1977,1618.1,1975.3z",
+  "left-sleeve": "M325.6,645.9L437,947.6v36l-8.6,18.9l804.1,6.9l-20.7-46.3l114.9-317.1h-68.6c0,0-108-54.9-144-123.4c0,0-80.6-92.6-202.3-113.1H742.1c0,0-139.8,15.3-258.9,178.3c0,0-46.3,51.4-73.7,54.9L325.6,645.9z",
+  "right-sleeve": "M1644.7,645.9l111.4,301.7v36l-8.6,18.9l804.1,6.9L2531,963l114.9-317.1h-68.6c0,0-108-54.9-144-123.4c0,0-80.6-92.6-202.3-113.1h-169.7c0,0-139.8,15.3-258.9,178.3c0,0-46.3,51.4-73.7,54.9L1644.7,645.9z",
+} as const;
+const PANEL_ARTWORK_TRANSFORMS = {
+  "front-body": "translate(152 1395) scale(1.245 1.0125)",
+  "back-body": "translate(1618 1478) scale(1.245 1.36)",
+  "left-sleeve": "translate(325 330) scale(1.15 0.58)",
+  "right-sleeve": "translate(1645 330) scale(1.15 0.58)",
+} as const;
+type MockupPanelId = keyof typeof PANEL_PATHS;
 
 type RotationDrag = { pointerId: number; startX: number; startRotation: number };
 type ShirtFace = "front" | "back";
 
-function MockupSvgSurface() {
+function MockupSvgSurface({ artworkSvg, showGrid }: { artworkSvg?: string; showGrid?: boolean }) {
   return (
     <svg viewBox="0 0 3000 3500" role="img" aria-label="T-shirt SVG mockup" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <image
@@ -29,6 +42,24 @@ function MockupSvgSurface() {
         onError={(event) => event.currentTarget.setAttribute("href", EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK)}
         x="0" y="0" width="3000" height="3500" preserveAspectRatio="xMidYMid meet"
       />
+      <defs>
+        {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
+          <clipPath id={`editor-mockup-clip-${panel}`} key={`clip-${panel}`}>
+            <path d={PANEL_PATHS[panel]} />
+          </clipPath>
+        ))}
+        <pattern id="editor-mockup-grid" width="300" height="350" patternUnits="userSpaceOnUse">
+          <path d="M 300 0 L 0 0 0 350" fill="none" stroke="#3d84b8" strokeOpacity="0.48" strokeWidth="8" />
+        </pattern>
+      </defs>
+      {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
+        <g key={`panel-overlay-${panel}`} clipPath={`url(#editor-mockup-clip-${panel})`} pointerEvents="none">
+          {artworkSvg && (
+            <g transform={PANEL_ARTWORK_TRANSFORMS[panel]} dangerouslySetInnerHTML={{ __html: artworkSvg }} />
+          )}
+          {showGrid && <path d={PANEL_PATHS[panel]} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
+        </g>
+      ))}
     </svg>
   );
 }
@@ -174,7 +205,7 @@ function ThreeDPreview({ rotation, onModelError }: { rotation: number; onModelEr
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d" }: { mode?: "2d" | "3d" }) {
+export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid = false }: { mode?: "2d" | "3d"; artworkSvg?: string; showGrid?: boolean }) {
   const show3D = mode === "3d";
   const [rotation, setRotation] = useState(18);
   const [modelFailed, setModelFailed] = useState(false);
@@ -220,7 +251,7 @@ export default function EditorMockupPreview({ mode = "2d" }: { mode?: "2d" | "3d
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface artworkSvg={artworkSvg} showGrid={showGrid} /></div>
           )}
         </div>
       </div>
