@@ -194,7 +194,7 @@ const touchMidpoint = (touches: TouchList) => ({
 type WorkspaceNode = "Print canvas" | "Mockup" | "3D Mockup";
 type Point = { x: number; y: number };
 type Connector = { start: Point; end: Point };
-type PlacementDrag = { pointerId: number; startX: number; startY: number; origin: MockupArtworkPlacement };
+type PlacementDrag = { pointerId: number; startX: number; startY: number; origin: MockupArtworkPlacement; mode: "move" | "resize" };
 const MOCKUP_PANEL_BOUNDS: Record<MockupPanelId, { x: number; y: number; width: number; height: number }> = {
   "front-body": { x: 152, y: 1395, width: 1245, height: 1215 },
   "back-body": { x: 1618, y: 1478, width: 1245, height: 1630 },
@@ -1811,6 +1811,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       panel: panelId,
       offsetX: x - (bounds.x + bounds.width / 2),
       offsetY: y - (bounds.y + bounds.height / 2),
+      scale: 1,
       artworkSvg: mockupArtworkSvg,
     };
   }
@@ -1837,6 +1838,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       startX: event.clientX,
       startY: event.clientY,
       origin: mockupArtworkPlacement,
+      mode: event.currentTarget.dataset.editorMockupResizeHit === "true" ? "resize" : "move",
     };
   }
 
@@ -1848,6 +1850,12 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     const card = mockupNodeRef.current?.querySelector<HTMLElement>('[data-editor-mockup-view="svg"]');
     if (!card) return;
     const rect = card.getBoundingClientRect();
+    if (drag.mode === "resize") {
+      const pointerDelta = ((event.clientX - drag.startX) + (event.clientY - drag.startY)) / 2;
+      const nextScale = Math.max(0.2, Math.min(3, drag.origin.scale + (pointerDelta / Math.max(rect.width, 1)) * 2));
+      setMockupArtworkPlacement({ ...drag.origin, scale: nextScale });
+      return;
+    }
     setMockupArtworkPlacement({
       ...drag.origin,
       offsetX: drag.origin.offsetX + ((event.clientX - drag.startX) / Math.max(rect.width, 1)) * 3000,

@@ -39,7 +39,7 @@ test("the 3D card follows the canvas ratio and does not render panel-name badges
 });
 
 test("a mockup placement owns an artwork snapshot instead of live layer visibility", () => {
-  assert.match(component, /MockupArtworkPlacement = \{ panel: MockupPanelId; offsetX: number; offsetY: number; artworkSvg: string \}/);
+  assert.match(component, /MockupArtworkPlacement = \{ panel: MockupPanelId; offsetX: number; offsetY: number; scale: number; artworkSvg: string \}/);
   assert.match(component, /const placedArtworkSvg = placement\?\.artworkSvg \|\| artworkSvg/);
   assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /artworkSvg: mockupArtworkSvg/);
 });
@@ -49,4 +49,12 @@ test("the original GLB garment remains the 3D surface when artwork is placed", (
   assert.match(component, /const placedArtworkSvg = placement\?\.artworkSvg \|\| artworkSvg/);
   assert.match(component, /dangerouslySetInnerHTML=\{\{ __html: placedArtworkSvg \}\}/);
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
+});
+
+test("SVG placement can resize and sends the same scale to the GLB artwork projection", () => {
+  assert.match(component, /data-editor-mockup-resize-hit="true"/);
+  assert.match(component, /scale\(\$\{placement\.scale\}\)/);
+  assert.match(component, /placementScale = placement\?\.scale \?\? 1/);
+  assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /mode: event\.currentTarget\.dataset\.editorMockupResizeHit === "true" \? "resize" : "move"/);
+  assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /nextScale = Math\.max\(0\.2, Math\.min\(3,/);
 });

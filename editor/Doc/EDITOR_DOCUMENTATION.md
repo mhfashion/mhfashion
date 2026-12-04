@@ -221,3 +221,8 @@ SVG path ပေါ်သို့ artwork ကို drop ပြီးနော�
 Canvas layer ကို hide/delete/visibility ပြောင်းသော်လည်း SVG Mockup ထဲသို့ drop လုပ်ပြီးသား artwork မပျောက်စေရန် drop အချိန်တွင် serialized `artworkSvg` ကို `MockupArtworkPlacement` ထဲသို့ snapshot သိမ်းထားသည်။ ထို့ကြောင့် Mockup သည် live Canvas layer visibility ကို မလိုက်တော့ဘဲ user ချထားပြီးသား artwork ကို ထိန်းသိမ်းထားသည်။
 
 3D Mockup ၏ မူလမှန်ကန်သော GLB T-shirt garment shape ကို မပြောင်းဘဲ ဆက်လက်အသုံးပြုသည်။ Placement ရှိသောအခါ snapshot artwork ကို GLB preview ၏ rotation နှင့် panel-relative offsets အတိုင်း 3D surface ပေါ်တွင် ကပ်ပြသည်။ Placement မရှိသေးချိန်တွင် GLB garment သာ ပြသသည်။
+
+
+## 2026-12-05 — SVG Mockup resize နှင့် GLB transform sync
+
+SVG Mockup ပေါ်တွင် placed artwork hit area ကို drag လုပ်၍ နေရာရွှေ့နိုင်သကဲ့သို့ အောက်ညာဘက် resize handle ကို drag လုပ်၍ artwork အရွယ်အစားကို `0.2x` မှ `3x` အတွင်း ပြောင်းနိုင်သည်။ Placement ၏ `scale` သည် SVG Mockup နှင့် မူလ GLB 3D artwork projection နှစ်ခုလုံးတွင် တူညီစွာ အသုံးပြုသည်။ Canvas export snapshot ထဲရှိ layer တစ်ခုချင်းစီ၏ မူလ transform/scale/rotation များကို မပြောင်းဘဲထားသောကြောင့် SVG ပေါ်တွင် ပြထားသည့် layer အချင်းချင်းဆက်နွယ်မှုနှင့် 3D preview mapping ကို တစ်ခုတည်းသော placement transform ဖြင့် ထိန်းထားသည်။
