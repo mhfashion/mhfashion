@@ -3101,3 +3101,14 @@ The visible blue panel-name badges were removed from the 3D preview. The preview
 The supplied SVG defines all four cutting panels with `.st0 { fill: #ED1E24; }`. The GLB material now keeps the generated fabric texture and folds but applies `#ED1E24` as its material tint, so the 3D garment colour follows the current SVG source colour. The existing 2D SVG R2/local fallback remains unchanged.
 
 The focused GLB test suite now covers the Canvas-matching 5:6 ratio, source red colour, material tint, and absence of visible panel-name badges.
+The focused GLB test suite now covers the square ratio, source red colour, material tint, and absence of visible panel-name badges.
+
+
+## 2026-12-06 — Match the 3D Mockup node to the Print Canvas size
+
+The 3D Mockup workspace node now uses the same responsive width as the Print Canvas (`min(18.25rem, 78vw)`) instead of the smaller `15.75rem` width. Its preview card uses the Print Canvas's `5:6` ratio rather than a square ratio, so the full 3D node follows the same width and canvas proportion as the blue-marked canvas in the owner's screenshot.
+
+The GLB camera fit is now aspect-aware. It considers both vertical and horizontal field-of-view for the portrait 5:6 viewport and re-fits after resize, so the enlarged garment remains inside the canvas while rotating instead of becoming cropped on the sides, top, or bottom. The 2D SVG preview remains square because the request specifically aligns the 3D Mockup to the Print Canvas.
+
+Added focused regression coverage for the shared outer width and 5:6 3D preview ratio.
+

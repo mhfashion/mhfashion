@@ -5762,3 +5762,10 @@ This is the first real mesh attachment step; the current GLB still has one mesh/
 The 3D preview now consumes the same independent per-layer placement snapshots as the SVG Mockup and creates a Three.js `DecalGeometry` projection for each placement against the loaded GLB mesh. The SVG snapshot is rasterized as a transparent texture, while panel-relative offset, bounds, scale and rotation are converted into the decal position, size and orientation. Decals live inside the garment group, so model rotation carries the artwork with the mesh instead of rendering a detached DOM SVG overlay.
 
 This is the first real mesh attachment step; the current GLB still has one mesh/material and no authored front/back/sleeve UV or named print-area regions. The panel-to-mesh position conversion therefore remains a controlled approximation until a panel-authored GLB or explicit UV/`PRINT_AREA` metadata is available. The implementation must not claim arbitrary SVG path-to-GLB exactness until that asset contract is added.
+The 3D preview no longer displays the blue panel-name labels. Its card uses the same square presentation ratio as the Editor canvas. The GLB viewer fits the model from its bounding sphere with safety padding so the top and bottom of the garment stay inside the viewport while rotating. The generated model's material is tinted to the supplied SVG's current `.st0` colour, `#ED1E24`, while preserving fabric texture and folds. The source SVG and its named panel IDs remain unchanged.
+
+
+## 2026-12-06 — 3D Mockup uses Print Canvas dimensions
+
+The 3D Mockup node now shares the Print Canvas responsive width (`min(18.25rem, 78vw)`) and uses the Print Canvas `5:6` aspect ratio. The GLB camera fitting accounts for both horizontal and vertical FOV and re-fits on viewport resize, keeping the enlarged garment fully visible during rotation. The 2D SVG Mockup remains square by design; this alignment change applies to the requested 3D Mockup node.
+

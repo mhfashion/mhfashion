@@ -276,6 +276,17 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
 
     const garment = new THREE.Group();
     scene.add(garment);
+    let garmentSphere: THREE.Sphere | null = null;
+    const fitCameraToGarment = () => {
+      if (!garmentSphere) return;
+      const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
+      const verticalDistance = garmentSphere.radius / Math.sin(verticalFov / 2);
+      const horizontalDistance = garmentSphere.radius / Math.sin(horizontalFov / 2);
+      const fitDistance = Math.max(verticalDistance, horizontalDistance) * 1.2;
+      camera.position.set(0, garmentSphere.center.y, Math.max(fitDistance, 2.2));
+      camera.lookAt(garmentSphere.center);
+    };
     const loader = new GLTFLoader();
     const load = (url: string, allowFallback: boolean) => loader.load(url, (gltf) => {
       if (disposed) return;
@@ -314,10 +325,8 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
       rebuildArtworkDecals(placementsRef.current);
       const fittedBounds = new THREE.Box3().setFromObject(model);
       const fittedSphere = fittedBounds.getBoundingSphere(new THREE.Sphere());
-      const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-      const fitDistance = (fittedSphere.radius / Math.sin(verticalFov / 2)) * 1.2;
-      camera.position.set(0, fittedSphere.center.y, Math.max(fitDistance, 2.2));
-      camera.lookAt(fittedSphere.center);
+      garmentSphere = fittedSphere;
+      fitCameraToGarment();
     }, undefined, () => {
       if (disposed) return;
       if (allowFallback) load(EDITOR_TSHIRT_MODEL_FALLBACK, false);
@@ -331,6 +340,7 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
       if (!rect.width || !rect.height) return;
       camera.aspect = rect.width / rect.height;
       camera.updateProjectionMatrix();
+      fitCameraToGarment();
       renderer.setSize(rect.width, rect.height, false);
     };
     const observer = new ResizeObserver(resize);
@@ -415,7 +425,7 @@ export default function EditorMockupPreview({ mode = "2d", placements = [], show
         {show3D && <span aria-live="polite">{Math.round(rotation)}°</span>}
       </div>
       <div className="relative overflow-visible">
-        <div className="relative aspect-[5/6] w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
+        <div className={`relative ${show3D ? "aspect-[5/6]" : "aspect-square"} w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm`} data-editor-mockup-view={show3D ? "3d" : "svg"}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
               <ThreeDPreview rotation={rotation} onModelError={handleModelError} placements={placements} />

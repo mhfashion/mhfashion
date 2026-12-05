@@ -5,6 +5,7 @@ const test = require("node:test");
 
 const root = path.join(__dirname, "..");
 const component = readFileSync(path.join(root, "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
+const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
 const svg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirtpatten.svg"), "utf8");
 const glbPath = path.join(root, "apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb");
 
@@ -162,4 +163,10 @@ test("the SVG Print Area path data is the drop and artwork-clipping source of tr
   assert.match(component, /data-editor-mockup-panel-path=\{panel\} d=\{PANEL_PATHS\[panel\]\}/);
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   assert.match(canvas, /path\?\.isPointInFill\(point\)/);
+});
+
+test("the 3D workspace node uses the same width as the print canvas", () => {
+  assert.match(canvas, /aria-label="Print canvas"[\s\S]*?w-\[min\(18\.25rem,78vw\)\]/);
+  const threeDNode = canvas.match(/aria-label="3D mockup preview"[\s\S]*?className={`([^`]+)`}/)?.[1] ?? "";
+  assert.match(threeDNode, /w-\[min\(18\.25rem,78vw\)\]/);
 });
