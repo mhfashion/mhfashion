@@ -3120,4 +3120,12 @@ Added focused regression coverage for the shared outer width and 5:6 3D preview 
 
 Added `apps/web/src/lib/glb-surface-contract.ts` as the shared registration layer between SVG Mockup placements and the GLB decal renderer. The renderer now uses the same SVG placement frame as the 2D Mockup and maps each placement through a named region containing source bounds, normalized GLB surface centre/span, depth and yaw. Artwork width/height now come from the actual placement frame instead of panel-specific hard-coded dimensions, while rotation remains synchronized with the SVG placement.
 
+<<<<<<< HEAD
 This is a compatibility contract for the current one-mesh GLB, whose authored UV/`PRINT_AREA` metadata is still absent. It enables future arbitrary SVG paths by registering regions or loading equivalent GLB metadata, but it does not claim that the current asset can infer exact path-to-surface mapping automatically. The focused GLB regression tests pass, and the merged app passes TypeScript and the production build.
+=======
+This is a compatibility contract for the current one-mesh GLB, whose authored UV/`PRINT_AREA` metadata is still absent. It enables future arbitrary SVG paths by registering regions or loading equivalent GLB metadata, but it does not claim that the current asset can infer exact path-to-surface mapping automatically. Validation is limited to the focused static GLB regression suite because this sparse checkout has no installed `node_modules` for TypeScript/build execution.
+
+## 2026-12-06 — GLB decal attachment rotation fix
+
+The mesh-attached artwork path had a parent/world-space mismatch: rebuilding placements while the GLB was already rotated caused `DecalGeometry` to bake the current world rotation into vertices and then receive the same rotation again from its garment parent. The rebuild now temporarily clears the garment Y rotation, updates the mesh world matrix, creates the decal geometry, and restores the saved rotation before rendering. This keeps the decal geometry in garment-local coordinates and attached through subsequent model rotations.
+>>>>>>> 0c44a5a (Keep GLB artwork decals attached during rotation)

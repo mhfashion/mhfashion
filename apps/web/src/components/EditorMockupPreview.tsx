@@ -224,7 +224,16 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
         }
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.needsUpdate = true;
+        // DecalGeometry emits vertices in the mesh's current world space. The decal group is
+        // intentionally a child of `garment`, so build it while that parent is unrotated; otherwise
+        // a placement update after the user rotates the model bakes the old rotation into the decal
+        // and the parent applies it a second time, making the artwork appear detached.
+        const savedGarmentRotationY = garment.rotation.y;
+        garment.rotation.y = 0;
+        garment.updateMatrixWorld(true);
         const decalGeometry = new DecalGeometry(mesh, position, orientation, decalSize);
+        garment.rotation.y = savedGarmentRotationY;
+        garment.updateMatrixWorld(true);
         const decalMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
         const decal = new THREE.Mesh(decalGeometry, decalMaterial);
         decal.name = `svg-artwork-${placement.id}`;

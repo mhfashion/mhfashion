@@ -108,6 +108,14 @@ test("GLB artwork projection uses a reusable SVG surface contract", () => {
   assert.doesNotMatch(component, /const artworkWidth = \(sleeve \?/);
 });
 
+test("decal geometry is built in garment-local space before parent rotation is restored", () => {
+  assert.match(component, /const savedGarmentRotationY = garment\.rotation\.y/);
+  assert.match(component, /garment\.rotation\.y = 0/);
+  assert.match(component, /garment\.updateMatrixWorld\(true\)/);
+  assert.match(component, /new DecalGeometry\(mesh, position, orientation, decalSize\)/);
+  assert.match(component, /garment\.rotation\.y = savedGarmentRotationY/);
+});
+
 test("SVG Mockup exposes Canvas-style handles and transforms only the selected placement", () => {
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   assert.match(component, /data-editor-mockup-selection="true"/);

@@ -5778,3 +5778,7 @@ The 3D Mockup node now shares the Print Canvas responsive width (`min(18.25rem, 
 The GLB decal renderer now consumes `apps/web/src/lib/glb-surface-contract.ts`. A placement is first converted with the same `mockupPlacementFrame` used by the SVG Mockup, then mapped through a named surface region containing SVG source bounds, normalized GLB surface centre/span, depth and yaw. This removes the previous hard-coded source-offset and artwork-size approximation from the renderer and gives future arbitrary SVG paths a stable registration point: register a path region or load equivalent `PRINT_AREA` metadata from an authored GLB, without changing the decal lifecycle.
 
 The current GLB still does not embed these regions or authored UV/`PRINT_AREA` metadata; the checked-in contract is therefore an explicit compatibility map for the supplied T-shirt, not a claim of automatic arbitrary-path inference. Exact production mapping remains dependent on an authored panel/UV GLB or equivalent metadata sidecar.
+
+## 2026-12-06 — GLB decal attachment rotation fix
+
+Fixed a coordinate-space defect in the mesh-attached artwork path. `DecalGeometry` emits vertices in the mesh's current world space, while the decal group is intentionally parented to the rotating garment. Decals are now generated while the garment parent is temporarily unrotated and then the existing garment rotation is restored, preventing placement updates at a non-zero model rotation from baking the rotation twice and making artwork appear detached.
