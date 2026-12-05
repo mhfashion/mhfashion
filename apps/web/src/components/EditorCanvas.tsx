@@ -14,6 +14,7 @@ import EditorEditSidebar from "@/components/EditorEditSidebar";
 import EditorAdjustmentsPanel from "@/components/EditorAdjustmentsPanel";
 import EditorLayersPanel from "@/components/EditorLayersPanel";
 import { PRINT_CANVAS_BACKING_SPEC, PRINT_CANVAS_SPEC } from "@/lib/editor-canvas-spec";
+import { clampMockupPlacementOffset, mockupPlacementFrame } from "@/lib/mockup-transform";
 import {
   EDITOR_DEFAULT_BACKGROUND,
   EDITOR_DEFAULT_FOREGROUND,
@@ -124,6 +125,7 @@ import {
 } from "@/lib/editor-upload";
 import type { EditorProduct } from "@/lib/editor-product";
 import { designLayersHaveArtwork, readDesignDraftSnapshot, saveDesignDraft } from "@/lib/design-draft";
+import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { designExportFontCss, useEditorFontLibrary } from "@/lib/editor-font-library";
 
 // The shared artwork space is 1000 x 1200 units; new text starts centred on it.
@@ -194,7 +196,8 @@ const touchMidpoint = (touches: TouchList) => ({
 type WorkspaceNode = "Print canvas" | "Mockup" | "3D Mockup";
 type Point = { x: number; y: number };
 type Connector = { start: Point; end: Point };
-type PlacementDrag = { pointerId: number; placementId: string; startX: number; startY: number; origin: MockupArtworkPlacement; mode: "move" | "resize" };
+type PlacementDrag = { pointerId: number; placementId: string; startX: number; startY: number; startAngle: number; center: Point; bounds: CanvasBounds; origin: MockupArtworkPlacement; mode: "move" | "resize" | "rotate"; handle?: TransformHandle; moved: boolean };
+type EditorHistorySnapshot = { layers: EditorArtworkLayer[]; mockupPlacements: MockupArtworkPlacement[] };
 const MOCKUP_PANEL_BOUNDS: Record<MockupPanelId, { x: number; y: number; width: number; height: number }> = {
   "front-body": { x: 152, y: 1395, width: 1245, height: 1215 },
   "back-body": { x: 1618, y: 1478, width: 1245, height: 1630 },
@@ -582,6 +585,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [mockupMenuOpen, setMockupMenuOpen] = useState(false);
   const [mockupArtworkPlacements, setMockupArtworkPlacements] = useState<MockupArtworkPlacement[]>([]);
   const [selectedMockupPlacementId, setSelectedMockupPlacementId] = useState<string | null>(null);
+  const pendingMockupDraftRef = useRef<{ layers: EditorArtworkLayer[]; placements: DesignMockupPlacement[] } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
@@ -613,8 +617,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [editingPenPathLayerId, setEditingPenPathLayerId] = useState<string | null>(null);
   const [selectedPenAnchorIndex, setSelectedPenAnchorIndex] = useState<number | null>(null);
   const [editingPenPathIndex, setEditingPenPathIndex] = useState<number | null>(null);
-  const [undoStack, setUndoStack] = useState<EditorArtworkLayer[][]>([]);
-  const [redoStack, setRedoStack] = useState<EditorArtworkLayer[][]>([]);
+  const [undoStack, setUndoStack] = useState<EditorHistorySnapshot[]>([]);
+  const [redoStack, setRedoStack] = useState<EditorHistorySnapshot[]>([]);
   const [canvasLayerTransforms, setCanvasLayerTransforms] = useState<Record<string, Point>>({});
   const [canvasLayerScales, setCanvasLayerScales] = useState<Record<string, Point>>({});
   const [canvasLayerRotations, setCanvasLayerRotations] = useState<Record<string, number>>({});
@@ -641,14 +645,14 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
         scale: canvasLayerScales[layer.id] ?? { x: 1, y: 1 },
         rotation: canvasLayerRotations[layer.id] ?? 0,
       }]));
-      const stored = saveDesignDraft(layers, placement);
+      const stored = saveDesignDraft(layers, placement, mockupArtworkPlacements);
       if (!stored && !draftWarningShownRef.current) {
         draftWarningShownRef.current = true;
         setToolNotice("This browser is not saving your design. Keep this tab open until you order.");
       }
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [layers, canvasLayerTransforms, canvasLayerScales, canvasLayerRotations]);
+  }, [layers, canvasLayerTransforms, canvasLayerScales, canvasLayerRotations, mockupArtworkPlacements]);
 
   /**
    * A reload continues the same artwork. Restoring after mount (not in the state initialiser) keeps
@@ -660,12 +664,22 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     draftRestoredRef.current = true;
     const snapshot = readDesignDraftSnapshot();
     if (!snapshot || !designLayersHaveArtwork(snapshot.layers)) return;
+    if (snapshot.mockupPlacements.length > 0) {
+      pendingMockupDraftRef.current = { layers: snapshot.layers, placements: snapshot.mockupPlacements };
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMockupOpen(true);
+      setSelectedMockupPlacementId(snapshot.mockupPlacements[0].id);
+      const highestPlacementId = snapshot.mockupPlacements.reduce((highest, placement) => {
+        const match = /^mockup-placement-(\d+)$/.exec(placement.id);
+        return match ? Math.max(highest, Number(match[1])) : highest;
+      }, 0);
+      nextMockupPlacementIdRef.current = Math.max(nextMockupPlacementIdRef.current, highestPlacementId + 1);
+    }
     const highestId = snapshot.layers.reduce((highest, layer) => {
       const match = /^layer-(\d+)$/.exec(layer.id);
       return match ? Math.max(highest, Number(match[1])) : highest;
     }, 0);
     nextLayerIdRef.current = Math.max(nextLayerIdRef.current, highestId + 1);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLayers(snapshot.layers);
     setCanvasLayerTransforms(Object.fromEntries(Object.entries(snapshot.placement).map(([id, placement]) => [id, placement.offset])));
     setCanvasLayerScales(Object.fromEntries(Object.entries(snapshot.placement).map(([id, placement]) => [id, placement.scale])));
@@ -675,6 +689,21 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     setSelectedLayerIds(topLayerId ? [topLayerId] : []);
     setToolNotice("Restored the design from your last visit");
   }, []);
+  useEffect(() => {
+    const pending = pendingMockupDraftRef.current;
+    if (!pending || pending.layers !== layers) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (pendingMockupDraftRef.current !== pending) return;
+      const restored = pending.placements.flatMap((placement) => {
+        const artworkSvg = serializeArtworkLayerSvg(exportSvgRef.current, placement.layerId);
+        return artworkSvg ? [{ ...placement, artworkSvg }] : [];
+      });
+      pendingMockupDraftRef.current = null;
+      setMockupArtworkPlacements(restored);
+      setSelectedMockupPlacementId(restored[0]?.id ?? null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [layers]);
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>("layer-1");
   const [selectedTarget, setSelectedTarget] = useState<LayerEditTarget>("artwork");
   const [maskBrushMode, setMaskBrushMode] = useState<MaskBrushMode>("hide");
@@ -1561,7 +1590,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   }
 
   function rememberLayerSnapshot() {
-    setUndoStack((current) => [...current.slice(-29), layers]);
+    setUndoStack((current) => [...current.slice(-29), { layers, mockupPlacements: mockupArtworkPlacements }]);
     setRedoStack([]);
   }
 
@@ -1849,7 +1878,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       panel,
       offsetX: point.x - centerX,
       offsetY: point.y - centerY,
-      scale: 1,
+      scale: { x: 1, y: 1 },
+      rotation: 0,
       bounds,
       artworkSvg,
     };
@@ -1864,6 +1894,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
         return placement ? [{ ...placement, id: `mockup-placement-${nextMockupPlacementIdRef.current++}` }] : [];
       });
       if (placements.length) {
+        rememberLayerSnapshot();
         setMockupArtworkPlacements((current) => [...current, ...placements]);
         setSelectedMockupPlacementId(placements[placements.length - 1].id);
         setToolNotice(placements.length === 1 ? `Layer placed on ${placements[0].panel}` : `${placements.length} layers placed on the mockup`);
@@ -1881,13 +1912,23 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = mockupPointAtPointer(event.clientX, event.clientY);
+    if (!point) return;
+    const frame = mockupPlacementFrame(origin, MOCKUP_PANEL_ARTWORK_TRANSFORMS[origin.panel]);
+    const rawMode = event.currentTarget.dataset.editorMockupTransformHit;
+    const mode = rawMode === "resize" || rawMode === "rotate" ? rawMode : "move";
+    const handle = event.currentTarget.dataset.editorMockupHandle as TransformHandle | undefined;
     placementDragRef.current = {
       pointerId: event.pointerId,
       placementId,
-      startX: point?.x ?? event.clientX,
-      startY: point?.y ?? event.clientY,
+      startX: point.x,
+      startY: point.y,
+      startAngle: Math.atan2(point.y - frame.center.y, point.x - frame.center.x) * (180 / Math.PI),
+      center: frame.center,
+      bounds: { x: frame.center.x - frame.width / 2, y: frame.center.y - frame.height / 2, width: frame.width, height: frame.height },
       origin,
-      mode: event.currentTarget.dataset.editorMockupResizeHit === "true" ? "resize" : "move",
+      mode,
+      handle,
+      moved: false,
     };
     setSelectedMockupPlacementId(placementId);
   }
@@ -1901,13 +1942,56 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     if (!point) return;
     const dx = point.x - drag.startX;
     const dy = point.y - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 0.5) {
+      rememberLayerSnapshot();
+      drag.moved = true;
+    }
     setMockupArtworkPlacements((current) => current.map((placement) => {
       if (placement.id !== drag.placementId) return placement;
       if (drag.mode === "resize") {
-        const nextScale = Math.max(0.2, Math.min(3, drag.origin.scale + ((dx + dy) / 2 / 3000) * 2));
-        return { ...placement, scale: nextScale };
+        if (!drag.handle) return placement;
+        const factors = getFreeTransformResizeFactors({
+          bounds: drag.bounds,
+          handle: drag.handle,
+          rotation: drag.origin.rotation,
+          pointerStart: { x: drag.startX, y: drag.startY },
+          pointerCurrent: { x: point.x, y: point.y },
+          centered: event.altKey,
+          freeScale: event.shiftKey,
+        });
+        const nextScale = {
+          x: Math.max(0.05, drag.origin.scale.x * factors.x),
+          y: Math.max(0.05, drag.origin.scale.y * factors.y),
+        };
+        const appliedFactors = { x: nextScale.x / drag.origin.scale.x, y: nextScale.y / drag.origin.scale.y };
+        const anchor = getFreeTransformResizeAnchor({ bounds: drag.bounds, handle: drag.handle, rotation: drag.origin.rotation, centered: event.altKey });
+        const selectionCenter = { x: drag.bounds.x + drag.bounds.width / 2, y: drag.bounds.y + drag.bounds.height / 2 };
+        const localCenter = rotateTransformPoint(drag.center, selectionCenter, -drag.origin.rotation);
+        const localAnchor = rotateTransformPoint(anchor, selectionCenter, -drag.origin.rotation);
+        const scaledCenter = {
+          x: localAnchor.x + (localCenter.x - localAnchor.x) * appliedFactors.x,
+          y: localAnchor.y + (localCenter.y - localAnchor.y) * appliedFactors.y,
+        };
+        const nextCenter = rotateTransformPoint(scaledCenter, selectionCenter, drag.origin.rotation);
+        const baseCenter = mockupPlacementFrame(drag.origin, MOCKUP_PANEL_ARTWORK_TRANSFORMS[drag.origin.panel]).baseCenter;
+        const offset = clampMockupPlacementOffset({ x: nextCenter.x - baseCenter.x, y: nextCenter.y - baseCenter.y }, baseCenter);
+        return {
+          ...placement,
+          scale: nextScale,
+          offsetX: offset.x,
+          offsetY: offset.y,
+        };
       }
-      return { ...placement, offsetX: drag.origin.offsetX + dx, offsetY: drag.origin.offsetY + dy };
+      if (drag.mode === "rotate") {
+        const angle = Math.atan2(point.y - drag.center.y, point.x - drag.center.x) * (180 / Math.PI);
+        let delta = angle - drag.startAngle;
+        if (delta > 180) delta -= 360;
+        if (delta < -180) delta += 360;
+        delta = snapEditorRotationDelta(delta, event.shiftKey, 15);
+        return { ...placement, rotation: drag.origin.rotation + delta };
+      }
+      const offset = clampMockupPlacementOffset({ x: drag.origin.offsetX + dx, y: drag.origin.offsetY + dy }, mockupPlacementFrame(drag.origin, MOCKUP_PANEL_ARTWORK_TRANSFORMS[drag.origin.panel]).baseCenter);
+      return { ...placement, offsetX: offset.x, offsetY: offset.y };
     }));
   }
 
@@ -2670,16 +2754,24 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
 
   function undoCanvasAction() {
     if (undoStack.length === 0) return;
-    setRedoStack((current) => [...current.slice(-29), layers]);
-    setLayers(undoStack[undoStack.length - 1]);
+    const currentSnapshot = { layers, mockupPlacements: mockupArtworkPlacements };
+    const previousSnapshot = undoStack[undoStack.length - 1];
+    setRedoStack((current) => [...current.slice(-29), currentSnapshot]);
+    setLayers(previousSnapshot.layers);
+    setMockupArtworkPlacements(previousSnapshot.mockupPlacements);
+    setSelectedMockupPlacementId((current) => previousSnapshot.mockupPlacements.some((placement) => placement.id === current) ? current : null);
     setUndoStack((current) => current.slice(0, -1));
     setToolNotice("");
   }
 
   function redoCanvasAction() {
     if (redoStack.length === 0) return;
-    setUndoStack((current) => [...current.slice(-29), layers]);
-    setLayers(redoStack[redoStack.length - 1]);
+    const currentSnapshot = { layers, mockupPlacements: mockupArtworkPlacements };
+    const nextSnapshot = redoStack[redoStack.length - 1];
+    setUndoStack((current) => [...current.slice(-29), currentSnapshot]);
+    setLayers(nextSnapshot.layers);
+    setMockupArtworkPlacements(nextSnapshot.mockupPlacements);
+    setSelectedMockupPlacementId((current) => nextSnapshot.mockupPlacements.some((placement) => placement.id === current) ? current : nextSnapshot.mockupPlacements[nextSnapshot.mockupPlacements.length - 1]?.id ?? null);
     setRedoStack((current) => current.slice(0, -1));
     setToolNotice("");
   }

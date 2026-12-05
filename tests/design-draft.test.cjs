@@ -53,6 +53,47 @@ test("where each layer was left on the canvas travels with the draft", () => {
   delete global.window;
 });
 
+test("mockup placement geometry survives a draft without duplicating its SVG artwork", () => {
+  const store = withStorage();
+  const placements = [{
+    id: "mockup-placement-2",
+    layerId: "layer-1",
+    panel: "front-body",
+    offsetX: 155,
+    offsetY: -280,
+    scale: { x: 24, y: 0.8 },
+    rotation: 30,
+    bounds: { x: 100, y: 120, width: 240, height: 180 },
+    artworkSvg: "<svg>large image payload</svg>",
+  }];
+  assert.equal(draft.saveDesignDraft([layer("layer-1")], {}, placements), true);
+  const snapshot = draft.readDesignDraftSnapshot();
+  assert.deepEqual(snapshot.mockupPlacements, [{ ...placements[0], artworkSvg: undefined }].map(({ artworkSvg, ...geometry }) => geometry));
+  const stored = JSON.parse(store.get(draft.DESIGN_DRAFT_KEY));
+  assert.equal(stored.mockupPlacements[0].artworkSvg, undefined, "source artwork is re-rendered from the saved layer");
+  assert.equal(snapshot.mockupPlacements[0].scale.x, 24, "do not impose unconfirmed artwork-size caps");
+  assert.equal(stored.mockupPlacements[0].rotation, 30);
+  delete global.window;
+});
+
+test("corrupt mockup placements are skipped and placements without source layers are dropped", () => {
+  withStorage();
+  global.window.localStorage.getItem = () => JSON.stringify({
+    layers: [layer("layer-1")],
+    mockupPlacements: [
+      { id: "off-path", layerId: "layer-1", panel: "back-body", offsetX: 3200, offsetY: -3400, scale: { x: 1, y: 1 }, rotation: 45, bounds: { x: 0, y: 0, width: 10, height: 20 } },
+      { id: "bad-panel", layerId: "layer-1", panel: "sleeve", offsetX: 0, offsetY: 0, scale: { x: 1, y: 1 }, rotation: 0, bounds: { x: 0, y: 0, width: 10, height: 20 } },
+      { id: "missing-layer", layerId: "absent", panel: "front-body", offsetX: 0, offsetY: 0, scale: { x: 1, y: 1 }, rotation: 0, bounds: { x: 0, y: 0, width: 10, height: 20 } },
+      { id: "invalid-scale", layerId: "layer-1", panel: "front-body", offsetX: 0, offsetY: 0, scale: { x: -1, y: 1 }, rotation: 0, bounds: { x: 0, y: 0, width: 10, height: 20 } },
+    ],
+  });
+  const snapshot = draft.readDesignDraftSnapshot();
+  assert.equal(snapshot.mockupPlacements.length, 1);
+  assert.equal(snapshot.mockupPlacements[0].id, "off-path");
+  assert.deepEqual(snapshot.mockupPlacements[0].scale, { x: 1, y: 1 });
+  delete global.window;
+});
+
 test("an older draft without placement still opens, with every layer at its anchor", () => {
   // A draft written before placement was stored holds only `layers`.
   withStorage();

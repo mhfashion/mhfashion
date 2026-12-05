@@ -56,20 +56,49 @@ test("the original GLB garment remains the 3D surface and mirrors every placed l
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });
 
-test("every SVG placement has its own selection and resize target, with only that placement updated", () => {
+test("SVG Mockup exposes Canvas-style handles and transforms only the selected placement", () => {
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
-  assert.match(component, /data-editor-mockup-resize-hit="true"/);
   assert.match(component, /data-editor-mockup-selection="true"/);
-  assert.match(component, /scale\(\$\{placement\.scale\}\)/);
+  assert.match(component, /data-editor-mockup-transform-hit="move"/);
+  assert.match(component, /data-editor-mockup-transform-hit="resize"/);
+  assert.match(component, /data-editor-mockup-transform-hit="rotate"/);
+  assert.match(component, /data-rotation-angle="true"/);
+  for (const handle of ["top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-center", "bottom-right"]) {
+    assert.ok(component.includes(`key: "${handle}"`), `missing ${handle} transform handle`);
+  }
+  assert.match(component, /mockupPlacementOuterTransform\(placement/);
+  assert.match(component, /placements\.map\(\(placement\) =>/);
+  assert.match(canvas, /dataset\.editorMockupTransformHit/);
+  assert.match(canvas, /getFreeTransformResizeFactors\(/);
+  assert.match(canvas, /freeScale: event\.shiftKey/);
+  assert.match(canvas, /centered: event\.altKey/);
+  assert.match(canvas, /snapEditorRotationDelta\(delta, event\.shiftKey, 15\)/);
   assert.match(canvas, /placement\.id !== drag\.placementId\) return placement/);
-  assert.match(canvas, /mode: event\.currentTarget\.dataset\.editorMockupResizeHit === "true" \? "resize" : "move"/);
-  assert.match(canvas, /nextScale = Math\.max\(0\.2, Math\.min\(3,/);
+  assert.match(canvas, /x: Math\.max\(0\.05, drag\.origin\.scale\.x \* factors\.x\)/);
+  assert.doesNotMatch(canvas, /Math\.min\(20,\s*drag\.origin\.scale/);
 });
 
-test("canvas drops must land inside the actual named SVG panel path and placed art stays clipped to that path", () => {
+test("Undo/Redo and design drafts preserve mockup placement transforms", () => {
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  assert.match(canvas, /type EditorHistorySnapshot = \{ layers: EditorArtworkLayer\[\]; mockupPlacements: MockupArtworkPlacement\[\] \}/);
+  assert.match(canvas, /setUndoStack\(\(current\) => \[\.\.\.current\.slice\(-29\), \{ layers, mockupPlacements: mockupArtworkPlacements \}\]\)/);
+  assert.match(canvas, /setMockupArtworkPlacements\(previousSnapshot\.mockupPlacements\)/);
+  assert.match(canvas, /setMockupArtworkPlacements\(nextSnapshot\.mockupPlacements\)/);
+  assert.match(canvas, /saveDesignDraft\(layers, placement, mockupArtworkPlacements\)/);
+  assert.match(canvas, /snapshot\.mockupPlacements\.length > 0/);
+  assert.match(canvas, /pending\.placements\.flatMap/);
+});
+
+test("art remains clipped while transparent selection hit targets and transform controls extend beyond the print path", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  const transform = readFileSync(path.join(root, "apps/web/src/lib/mockup-transform.ts"), "utf8");
   assert.match(canvas, /path\?\.isPointInFill\(point\)/);
   assert.match(component, /clipPathUnits="userSpaceOnUse"/);
   assert.match(component, /clipPath=\{`url\(#editor-mockup-clip-\$\{panel\}\)`\}/);
   assert.match(component, /data-editor-mockup-panel-path=\{panel\}/);
+  const unclippedHitTargets = component.indexOf("data-editor-mockup-artwork-hit=\"true\"");
+  assert.ok(unclippedHitTargets > component.indexOf("data-editor-mockup-panel-path"), "hit targets are rendered after the clipped panel groups");
+  assert.match(canvas, /clampMockupPlacementOffset\(/);
+  assert.match(transform, /3000 - baseCenter\.x/);
+  assert.match(transform, /3500 - baseCenter\.y/);
 });

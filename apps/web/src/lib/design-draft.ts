@@ -153,16 +153,35 @@ export function sanitizeDesignDraftLayers(raw: unknown): EditorArtworkLayer[] {
  */
 export type DesignPlacement = { offset: { x: number; y: number }; scale: { x: number; y: number }; rotation: number };
 
+export type DesignMockupPlacement = {
+  id: string;
+  layerId: string;
+  panel: "front-body" | "back-body" | "left-sleeve" | "right-sleeve";
+  offsetX: number;
+  offsetY: number;
+  scale: { x: number; y: number };
+  rotation: number;
+  bounds: { x: number; y: number; width: number; height: number };
+};
+
 export type DesignDraftSnapshot = {
   layers: EditorArtworkLayer[];
   placement: Record<string, DesignPlacement>;
+  mockupPlacements: DesignMockupPlacement[];
 };
 
 /** `false` means the browser refused the write (quota, private mode, storage disabled). */
-export function saveDesignDraft(layers: EditorArtworkLayer[], placement?: Record<string, DesignPlacement>): boolean {
+export function saveDesignDraft(
+  layers: EditorArtworkLayer[],
+  placement?: Record<string, DesignPlacement>,
+  mockupPlacements?: DesignMockupPlacement[],
+): boolean {
   if (typeof window === "undefined") return false;
   try {
-    window.localStorage.setItem(DESIGN_DRAFT_KEY, JSON.stringify({ layers, placement: placement ?? {}, updatedAt: Date.now() }));
+    const compactMockupPlacements = (mockupPlacements ?? []).map(({ id, layerId, panel, offsetX, offsetY, scale, rotation, bounds }) => ({
+      id, layerId, panel, offsetX, offsetY, scale, rotation, bounds,
+    }));
+    window.localStorage.setItem(DESIGN_DRAFT_KEY, JSON.stringify({ layers, placement: placement ?? {}, mockupPlacements: compactMockupPlacements, updatedAt: Date.now() }));
     return true;
   } catch {
     // A full quota or a private-mode browser must not break editing.
@@ -194,15 +213,61 @@ function readPlacement(value: unknown): Record<string, DesignPlacement> {
   return placement;
 }
 
+const MOCKUP_PANELS: readonly DesignMockupPlacement["panel"][] = ["front-body", "back-body", "left-sleeve", "right-sleeve"];
+
+function readMockupPlacements(value: unknown, layers: EditorArtworkLayer[]): DesignMockupPlacement[] {
+  if (!Array.isArray(value)) return [];
+  const layerIds = new Set(layers.map((layer) => layer.id));
+  const seen = new Set<string>();
+  const placements: DesignMockupPlacement[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") continue;
+    const candidate = entry as Record<string, unknown>;
+    const id = typeof candidate.id === "string" ? candidate.id.trim() : "";
+    const layerId = typeof candidate.layerId === "string" ? candidate.layerId.trim() : "";
+    const panel = candidate.panel as DesignMockupPlacement["panel"];
+    if (!id || seen.has(id) || !layerIds.has(layerId) || !MOCKUP_PANELS.includes(panel)) continue;
+    const bounds = candidate.bounds && typeof candidate.bounds === "object" ? candidate.bounds as Record<string, unknown> : {};
+    const scale = candidate.scale && typeof candidate.scale === "object" ? candidate.scale as Record<string, unknown> : {};
+    const x = finiteNumber(bounds.x, NaN);
+    const y = finiteNumber(bounds.y, NaN);
+    const width = finiteNumber(bounds.width, NaN);
+    const height = finiteNumber(bounds.height, NaN);
+    if (!(width > 0) || !(height > 0)) continue;
+    const scaleX = finiteNumber(scale.x, NaN);
+    const scaleY = finiteNumber(scale.y, NaN);
+    const offsetX = finiteNumber(candidate.offsetX, NaN);
+    const offsetY = finiteNumber(candidate.offsetY, NaN);
+    if (![x, y, scaleX, scaleY, offsetX, offsetY].every(Number.isFinite) || !(scaleX > 0) || !(scaleY > 0)) continue;
+    placements.push({
+      id,
+      layerId,
+      panel,
+      offsetX,
+      offsetY,
+      scale: { x: Math.max(0.05, scaleX), y: Math.max(0.05, scaleY) },
+      rotation: finiteNumber(candidate.rotation, 0),
+      bounds: { x, y, width, height },
+    });
+    seen.add(id);
+  }
+  return placements;
+}
+
 /** The whole draft, including where each layer was left on the canvas. */
 export function readDesignDraftSnapshot(): DesignDraftSnapshot | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(DESIGN_DRAFT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { layers?: unknown; placement?: unknown };
+    const parsed = JSON.parse(raw) as { layers?: unknown; placement?: unknown; mockupPlacements?: unknown };
     if (!Array.isArray(parsed.layers)) return null;
-    return { layers: sanitizeDesignDraftLayers(parsed.layers), placement: readPlacement(parsed.placement) };
+    const layers = sanitizeDesignDraftLayers(parsed.layers);
+    return {
+      layers,
+      placement: readPlacement(parsed.placement),
+      mockupPlacements: readMockupPlacements(parsed.mockupPlacements, layers),
+    };
   } catch {
     return null;
   }
