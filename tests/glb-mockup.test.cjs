@@ -93,12 +93,27 @@ test("the original GLB garment remains the 3D surface and mirrors every placed l
 });
 
 test("3D artwork decals are driven by the same per-layer placement transform", () => {
-  assert.match(component, /placement\.offsetX \/ 3000/);
-  assert.match(component, /placement\.offsetY \/ 3500/);
-  assert.match(component, /placement\.scale\.x/);
-  assert.match(component, /placement\.scale\.y/);
-  assert.match(component, /placement\.rotation/);
+  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-surface-contract.ts"), "utf8");
+  assert.match(contract, /mockupPlacementFrame\(placement, panelTransform\)/);
+  assert.match(contract, /placement\.rotation/);
   assert.match(component, /artworkTextureSvg\(placement\.artworkSvg\)/);
+});
+
+test("GLB artwork projection uses a reusable SVG surface contract", () => {
+  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-surface-contract.ts"), "utf8");
+  assert.match(component, /projectSvgPlacementToGlb/);
+  assert.match(component, /projectSvgPlacementToGlb\(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS\[placement\.panel\], size\)/);
+  assert.match(contract, /export const GLB_SURFACE_REGIONS/);
+  for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
+    assert.match(contract, new RegExp(`"${id}":`));
+  }
+  assert.match(contract, /sourceBounds/);
+  assert.match(contract, /surfaceCenter/);
+  assert.match(contract, /surfaceSize/);
+  assert.match(contract, /mockupPlacementFrame\(placement, panelTransform\)/);
+  assert.match(contract, /placement\.rotation \* Math\.PI/);
+  assert.doesNotMatch(component, /const sourceX = placement\.offsetX \/ 3000/);
+  assert.doesNotMatch(component, /const artworkWidth = \(sleeve \?/);
 });
 
 test("SVG Mockup exposes Canvas-style handles and transforms only the selected placement", () => {

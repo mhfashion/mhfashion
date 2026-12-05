@@ -6,6 +6,7 @@ import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
+import { projectSvgPlacementToGlb } from "@/lib/glb-surface-contract";
 
 export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
 export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
@@ -216,21 +217,11 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
     const loader = new THREE.TextureLoader();
     nextPlacements.forEach((placement) => {
       if (!placement.artworkSvg) return;
-      const sleeve = placement.panel === "left-sleeve" || placement.panel === "right-sleeve";
-      const panelCenterX = placement.panel === "left-sleeve" ? -0.36 : placement.panel === "right-sleeve" ? 0.36 : 0;
-      const panelCenterY = sleeve ? 0.12 : -0.02;
-      const panelCenterZ = 0.5;
-      const sourceX = placement.offsetX / 3000;
-      const sourceY = placement.offsetY / 3500;
-      const position = new THREE.Vector3(
-        panelCenterX * size.x + sourceX * size.x * 0.9,
-        panelCenterY * size.y - sourceY * size.y * 0.9,
-        panelCenterZ * size.z,
-      );
-      const artworkWidth = (sleeve ? 0.28 : 0.48) * size.x * placement.scale.x;
-      const artworkHeight = (sleeve ? 0.2 : 0.42) * size.y * placement.scale.y;
-      const decalSize = new THREE.Vector3(artworkWidth, artworkHeight, Math.max(size.z * 0.42, 0.035));
-      const orientation = new THREE.Euler(0, placement.panel === "back-body" ? Math.PI : 0, THREE.MathUtils.degToRad(placement.rotation));
+      const projection = projectSvgPlacementToGlb(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[placement.panel], size);
+      if (!projection) return;
+      const position = new THREE.Vector3(projection.position.x, projection.position.y, projection.position.z);
+      const decalSize = new THREE.Vector3(projection.size.x, projection.size.y, projection.size.z);
+      const orientation = new THREE.Euler(0, projection.yaw, projection.roll);
       loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artworkTextureSvg(placement.artworkSvg))}`, (texture) => {
         if (decalGroupRef.current !== decals) {
           texture.dispose();

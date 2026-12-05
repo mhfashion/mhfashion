@@ -5769,3 +5769,9 @@ The 3D preview no longer displays the blue panel-name labels. Its card uses the 
 
 The 3D Mockup node now shares the Print Canvas responsive width (`min(18.25rem, 78vw)`) and uses the Print Canvas `5:6` aspect ratio. The GLB camera fitting accounts for both horizontal and vertical FOV and re-fits on viewport resize, keeping the enlarged garment fully visible during rotation. The 2D SVG Mockup remains square by design; this alignment change applies to the requested 3D Mockup node.
 
+
+## 2026-12-06 — SVG-to-GLB surface projection contract
+
+The GLB decal renderer now consumes `apps/web/src/lib/glb-surface-contract.ts`. A placement is first converted with the same `mockupPlacementFrame` used by the SVG Mockup, then mapped through a named surface region containing SVG source bounds, normalized GLB surface centre/span, depth and yaw. This removes the previous hard-coded source-offset and artwork-size approximation from the renderer and gives future arbitrary SVG paths a stable registration point: register a path region or load equivalent `PRINT_AREA` metadata from an authored GLB, without changing the decal lifecycle.
+
+The current GLB still does not embed these regions or authored UV/`PRINT_AREA` metadata; the checked-in contract is therefore an explicit compatibility map for the supplied T-shirt, not a claim of automatic arbitrary-path inference. Exact production mapping remains dependent on an authored panel/UV GLB or equivalent metadata sidecar.
