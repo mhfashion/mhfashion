@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
@@ -176,10 +177,76 @@ function TShirtFace({ face }: { face: ShirtFace }) {
   );
 }
 
-function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: () => void }) {
+function artworkTextureSvg(artworkSvg: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1200" viewBox="0 0 1000 1200">${artworkSvg}</svg>`;
+}
+
+function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number; onError: () => void; placements: MockupArtworkPlacement[] }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rotationRef = useRef(rotation);
+  const placementsRef = useRef(placements);
+  const garmentRef = useRef<THREE.Group | null>(null);
+  const modelRef = useRef<THREE.Object3D | null>(null);
+  const meshRef = useRef<THREE.Mesh | null>(null);
+  const decalGroupRef = useRef<THREE.Group | null>(null);
+  const modelSizeRef = useRef(new THREE.Vector3(1, 1, 1));
   rotationRef.current = rotation;
+  placementsRef.current = placements;
+
+  const rebuildArtworkDecals = useCallback((nextPlacements: MockupArtworkPlacement[]) => {
+    const mesh = meshRef.current;
+    const garment = garmentRef.current;
+    if (!mesh || !garment) return;
+    const previous = decalGroupRef.current;
+    if (previous) {
+      previous.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const material = object.material as THREE.Material & { map?: THREE.Texture | null };
+        material.map?.dispose();
+        material.dispose();
+      });
+      garment.remove(previous);
+    }
+    const decals = new THREE.Group();
+    decals.name = "svg-artwork-decal-projections";
+    decalGroupRef.current = decals;
+    garment.add(decals);
+    const size = modelSizeRef.current;
+    const loader = new THREE.TextureLoader();
+    nextPlacements.forEach((placement) => {
+      if (!placement.artworkSvg) return;
+      const sleeve = placement.panel === "left-sleeve" || placement.panel === "right-sleeve";
+      const panelCenterX = placement.panel === "left-sleeve" ? -0.36 : placement.panel === "right-sleeve" ? 0.36 : 0;
+      const panelCenterY = sleeve ? 0.12 : -0.02;
+      const panelCenterZ = 0.5;
+      const sourceX = placement.offsetX / 3000;
+      const sourceY = placement.offsetY / 3500;
+      const position = new THREE.Vector3(
+        panelCenterX * size.x + sourceX * size.x * 0.9,
+        panelCenterY * size.y - sourceY * size.y * 0.9,
+        panelCenterZ * size.z,
+      );
+      const artworkWidth = (sleeve ? 0.28 : 0.48) * size.x * placement.scale.x;
+      const artworkHeight = (sleeve ? 0.2 : 0.42) * size.y * placement.scale.y;
+      const decalSize = new THREE.Vector3(artworkWidth, artworkHeight, Math.max(size.z * 0.42, 0.035));
+      const orientation = new THREE.Euler(0, placement.panel === "back-body" ? Math.PI : 0, THREE.MathUtils.degToRad(placement.rotation));
+      loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artworkTextureSvg(placement.artworkSvg))}`, (texture) => {
+        if (decalGroupRef.current !== decals) {
+          texture.dispose();
+          return;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.needsUpdate = true;
+        const decalGeometry = new DecalGeometry(mesh, position, orientation, decalSize);
+        const decalMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+        const decal = new THREE.Mesh(decalGeometry, decalMaterial);
+        decal.name = `svg-artwork-${placement.id}`;
+        decal.renderOrder = 2;
+        decals.add(decal);
+      });
+    });
+  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -213,8 +280,10 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
     const load = (url: string, allowFallback: boolean) => loader.load(url, (gltf) => {
       if (disposed) return;
       const model = gltf.scene;
+      let firstMesh: THREE.Mesh | null = null;
       model.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
+        firstMesh ??= object;
         object.castShadow = true;
         object.receiveShadow = true;
         const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -235,9 +304,14 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
       model.scale.setScalar(scale);
       model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
       garment.add(model);
+      garmentRef.current = garment;
+      modelRef.current = model;
+      meshRef.current = firstMesh;
+      modelSizeRef.current = size.multiplyScalar(scale);
       // Fit the full garment inside the Canvas-matching 5:6 preview card. Using the bounding sphere rather than
       // a fixed camera distance prevents the collar and hem from being cropped at any rotation.
       model.updateMatrixWorld(true);
+      rebuildArtworkDecals(placementsRef.current);
       const fittedBounds = new THREE.Box3().setFromObject(model);
       const fittedSphere = fittedBounds.getBoundingSphere(new THREE.Sphere());
       const verticalFov = THREE.MathUtils.degToRad(camera.fov);
@@ -287,8 +361,16 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
         });
       });
       renderer.domElement.remove();
+      garmentRef.current = null;
+      modelRef.current = null;
+      meshRef.current = null;
+      decalGroupRef.current = null;
     };
-  }, [onError]);
+  }, [onError, rebuildArtworkDecals]);
+
+  useEffect(() => {
+    rebuildArtworkDecals(placements);
+  }, [placements, rebuildArtworkDecals]);
 
   return <div ref={hostRef} className="absolute inset-0" data-editor-glb-viewer="true" />;
 }
@@ -296,21 +378,7 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
 function ThreeDPreview({ rotation, onModelError, placements }: { rotation: number; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
-      <GLBGarmentSurface rotation={rotation} onError={onModelError} />
-      {placements.length > 0 && (
-        <svg viewBox="0 0 1000 1200" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" style={{ transform: `rotateY(${rotation}deg)`, transformOrigin: "center" }}>
-          {placements.map((placement) => {
-            const offsetX = placement.offsetX * 0.5;
-            const offsetY = placement.offsetY * 0.35;
-            const sleeve = placement.panel === "left-sleeve" || placement.panel === "right-sleeve";
-            const x = placement.panel === "left-sleeve" ? 70 : placement.panel === "right-sleeve" ? 690 : 200;
-            const y = sleeve ? 365 : 270;
-            const sx = (sleeve ? 0.24 : 0.6) * placement.scale.x;
-            const sy = (sleeve ? 0.18 : 0.45) * placement.scale.y;
-            return <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={`translate(${x + offsetX} ${y + offsetY}) translate(500 600) rotate(${placement.rotation}) scale(${sx} ${sy}) translate(-500 -600)`} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />;
-          })}
-        </svg>
-      )}
+      <GLBGarmentSurface rotation={rotation} onError={onModelError} placements={placements} />
     </div>
   );
 }

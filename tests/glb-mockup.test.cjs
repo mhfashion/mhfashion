@@ -83,10 +83,21 @@ test("Mockup options can reselect clipped placements by their Canvas source laye
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} \/>/);
-  assert.match(component, /placements\.map\(\(placement\) =>/);
-  assert.match(component, /dangerouslySetInnerHTML=\{\{ __html: placement\.artworkSvg \}\}/);
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
+  assert.match(component, /new DecalGeometry\(mesh, position, orientation, decalSize\)/);
+  assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
+  assert.match(component, /garment\.add\(decals\)/);
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
+});
+
+test("3D artwork decals are driven by the same per-layer placement transform", () => {
+  assert.match(component, /placement\.offsetX \/ 3000/);
+  assert.match(component, /placement\.offsetY \/ 3500/);
+  assert.match(component, /placement\.scale\.x/);
+  assert.match(component, /placement\.scale\.y/);
+  assert.match(component, /placement\.rotation/);
+  assert.match(component, /artworkTextureSvg\(placement\.artworkSvg\)/);
 });
 
 test("SVG Mockup exposes Canvas-style handles and transforms only the selected placement", () => {

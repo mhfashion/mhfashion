@@ -16,6 +16,13 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-06 — Mesh-attached GLB artwork projection
+
+- The 3D preview now receives the same independent per-layer placement snapshots as the SVG Mockup and creates a Three.js `DecalGeometry` for each artwork layer against the loaded GLB mesh.
+- Artwork is loaded as a transparent SVG texture and placed using the SVG placement's panel, offset, bounds, scale and rotation. Decals are children of the GLB garment group, so rotating the 3D model rotates the artwork with the garment rather than leaving a detached DOM overlay above it.
+- `node --test tests/glb-mockup.test.cjs` passes 13/13 and `git diff --check` passes. Full TypeScript/build validation is not available in this sparse checkout because dependencies are not installed.
+- Limitation: the current GLB still has one mesh/material without authored front/back/sleeve UV regions or `PRINT_AREA` nodes, so the panel-to-mesh position conversion is a controlled approximation. Exact arbitrary-SVG-path-to-GLB mapping still requires a panel-authored GLB or explicit UV metadata.
+
 ### 2026-12-06 — SVG Mockup placement lifecycle and effective Print Area
 
 - Canvas artwork dropped onto the SVG Mockup now creates an independent placement snapshot while restoring the source layer's original Canvas offset. The placement's transformed bounds and serialized layer transform use that same original offset, keeping the artwork aligned after draft save/restore.
