@@ -91,6 +91,8 @@ test("the original GLB garment remains the 3D surface and mirrors every placed l
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(mesh, position, orientation, decalSize\)/);
   assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
+  assert.match(component, /surface\.name = `svg-artwork-surface-\$\{placement\.id\}`/);
+  assert.match(component, /new THREE\.PlaneGeometry\(projection\.size\.x, projection\.size\.y\)/);
   assert.match(component, /garment\.add\(decals\)/);
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });

@@ -239,6 +239,22 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
         decal.name = `svg-artwork-${placement.id}`;
         decal.renderOrder = 2;
         decals.add(decal);
+
+        // A decal can be empty when the authored GLB surface is slightly inside the
+        // compatibility region. Keep the artwork attached to the same garment-local
+        // projection as a shallow surface card so it remains visible while still
+        // following the garment's rotation and front/back depth.
+        const surfaceNormal = new THREE.Vector3(Math.sin(projection.yaw), 0, Math.cos(projection.yaw));
+        const surfacePosition = position.clone().add(surfaceNormal.multiplyScalar(0.008));
+        const surface = new THREE.Mesh(
+          new THREE.PlaneGeometry(projection.size.x, projection.size.y),
+          new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+        );
+        surface.position.copy(surfacePosition);
+        surface.rotation.copy(orientation);
+        surface.name = `svg-artwork-surface-${placement.id}`;
+        surface.renderOrder = 3;
+        decals.add(surface);
       });
     });
   }, []);

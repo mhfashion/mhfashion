@@ -5790,3 +5790,9 @@ The owner requested a small **×** control to close each of the SVG Mockup and 3
 Acceptance: each visible card has a keyboard-focusable close button with a descriptive accessible name; activating it hides that card without moving/deleting artwork or closing the other card; SVG and 3D can be reopened through their existing controls; tests cover the two independent close states.
 
 Implementation and validation: both cards have labeled **×** buttons whose pointer-down events do not initiate card dragging. The 3D card's visibility is independent of the SVG card, and the existing SVG and Mockup options menus reopen them. `tests/glb-mockup.test.cjs` passes 18/18; TypeScript and the production build pass; `git diff --check` is clean. Focused ESLint has 0 errors and 3 warnings: the existing Mockup connector effect and two GLB preview ref-access warnings, all outside this change. A production Chromium smoke on the reconciled build verified closing/reopening each card independently, including leaving the other card visible. Physical-phone testing was not performed.
+
+## 2026-12-06 — Ensure SVG artwork is visible on the 3D Mockup
+
+The 3D renderer now keeps the mesh decal projection and adds a shallow garment-local artwork surface using the same SVG surface-contract projection. This handles the current GLB case where the mesh boundary can sit just inside the compatibility decal volume and leave the decal empty. The fallback surface follows the garment group rotation, front/back yaw, placement size and artwork texture, so artwork placed on the SVG Mockup is visible in the 3D Mockup as well.
+
+This is a visibility compatibility fix for the current one-mesh GLB, not a claim of authored UV-region perfection. Production-grade conforming artwork still depends on explicit panel UV or `PRINT_AREA` metadata in the final GLB.
