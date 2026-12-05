@@ -260,6 +260,10 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   and using **Mockup options → Delete placement** removes only that SVG instance; the Canvas source and
   neighboring placements remain. Placement changes participate in Undo/Redo and the working design
   draft. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
+- **Mockup options → Placed artwork** lists every SVG placement by its Canvas layer name and panel. Select
+  an entry to restore its transform controls even when its artwork is fully clipped outside the Print Area;
+  move it back into the path without changing the Canvas source. The list is scrollable and keyboard/touch
+  accessible on desktop and phone.
 - Artwork is rendered under that panel's SVG `clipPath`, so every pixel outside the selected print path is
   hidden. The transparent hit targets and transform controls are outside the clipping groups, so a placed
   layer can be selected and pulled back when it is moved beyond the Print Area.

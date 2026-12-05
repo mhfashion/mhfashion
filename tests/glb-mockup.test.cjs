@@ -69,6 +69,19 @@ test("deleting a selected mockup placement leaves its Canvas source and other pl
   assert.doesNotMatch(canvas.match(/function deleteSelectedMockupPlacement\(\) \{([\s\S]*?)\n  \}/)?.[1] ?? "", /deleteEditorLayer|setLayers/);
 });
 
+test("Mockup options can reselect clipped placements by their Canvas source layer label", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  assert.match(canvas, /mockupArtworkPlacements\.length > 0 && \(/);
+  assert.match(canvas, /data-editor-mockup-placement-list="true"/);
+  assert.match(canvas, /mockupArtworkPlacements\.map\(\(placement, index\) => \{/);
+  assert.match(canvas, /layers\.find\(\(layer\) => layer\.id === placement\.layerId\)\?\.name/);
+  assert.match(canvas, /data-editor-mockup-select-placement=\{placement\.id\}/);
+  assert.match(canvas, /setSelectedMockupPlacementId\(placement\.id\)/);
+  assert.match(canvas, /aria-checked=\{isSelected\}/);
+  assert.match(canvas, /min-h-11/);
+  assert.match(canvas, /md:min-h-8/);
+});
+
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
   assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} \/>/);
   assert.match(component, /placements\.map\(\(placement\) =>/);
