@@ -238,7 +238,7 @@ export default function EditorArtworkLayers({
           ? `translate(${offset?.x ?? 0} ${offset?.y ?? 0}) translate(${origin.x} ${origin.y}) rotate(${rotation}) scale(${scale.x} ${scale.y}) translate(${-origin.x} ${-origin.y})`
           : undefined;
         return (
-          <g key={layer.id} transform={layerTransform} opacity={layer.opacity / 100} style={{ mixBlendMode: layer.blendMode }}>
+          <g key={layer.id} data-editor-artwork-layer-id={layer.id} transform={layerTransform} opacity={layer.opacity / 100} style={{ mixBlendMode: layer.blendMode }}>
             {layer.mask !== null && (
               <defs>
                 <mask

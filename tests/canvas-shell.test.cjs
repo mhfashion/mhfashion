@@ -43,7 +43,7 @@ test("canvas options retain Show Grid and offer Add Mockup below it", () => {
   assert.match(source, /<span>Add Mockup<\/span>/);
   assert.match(source, /aria-checked=\{mockupOpen\}/);
   assert.match(source, /setMockupOpen\(\(open\) => !open\)/);
-  assert.doesNotMatch(source, /Add Front Mockup|Add Back Mockup|Front Mockup|Back Mockup|MockupArtwork|mockups\.map|connectors\.map/i);
+  assert.doesNotMatch(source, /Add Front Mockup|Add Back Mockup|Front Mockup|Back Mockup|<MockupArtwork\b|mockups\.map/i);
   assert.doesNotMatch(source, /type MockupSide|function addMockup|function removeMockup|layerIntersectsPrintArtboard/);
 });
 test("grid remains optional and the initial view contains only the print canvas", () => {
@@ -51,9 +51,9 @@ test("grid remains optional and the initial view contains only the print canvas"
   assert.match(source, /backgroundSize: "10% 10%"/);
   assert.doesNotMatch(source, /Transparent PNG · Fixed/);
   assert.doesNotMatch(source, /px · \$\{PRINT_CANVAS_SPEC\.resolutionDpi\} DPI/);
-  assert.doesNotMatch(source, /R2 image placeholder|mockupVisible|MockupArtwork|mockups\.map/i);
+  assert.doesNotMatch(source, /R2 image placeholder|mockupVisible|<MockupArtwork\b|mockups\.map/i);
   assert.match(source, /const \[mockupOpen, setMockupOpen\] = useState\(false\)/);
-  assert.match(source, /\{mockupOpen && \([\s\S]*?<EditorMockupPreview\s*\/>/);
+  assert.match(source, /\{mockupOpen && \([\s\S]*?<EditorMockupPreview[\s\S]*?placements=\{mockupArtworkPlacements\}/);
   assert.match(source, /setShowGrid\(\(visible\) => !visible\)[\s\S]*?setMenuOpen\(false\)/);
   assert.match(source, /absolute -right-5 top-1\/2[\s\S]*?h-3\.5 w-3\.5/);
   assert.match(source, /min-w-28 rounded border border-border bg-bg-surface p-0\.5 shadow-lg/);
@@ -66,18 +66,20 @@ test("grid remains optional and the initial view contains only the print canvas"
   assert.match(source, /flex-col items-center justify-start overflow-auto[\s\S]*md:overflow-visible/);
   assert.match(source, /md:flex-row md:gap-0/);
 });
-test("the requested SVG mockup can open in 3D and rotate through 360 degrees", () => {
+test("the requested SVG mockup and its 3D projection support layer placements and full rotation", () => {
   assert.match(mockupPreview, /EDITOR_TSHIRT_MOCKUP_SVG_URL = "https:\/\/pub-0ad8fb6584684739bddd9da2801df422\.r2\.dev\/mockups\/t%20shirt%20patten\.svg"/);
   assert.match(mockupPreview, /href=\{EDITOR_TSHIRT_MOCKUP_SVG_URL\}/);
-  assert.match(mockupPreview, /data-editor-3d-toggle="true"/);
+  assert.match(source, /setMockup3DOpen\(true\)/);
+  assert.match(mockupPreview, /data-editor-mockup-interactive="true"/);
   assert.match(mockupPreview, /aria-label="3D mockup rotation"[\s\S]*?min=\{0\}[\s\S]*?max=\{360\}/);
   assert.match(mockupPreview, /rotateY\(\$\{rotation\}deg\)/);
   assert.match(mockupPreview, /setRotation\(\(\(degrees % 360\) \+ 360\) % 360\)/);
-  assert.equal((mockupPreview.match(/<MockupSvgSurface \/>/g) ?? []).length, 3);
+  assert.match(mockupPreview, /<MockupSvgSurface placements=\{placements\}/);
+  assert.match(mockupPreview, /placements\.map\(\(placement\) =>/);
   assert.match(source, /closest\("button, input, textarea, select, \[data-editor-mockup-interactive\]"\)/);
 });
-test("the print canvas remains independently draggable without mockup nodes or connector wires", () => {
-  assert.doesNotMatch(source, /Canvas and mockup connections|connectors\.map|updateConnectors|mockupSurfaceRefs|MockupArtwork|mockups\.map/i);
+test("the print canvas remains independently draggable without legacy mockup nodes or connector wires", () => {
+  assert.doesNotMatch(source, /Canvas and mockup connections|updateConnectors|mockupSurfaceRefs|<MockupArtwork\b|mockups\.map/i);
   assert.match(source, /onPointerDown=\{\(event\) => startNodeDrag\("Print canvas", event\)\}/);
   assert.match(source, /function startNodeDrag[\s\S]*?event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
   assert.match(source, /function moveNodeDrag[\s\S]*?setNodePositions\(/);
@@ -92,7 +94,7 @@ test("canvas strokes stay on the print canvas with no legacy mockup renderer", (
   assert.match(source, /function startArtworkStroke[\s\S]*?appendLayerStroke\(/);
   assert.match(source, /function moveArtworkStroke[\s\S]*?updateLayerLastStroke\(/);
   assert.match(source, /<ArtworkOverlay[\s\S]*?layers=\{layers\}/);
-  assert.doesNotMatch(source, /MockupArtwork|mockupLayers|largeArtworkTierOwner|getArtworkMaxEdgePx|layerIntersectsPrintArtboard/);
+  assert.doesNotMatch(source, /<MockupArtwork\b|mockupLayers|largeArtworkTierOwner|getArtworkMaxEdgePx|layerIntersectsPrintArtboard/);
   assert.match(source, /function isCanvasEdgeGesture[\s\S]*?return clientX - rect\.left <= edge/);
   assert.match(source, /node === "Print canvas" && event\.target instanceof HTMLCanvasElement && !isCanvasEdgeGesture/);
 });
@@ -347,8 +349,8 @@ test("drawing tools are inert on photo layers and the tools bar disables them", 
 });
 
 test("the active Editor mounts the supplied SVG mockup only when requested", () => {
-  assert.doesNotMatch(source, /import MockupArtwork|<MockupArtwork|mockups\.map|Add Front Mockup|Add Back Mockup/);
-  assert.match(source, /\{mockupOpen && \([\s\S]*?<EditorMockupPreview\s*\/>/);
+  assert.doesNotMatch(source, /import\s+MockupArtwork\b|<MockupArtwork\b|mockups\.map|Add Front Mockup|Add Back Mockup/);
+  assert.match(source, /\{mockupOpen && \([\s\S]*?<EditorMockupPreview[\s\S]*?placements=\{mockupArtworkPlacements\}/);
   assert.match(source, /aria-label="SVG mockup preview"/);
   assert.match(source, /<ArtworkOverlay[\s\S]*?layers=\{layers\}/);
   assert.match(source, /aria-label="Print canvas"/);
@@ -508,7 +510,7 @@ test("per-layer transforms remain on the print canvas without mockup mirroring",
   assert.match(source, /layerScales=\{canvasLayerScales\}/);
   assert.match(source, /layerOrigins=\{canvasLayerOrigins\}/);
   assert.match(source, /layerRotations=\{canvasLayerRotations\}/);
-  assert.doesNotMatch(source, /MockupArtwork|layerIntersectsPrintArtboard|mockupLayers/);
+  assert.doesNotMatch(source, /<MockupArtwork\b|layerIntersectsPrintArtboard|mockupLayers/);
 });
 test("the large artwork tier transfers between Front and Back and is released at 1500 px", () => {
   const {
@@ -558,7 +560,7 @@ test("phone canvas remains touch-scrollable with mockup rotation excluded from p
   assert.match(source, /const left = coarse \? Math\.max\(canvasRect\.left - ring, viewportRect\.left\) : viewportRect\.left/);
   assert.match(source, /onPointerDownCapture=\{startPan\}/);
   assert.match(source, /onPointerMoveCapture=\{movePan\}/);
-  assert.doesNotMatch(source, /data-node-drag-handle|MockupArtwork|mockups\.map/);
+  assert.doesNotMatch(source, /data-node-drag-handle|<MockupArtwork\b|mockups\.map/);
   assert.match(source, /\[data-editor-mockup-interactive\]/);
 });
 test("phone view pan is captured before editing and navigation reserves its measured height", () => {

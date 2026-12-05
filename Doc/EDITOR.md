@@ -245,14 +245,18 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
 
 ## 12. Mockups
 
-- Front and Back mockups are separate boxes on the pasteboard, each connected to the canvas by a wire.
-  They are added from the canvas options menu; the Back mockup is not offered for the Phone product.
-- Each mockup shows the artwork mirrored from the canvas and clipped to the print area, so a layer
-  dragged off the canvas disappears from the mockup exactly as it would print.
-- Each mockup's artwork overlay can be moved and resized independently, and shows its pixel size while
-  selected.
-- The large artwork tier (3500 px) is shared: either mockup can claim it by growing past 1500 px, the
-  other is then capped at 1500 px, and returning to 1500 px or removing the mockup releases it.
+- The print canvas remains the default view. `Add Mockup` opens the SVG preview; the adjacent green-dot
+  options menu offers `Add Mockup` for the 3D preview. The current garment SVG defines `front-body`,
+  `back-body`, `left-sleeve` and `right-sleeve` print paths.
+- Dragging one or more canvas layers onto a named path creates a separate artwork snapshot and placement
+  for each dragged layer. A later canvas edit does not replace that placed snapshot.
+- A drop is accepted only when its pointer is inside the actual SVG path geometry, not merely inside a
+  rectangular approximation. Each placed layer has its own move target, selection outline and resize
+  handle; moving or resizing one record leaves the others unchanged.
+- Artwork is rendered under that panel's SVG `clipPath`, so every pixel outside the selected print path is
+  hidden. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
+- Mockup placements are transient editor-view state: they are not part of the canvas layer draft, undo/redo
+  history or saved-design payload.
 
 ## 13. Header bar
 

@@ -16,6 +16,12 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-05 — Place and transform individual canvas layers on the SVG mockup
+
+- The canvas export renderer now tags each artwork layer, allowing a canvas drag to snapshot each moved layer separately instead of copying the composite design. Every placed layer has its own SVG mockup placement record, selection outline, move gesture and resize handle.
+- Mockup drops are accepted only inside the actual named SVG path geometry (`front-body`, `back-body`, `left-sleeve`, `right-sleeve`), and each snapshot is clipped to that same path. The 3D preview mirrors the placement list and per-placement transform values.
+- Updated the focused mockup regression tests, `Doc/EDITOR.md` and the Editor implementation log in `Plan/PLAN.md`. The relevant Editor/canvas-shell/mockup slice passes **280/280**, TypeScript and the production build pass, and ESLint reports zero errors (two warnings remain at existing effect/ref lines). Chromium confirms the production Editor and SVG preview render; canvas-to-path drag and resize gestures remain unverified.
+
 ### 2026-12-05 — Build the connected T-shirt panel trial from the revised SVG
 
 - Updated the supplied SVG in the local 2D fallback and uploaded the revised asset to the existing R2 key `mockups/t shirt patten.svg`. The public object returns `image/svg+xml` and contains the four named paths `front-body`, `back-body`, `left-sleeve`, and `right-sleeve`.

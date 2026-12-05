@@ -1,15 +1,15 @@
 "use client";
 
 import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
-import EditorMockupPreview, { type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
+import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
 import { editorToolsBarClearance } from "@/lib/editor-viewport";
 import EditorDesignExport from "@/components/EditorDesignExport";
-import { downloadDesignPng, downloadDesignSvg, designExportDocument, serializeArtworkSvg, type DesignExportOutcome } from "@/lib/design-export";
+import { downloadDesignPng, downloadDesignSvg, designExportDocument, serializeArtworkLayerSvg, serializeArtworkSvg, type DesignExportOutcome } from "@/lib/design-export";
 import EditorEditSidebar from "@/components/EditorEditSidebar";
 import EditorAdjustmentsPanel from "@/components/EditorAdjustmentsPanel";
 import EditorLayersPanel from "@/components/EditorLayersPanel";
@@ -194,7 +194,7 @@ const touchMidpoint = (touches: TouchList) => ({
 type WorkspaceNode = "Print canvas" | "Mockup" | "3D Mockup";
 type Point = { x: number; y: number };
 type Connector = { start: Point; end: Point };
-type PlacementDrag = { pointerId: number; startX: number; startY: number; origin: MockupArtworkPlacement; mode: "move" | "resize" };
+type PlacementDrag = { pointerId: number; placementId: string; startX: number; startY: number; origin: MockupArtworkPlacement; mode: "move" | "resize" };
 const MOCKUP_PANEL_BOUNDS: Record<MockupPanelId, { x: number; y: number; width: number; height: number }> = {
   "front-body": { x: 152, y: 1395, width: 1245, height: 1215 },
   "back-body": { x: 1618, y: 1478, width: 1245, height: 1630 },
@@ -580,7 +580,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [mockupOpen, setMockupOpen] = useState(false);
   const [mockup3DOpen, setMockup3DOpen] = useState(false);
   const [mockupMenuOpen, setMockupMenuOpen] = useState(false);
-  const [mockupArtworkPlacement, setMockupArtworkPlacement] = useState<MockupArtworkPlacement | null>(null);
+  const [mockupArtworkPlacements, setMockupArtworkPlacements] = useState<MockupArtworkPlacement[]>([]);
+  const [selectedMockupPlacementId, setSelectedMockupPlacementId] = useState<string | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
@@ -594,7 +595,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [isDrawingStroke, setIsDrawingStroke] = useState(false);
   const [toolNotice, setToolNotice] = useState("");
   const exportSvgRef = useRef<SVGSVGElement>(null);
-  const [mockupArtworkSvg, setMockupArtworkSvg] = useState("");
   const [selectedShape, setSelectedShape] = useState<EditorShapePreset>("rectangle");
   const [shapeDrawing, setShapeDrawing] = useState<ActiveShapeDrag | null>(null);
   const [gradientDrawing, setGradientDrawing] = useState<ActiveGradientDrag | null>(null);
@@ -623,12 +623,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(["layer-1"]);
   const [layers, setLayers] = useState<EditorArtworkLayer[]>(() => [createEditorArtworkLayer("layer-1", "Layer 1")]);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setMockupArtworkSvg(serializeArtworkSvg(exportSvgRef.current));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [layers, canvasLayerTransforms, canvasLayerScales, canvasLayerRotations]);
   // A hosted font is fetched only when a text layer asks for it, here and in the Adjustment box.
   const textFontFamilies = useMemo(
     () => layers.flatMap((layer) => (layer.text ? [layer.text.fontFamily ?? EDITOR_TEXT_FONT_FAMILY] : [])),
@@ -1047,6 +1041,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const pinchStartRef = useRef<PinchFrame | null>(null);
   const activeNodeDragRef = useRef<ActiveNodeDrag | null>(null);
   const placementDragRef = useRef<PlacementDrag | null>(null);
+  const nextMockupPlacementIdRef = useRef(1);
   const activeArtworkStrokeRef = useRef<ActiveArtworkStroke | null>(null);
   const activeShapeDragRef = useRef<ActiveShapeDrag | null>(null);
   const activeGradientDragRef = useRef<ActiveGradientDrag | null>(null);
@@ -1797,73 +1792,126 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     }])) }));
   }
 
-  function mockupPlacementAtPointer(clientX: number, clientY: number): MockupArtworkPlacement | null {
-    const card = mockupNodeRef.current?.querySelector<HTMLElement>('[data-editor-mockup-view="svg"]');
-    if (!card) return null;
-    const rect = card.getBoundingClientRect();
-    const x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 3000;
-    const y = ((clientY - rect.top) / Math.max(rect.height, 1)) * 3500;
-    const panel = (Object.entries(MOCKUP_PANEL_BOUNDS) as [MockupPanelId, (typeof MOCKUP_PANEL_BOUNDS)[MockupPanelId]][])
-      .find(([, bounds]) => x >= bounds.x && x <= bounds.x + bounds.width && y >= bounds.y && y <= bounds.y + bounds.height);
-    if (!panel) return null;
-    const [panelId, bounds] = panel;
+  function mockupPointAtPointer(clientX: number, clientY: number) {
+    const svg = mockupNodeRef.current?.querySelector<SVGSVGElement>("[data-editor-mockup-svg]");
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const screenPoint = svg.createSVGPoint();
+    screenPoint.x = clientX;
+    screenPoint.y = clientY;
+    return screenPoint.matrixTransform(matrix.inverse());
+  }
+
+  function transformedMockupBounds(layer: EditorArtworkLayer) {
+    const bounds = layerCanvasBounds(layer);
+    if (!bounds) return null;
+    const origin = canvasLayerOrigins[layer.id] ?? { x: 500, y: 600 };
+    const offset = canvasLayerTransforms[layer.id] ?? { x: 0, y: 0 };
+    const scale = canvasLayerScales[layer.id] ?? { x: 1, y: 1 };
+    const rotation = (canvasLayerRotations[layer.id] ?? 0) * Math.PI / 180;
+    const corners = [
+      { x: bounds.x, y: bounds.y },
+      { x: bounds.x + bounds.width, y: bounds.y },
+      { x: bounds.x, y: bounds.y + bounds.height },
+      { x: bounds.x + bounds.width, y: bounds.y + bounds.height },
+    ].map((point) => {
+      const sx = origin.x + (point.x - origin.x) * scale.x;
+      const sy = origin.y + (point.y - origin.y) * scale.y;
+      const dx = sx - origin.x;
+      const dy = sy - origin.y;
+      return {
+        x: origin.x + dx * Math.cos(rotation) - dy * Math.sin(rotation) + offset.x,
+        y: origin.y + dx * Math.sin(rotation) + dy * Math.cos(rotation) + offset.y,
+      };
+    });
+    const xs = corners.map((point) => point.x);
+    const ys = corners.map((point) => point.y);
+    return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  }
+
+  function mockupPlacementAtPointer(clientX: number, clientY: number, layerId: string): Omit<MockupArtworkPlacement, "id"> | null {
+    const svg = mockupNodeRef.current?.querySelector<SVGSVGElement>("[data-editor-mockup-svg]");
+    const point = mockupPointAtPointer(clientX, clientY);
+    if (!svg || !point) return null;
+    const panel = (Object.keys(MOCKUP_PANEL_BOUNDS) as MockupPanelId[]).find((panelId) => {
+      const path = svg.querySelector<SVGGeometryElement>(`[data-editor-mockup-panel-path="${panelId}"]`);
+      return !!path?.isPointInFill(point);
+    });
+    const layer = layers.find((item) => item.id === layerId);
+    const artworkSvg = serializeArtworkLayerSvg(exportSvgRef.current, layerId);
+    const bounds = layer ? transformedMockupBounds(layer) : null;
+    if (!panel || !artworkSvg || !bounds || bounds.width <= 0 || bounds.height <= 0) return null;
+    const transform = MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
+    const centerX = transform.x + (bounds.x + bounds.width / 2) * transform.scaleX;
+    const centerY = transform.y + (bounds.y + bounds.height / 2) * transform.scaleY;
     return {
-      panel: panelId,
-      offsetX: x - (bounds.x + bounds.width / 2),
-      offsetY: y - (bounds.y + bounds.height / 2),
+      layerId,
+      panel,
+      offsetX: point.x - centerX,
+      offsetY: point.y - centerY,
       scale: 1,
-      artworkSvg: mockupArtworkSvg,
+      bounds,
+      artworkSvg,
     };
   }
 
   function endCanvasArtworkMove(event: React.PointerEvent<Element>) {
-    if (canvasArtworkDragRef.current?.pointerId !== event.pointerId) return;
-    if (mockupOpen && mockupArtworkSvg) {
-      const placement = mockupPlacementAtPointer(event.clientX, event.clientY);
-      if (placement) {
-        setMockupArtworkPlacement(placement);
-        setToolNotice(`Artwork placed on ${placement.panel}`);
+    const drag = canvasArtworkDragRef.current;
+    if (drag?.pointerId !== event.pointerId) return;
+    if (mockupOpen) {
+      const placements = Object.keys(drag.origin).flatMap((layerId) => {
+        const placement = mockupPlacementAtPointer(event.clientX, event.clientY, layerId);
+        return placement ? [{ ...placement, id: `mockup-placement-${nextMockupPlacementIdRef.current++}` }] : [];
+      });
+      if (placements.length) {
+        setMockupArtworkPlacements((current) => [...current, ...placements]);
+        setSelectedMockupPlacementId(placements[placements.length - 1].id);
+        setToolNotice(placements.length === 1 ? `Layer placed on ${placements[0].panel}` : `${placements.length} layers placed on the mockup`);
       }
     }
     canvasArtworkDragRef.current = null;
   }
 
-  function startMockupPlacementMove(event: React.PointerEvent<SVGRectElement>) {
-    if (!mockupArtworkPlacement || event.button !== 0 || !event.isPrimary) return;
+  function startMockupPlacementMove(event: ReactPointerEvent<SVGElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const placementId = event.currentTarget.dataset.editorMockupPlacementId;
+    const origin = mockupArtworkPlacements.find((placement) => placement.id === placementId);
+    if (!placementId || !origin) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
+    const point = mockupPointAtPointer(event.clientX, event.clientY);
     placementDragRef.current = {
       pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      origin: mockupArtworkPlacement,
+      placementId,
+      startX: point?.x ?? event.clientX,
+      startY: point?.y ?? event.clientY,
+      origin,
       mode: event.currentTarget.dataset.editorMockupResizeHit === "true" ? "resize" : "move",
     };
+    setSelectedMockupPlacementId(placementId);
   }
 
-  function moveMockupPlacement(event: React.PointerEvent<SVGRectElement>) {
+  function moveMockupPlacement(event: ReactPointerEvent<SVGElement>) {
     const drag = placementDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
     event.stopPropagation();
-    const card = mockupNodeRef.current?.querySelector<HTMLElement>('[data-editor-mockup-view="svg"]');
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    if (drag.mode === "resize") {
-      const pointerDelta = ((event.clientX - drag.startX) + (event.clientY - drag.startY)) / 2;
-      const nextScale = Math.max(0.2, Math.min(3, drag.origin.scale + (pointerDelta / Math.max(rect.width, 1)) * 2));
-      setMockupArtworkPlacement({ ...drag.origin, scale: nextScale });
-      return;
-    }
-    setMockupArtworkPlacement({
-      ...drag.origin,
-      offsetX: drag.origin.offsetX + ((event.clientX - drag.startX) / Math.max(rect.width, 1)) * 3000,
-      offsetY: drag.origin.offsetY + ((event.clientY - drag.startY) / Math.max(rect.height, 1)) * 3500,
-    });
+    const point = mockupPointAtPointer(event.clientX, event.clientY);
+    if (!point) return;
+    const dx = point.x - drag.startX;
+    const dy = point.y - drag.startY;
+    setMockupArtworkPlacements((current) => current.map((placement) => {
+      if (placement.id !== drag.placementId) return placement;
+      if (drag.mode === "resize") {
+        const nextScale = Math.max(0.2, Math.min(3, drag.origin.scale + ((dx + dy) / 2 / 3000) * 2));
+        return { ...placement, scale: nextScale };
+      }
+      return { ...placement, offsetX: drag.origin.offsetX + dx, offsetY: drag.origin.offsetY + dy };
+    }));
   }
 
-  function endMockupPlacementMove(event: React.PointerEvent<SVGRectElement>) {
+  function endMockupPlacementMove(event: React.PointerEvent<SVGElement>) {
     if (placementDragRef.current?.pointerId === event.pointerId) placementDragRef.current = null;
   }
 
@@ -3431,9 +3479,9 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
               >
                 <EditorMockupPreview
                   mode="2d"
-                  artworkSvg={mockupArtworkSvg}
+                  placements={mockupArtworkPlacements}
                   showGrid={showGrid}
-                  placement={mockupArtworkPlacement}
+                  selectedPlacementId={selectedMockupPlacementId}
                   onPlacementPointerDown={startMockupPlacementMove}
                   onPlacementPointerMove={moveMockupPlacement}
                   onPlacementPointerUp={endMockupPlacementMove}
@@ -3487,7 +3535,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
-                <EditorMockupPreview mode="3d" artworkSvg={mockupArtworkSvg} placement={mockupArtworkPlacement} />
+                <EditorMockupPreview mode="3d" placements={mockupArtworkPlacements} />
               </section>
             )}
           </div>

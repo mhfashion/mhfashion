@@ -5705,3 +5705,11 @@ Remaining 3D work is explicit: upload `models/t-shirt.glb` through the authentic
 ## 2026-12-05 — 3D Mockup visual correction
 
 The 3D preview no longer displays the blue panel-name labels. Its card uses the Editor canvas's 5:6 presentation ratio and matching workspace width. The GLB viewer fits the model from its bounding sphere with safety padding so the top and bottom of the garment stay inside the viewport while rotating. The generated model's material is tinted to the supplied SVG's current `.st0` colour, `#ED1E24`, while preserving fabric texture and folds. The source SVG and its named panel IDs remain unchanged.
+
+## 2026-12-05 — Canvas-to-SVG mockup layer placement
+
+Implemented the first Canvas-to-SVG placement workflow. `EditorArtworkLayers` now marks each rendered layer with its stable layer ID, and `serializeArtworkLayerSvg` snapshots only the individual layer being dragged rather than flattening the entire canvas. A drop can create multiple independent placements for a multi-layer drag; each placement keeps its own panel, offset, scale, bounds and SVG snapshot. Selecting and moving/resizing a placement updates only that placement.
+
+Drop validation now transforms the pointer into the SVG viewBox and uses `isPointInFill` on the named panel path, so the broad rectangular panel approximation no longer accepts an invalid drop. Each artwork snapshot is rendered under the actual selected path's `clipPath`; artwork outside that path is not shown. The 3D preview consumes the same placement list and reflects per-placement offsets/scales, retaining the current GLB projection approximation rather than claiming exact UV mapping.
+
+Focused coverage is in `tests/glb-mockup.test.cjs` for layer-specific snapshots, independent controls, path-based drop checks, panel clipping and 3D synchronization. Validation: the relevant Editor/canvas-shell/mockup slice passes **280/280**; `npx tsc -p apps/web/tsconfig.json --noEmit` and `npm run build --workspace=apps/web` pass. ESLint reports zero errors and two warnings at existing EditorCanvas connector-effect and GLB rotation-ref lines. Chromium confirmed the production Editor and SVG preview render, but a real canvas-to-path drag and placement-resize gesture has not yet been verified; placement geometry on the GLB also awaits authored garment UV regions, so retain these as limitations.

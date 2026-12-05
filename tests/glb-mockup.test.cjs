@@ -38,23 +38,38 @@ test("the 3D card follows the canvas ratio and does not render panel-name badges
   assert.doesNotMatch(component, /aria-label="SVG panel mapping source"/);
 });
 
-test("a mockup placement owns an artwork snapshot instead of live layer visibility", () => {
-  assert.match(component, /MockupArtworkPlacement = \{ panel: MockupPanelId; offsetX: number; offsetY: number; scale: number; artworkSvg: string \}/);
-  assert.match(component, /const placedArtworkSvg = placement\?\.artworkSvg \|\| artworkSvg/);
-  assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /artworkSvg: mockupArtworkSvg/);
+test("canvas drops create a separate snapshot and placement for each dragged layer", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  const layers = readFileSync(path.join(root, "apps/web/src/components/EditorArtworkLayers.tsx"), "utf8");
+  const exporter = readFileSync(path.join(root, "apps/web/src/lib/design-export.ts"), "utf8");
+  assert.match(layers, /data-editor-artwork-layer-id=\{layer\.id\}/);
+  assert.match(exporter, /serializeArtworkLayerSvg\(svg: SVGSVGElement \| null, layerId: string\)/);
+  assert.match(canvas, /Object\.keys\(drag\.origin\)\.flatMap\(\(layerId\) =>/);
+  assert.match(canvas, /serializeArtworkLayerSvg\(exportSvgRef\.current, layerId\)/);
+  assert.match(canvas, /setMockupArtworkPlacements\(\(current\) => \[\.\.\.current, \.\.\.placements\]\)/);
 });
 
-test("the original GLB garment remains the 3D surface when artwork is placed", () => {
+test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
   assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} \/>/);
-  assert.match(component, /const placedArtworkSvg = placement\?\.artworkSvg \|\| artworkSvg/);
-  assert.match(component, /dangerouslySetInnerHTML=\{\{ __html: placedArtworkSvg \}\}/);
+  assert.match(component, /placements\.map\(\(placement\) =>/);
+  assert.match(component, /dangerouslySetInnerHTML=\{\{ __html: placement\.artworkSvg \}\}/);
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });
 
-test("SVG placement can resize and sends the same scale to the GLB artwork projection", () => {
+test("every SVG placement has its own selection and resize target, with only that placement updated", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   assert.match(component, /data-editor-mockup-resize-hit="true"/);
+  assert.match(component, /data-editor-mockup-selection="true"/);
   assert.match(component, /scale\(\$\{placement\.scale\}\)/);
-  assert.match(component, /placementScale = placement\?\.scale \?\? 1/);
-  assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /mode: event\.currentTarget\.dataset\.editorMockupResizeHit === "true" \? "resize" : "move"/);
-  assert.match(readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8"), /nextScale = Math\.max\(0\.2, Math\.min\(3,/);
+  assert.match(canvas, /placement\.id !== drag\.placementId\) return placement/);
+  assert.match(canvas, /mode: event\.currentTarget\.dataset\.editorMockupResizeHit === "true" \? "resize" : "move"/);
+  assert.match(canvas, /nextScale = Math\.max\(0\.2, Math\.min\(3,/);
+});
+
+test("canvas drops must land inside the actual named SVG panel path and placed art stays clipped to that path", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  assert.match(canvas, /path\?\.isPointInFill\(point\)/);
+  assert.match(component, /clipPathUnits="userSpaceOnUse"/);
+  assert.match(component, /clipPath=\{`url\(#editor-mockup-clip-\$\{panel\}\)`\}/);
+  assert.match(component, /data-editor-mockup-panel-path=\{panel\}/);
 });

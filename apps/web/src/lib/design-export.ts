@@ -66,11 +66,38 @@ export function svgDataUrl(svg: string) {
 }
 
 export type DesignExportOutcome = "downloaded" | "failed";
+let nextArtworkSnapshotId = 1;
 
 /** The artwork group of the off-screen export canvas, without the editor's own chrome. */
 export function serializeArtworkSvg(svg: SVGSVGElement | null) {
   const group = svg?.querySelector("[data-editor-export-artwork]");
   return group ? group.innerHTML : "";
+}
+
+/** Serialize one visible canvas layer for an independent mockup placement. */
+export function serializeArtworkLayerSvg(svg: SVGSVGElement | null, layerId: string) {
+  const group = [...(svg?.querySelectorAll<SVGGElement>("[data-editor-artwork-layer-id]") ?? [])]
+    .find((candidate) => candidate.dataset.editorArtworkLayerId === layerId);
+  if (!group) return "";
+  const snapshot = group.cloneNode(true) as SVGGElement;
+  const elements = [snapshot, ...snapshot.querySelectorAll<SVGElement>("*")];
+  const idMap = new Map<string, string>();
+  for (const element of elements) {
+    const id = element.getAttribute("id");
+    if (id) idMap.set(id, `${id}-mockup-${nextArtworkSnapshotId}`);
+  }
+  nextArtworkSnapshotId += 1;
+  for (const element of elements) {
+    for (const name of element.getAttributeNames()) {
+      const value = element.getAttribute(name);
+      if (value === null) continue;
+      const remapped = value.replace(/url\(#([^)]+)\)/g, (reference, id: string) => `url(#${idMap.get(id) ?? id})`)
+        .replace(/^#(.+)$/, (reference, id: string) => `#${idMap.get(id) ?? id}`);
+      if (name === "id" && idMap.has(value)) element.setAttribute(name, idMap.get(value)!);
+      else if (remapped !== value) element.setAttribute(name, remapped);
+    }
+  }
+  return snapshot.outerHTML;
 }
 
 function saveBlob(blob: Blob, fileName: string) {

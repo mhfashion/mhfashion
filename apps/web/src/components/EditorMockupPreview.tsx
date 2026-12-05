@@ -23,24 +23,24 @@ const PANEL_PATHS = {
   "left-sleeve": "M325.6,645.9L437,947.6v36l-8.6,18.9l804.1,6.9l-20.7-46.3l114.9-317.1h-68.6c0,0-108-54.9-144-123.4c0,0-80.6-92.6-202.3-113.1H742.1c0,0-139.8,15.3-258.9,178.3c0,0-46.3,51.4-73.7,54.9L325.6,645.9z",
   "right-sleeve": "M1644.7,645.9l111.4,301.7v36l-8.6,18.9l804.1,6.9L2531,963l114.9-317.1h-68.6c0,0-108-54.9-144-123.4c0,0-80.6-92.6-202.3-113.1h-169.7c0,0-139.8,15.3-258.9,178.3c0,0-46.3,51.4-73.7,54.9L1644.7,645.9z",
 } as const;
-const PANEL_ARTWORK_TRANSFORMS = {
-  "front-body": "translate(152 1395) scale(1.245 1.0125)",
-  "back-body": "translate(1618 1478) scale(1.245 1.36)",
-  "left-sleeve": "translate(325 330) scale(1.15 0.58)",
-  "right-sleeve": "translate(1645 330) scale(1.15 0.58)",
+export const MOCKUP_PANEL_ARTWORK_TRANSFORMS = {
+  "front-body": { x: 152, y: 1395, scaleX: 1.245, scaleY: 1.0125 },
+  "back-body": { x: 1618, y: 1478, scaleX: 1.245, scaleY: 1.36 },
+  "left-sleeve": { x: 325, y: 330, scaleX: 1.15, scaleY: 0.58 },
+  "right-sleeve": { x: 1645, y: 330, scaleX: 1.15, scaleY: 0.58 },
 } as const;
 
 type RotationDrag = { pointerId: number; startX: number; startRotation: number };
 type ShirtFace = "front" | "back";
 export type MockupPanelId = keyof typeof PANEL_PATHS;
-export type MockupArtworkPlacement = { panel: MockupPanelId; offsetX: number; offsetY: number; scale: number; artworkSvg: string };
+export type MockupArtworkBounds = { x: number; y: number; width: number; height: number };
+export type MockupArtworkPlacement = { id: string; layerId: string; panel: MockupPanelId; offsetX: number; offsetY: number; scale: number; bounds: MockupArtworkBounds; artworkSvg: string };
 
-type PlacementPointerHandler = (event: ReactPointerEvent<SVGRectElement>) => void;
+type PlacementPointerHandler = (event: ReactPointerEvent<SVGElement>) => void;
 
-function MockupSvgSurface({ artworkSvg, showGrid, placement, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { artworkSvg?: string; showGrid?: boolean; placement?: MockupArtworkPlacement | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
-  const placedArtworkSvg = placement?.artworkSvg || artworkSvg;
+function MockupSvgSurface({ placements, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { placements: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   return (
-    <svg viewBox="0 0 3000 3500" role="img" aria-label="T-shirt SVG mockup" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+    <svg data-editor-mockup-svg="true" viewBox="0 0 3000 3500" role="img" aria-label="T-shirt SVG mockup" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <image
         href={EDITOR_TSHIRT_MOCKUP_SVG_URL}
         onError={(event) => event.currentTarget.setAttribute("href", EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK)}
@@ -48,7 +48,7 @@ function MockupSvgSurface({ artworkSvg, showGrid, placement, onPlacementPointerD
       />
       <defs>
         {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
-          <clipPath id={`editor-mockup-clip-${panel}`} key={`clip-${panel}`}>
+          <clipPath id={`editor-mockup-clip-${panel}`} key={`clip-${panel}`} clipPathUnits="userSpaceOnUse">
             <path d={PANEL_PATHS[panel]} />
           </clipPath>
         ))}
@@ -57,52 +57,32 @@ function MockupSvgSurface({ artworkSvg, showGrid, placement, onPlacementPointerD
         </pattern>
       </defs>
       {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
-        <g key={`panel-overlay-${panel}`} clipPath={`url(#editor-mockup-clip-${panel})`} pointerEvents="none">
-          {placedArtworkSvg && placement?.panel === panel && (
-            <g transform={`translate(${placement.offsetX} ${placement.offsetY}) scale(${placement.scale}) ${PANEL_ARTWORK_TRANSFORMS[panel]}`}>
-              <rect
-                x="0"
-                y="0"
-                width="1000"
-                height="1200"
-                fill="transparent"
-                pointerEvents="all"
-                data-editor-mockup-artwork-hit="true"
-                onPointerDown={onPlacementPointerDown}
-                onPointerMove={onPlacementPointerMove}
-                onPointerUp={onPlacementPointerUp}
-                onPointerCancel={onPlacementPointerUp}
-                onLostPointerCapture={onPlacementPointerUp}
-              />
-              <g dangerouslySetInnerHTML={{ __html: placedArtworkSvg }} />
-              <rect
-                x="940"
-                y="1140"
-                width="120"
-                height="120"
-                rx="20"
-                fill="#ffffff"
-                fillOpacity="0.9"
-                stroke="#3d84b8"
-                strokeWidth="10"
-                pointerEvents="all"
-                data-editor-mockup-resize-hit="true"
-                aria-label="Resize placed artwork"
-                onPointerDown={onPlacementPointerDown}
-                onPointerMove={onPlacementPointerMove}
-                onPointerUp={onPlacementPointerUp}
-                onPointerCancel={onPlacementPointerUp}
-                onLostPointerCapture={onPlacementPointerUp}
-              />
-            </g>
-          )}
+        <g key={`panel-overlay-${panel}`} clipPath={`url(#editor-mockup-clip-${panel})`}>
+          <path data-editor-mockup-panel-path={panel} d={PANEL_PATHS[panel]} fill="transparent" pointerEvents="none" />
+          {placements.filter((placement) => placement.panel === panel).map((placement) => {
+            const { x, y, width, height } = placement.bounds;
+            const selected = placement.id === selectedPlacementId;
+            const pointerProps = {
+              onPointerDown: onPlacementPointerDown,
+              onPointerMove: onPlacementPointerMove,
+              onPointerUp: onPlacementPointerUp,
+              onPointerCancel: onPlacementPointerUp,
+              onLostPointerCapture: onPlacementPointerUp,
+            };
+            return (
+              <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={`translate(${placement.offsetX} ${placement.offsetY}) scale(${placement.scale}) translate(${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].x} ${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].y}) scale(${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].scaleX} ${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].scaleY})`}>
+                <g data-editor-mockup-artwork-hit="true" data-editor-mockup-placement-id={placement.id} pointerEvents="visiblePainted" {...pointerProps} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />
+                {selected && <rect x={x} y={y} width={width} height={height} fill="none" stroke="#3d84b8" strokeWidth="8" pointerEvents="none" data-editor-mockup-selection="true" />}
+                {selected && <rect x={x + width - 34} y={y + height - 34} width="68" height="68" rx="12" fill="#ffffff" fillOpacity="0.95" stroke="#3d84b8" strokeWidth="8" pointerEvents="all" data-editor-mockup-resize-hit="true" data-editor-mockup-placement-id={placement.id} aria-label="Resize placed artwork" {...pointerProps} />}
+              </g>
+            );
+          })}
           {showGrid && <path d={PANEL_PATHS[panel]} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
         </g>
       ))}
     </svg>
   );
 }
-
 function TShirtFace({ face }: { face: ShirtFace }) {
   const gradientId = `editor-shirt-fabric-${face}`;
   return (
@@ -236,29 +216,28 @@ function GLBGarmentSurface({ rotation, onError }: { rotation: number; onError: (
   return <div ref={hostRef} className="absolute inset-0" data-editor-glb-viewer="true" />;
 }
 
-function ThreeDPreview({ rotation, onModelError, artworkSvg, placement }: { rotation: number; onModelError: () => void; artworkSvg?: string; placement?: MockupArtworkPlacement | null }) {
-  const placedArtworkSvg = placement?.artworkSvg || artworkSvg;
-  const offsetX = (placement?.offsetX ?? 0) * 0.5;
-  const offsetY = (placement?.offsetY ?? 0) * 0.35;
-  const placementScale = placement?.scale ?? 1;
-  const artworkTransform = placement?.panel === "left-sleeve"
-    ? `translate(${70 + offsetX} ${365 + offsetY}) scale(${0.24 * placementScale} ${0.18 * placementScale})`
-    : placement?.panel === "right-sleeve"
-      ? `translate(${690 + offsetX} ${365 + offsetY}) scale(${0.24 * placementScale} ${0.18 * placementScale})`
-      : `translate(${200 + offsetX} ${270 + offsetY}) scale(${0.6 * placementScale} ${0.45 * placementScale})`;
+function ThreeDPreview({ rotation, onModelError, placements }: { rotation: number; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
       <GLBGarmentSurface rotation={rotation} onError={onModelError} />
-      {placedArtworkSvg && placement && (
+      {placements.length > 0 && (
         <svg viewBox="0 0 1000 1200" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" style={{ transform: `rotateY(${rotation}deg)`, transformOrigin: "center" }}>
-          <g transform={artworkTransform} dangerouslySetInnerHTML={{ __html: placedArtworkSvg }} />
+          {placements.map((placement) => {
+            const offsetX = placement.offsetX * 0.5;
+            const offsetY = placement.offsetY * 0.35;
+            const sleeve = placement.panel === "left-sleeve" || placement.panel === "right-sleeve";
+            const x = placement.panel === "left-sleeve" ? 70 : placement.panel === "right-sleeve" ? 690 : 200;
+            const y = sleeve ? 365 : 270;
+            const sx = (sleeve ? 0.24 : 0.6) * placement.scale;
+            const sy = (sleeve ? 0.18 : 0.45) * placement.scale;
+            return <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={`translate(${x + offsetX} ${y + offsetY}) scale(${sx} ${sy})`} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />;
+          })}
         </svg>
       )}
     </div>
   );
 }
-
-export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid = false, placement = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; artworkSvg?: string; showGrid?: boolean; placement?: MockupArtworkPlacement | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
+export default function EditorMockupPreview({ mode = "2d", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
   const [rotation, setRotation] = useState(18);
   const [modelFailed, setModelFailed] = useState(false);
@@ -294,7 +273,7 @@ export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid 
         <div className="relative aspect-[5/6] w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" data-editor-mockup-view={show3D ? "3d" : "svg"}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
-              <ThreeDPreview rotation={rotation} onModelError={handleModelError} artworkSvg={artworkSvg} placement={placement} />
+              <ThreeDPreview rotation={rotation} onModelError={handleModelError} placements={placements} />
             </div>
           ) : show3D ? (
             <div className="absolute inset-2 flex items-center justify-center [perspective:900px]" data-editor-mockup-interactive="true">
@@ -304,7 +283,7 @@ export default function EditorMockupPreview({ mode = "2d", artworkSvg, showGrid 
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface artworkSvg={artworkSvg} showGrid={showGrid} placement={placement} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} /></div>
           )}
         </div>
       </div>
