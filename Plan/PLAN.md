@@ -4051,7 +4051,7 @@ Checked item by item in the source.
 | Brush | per-tool options box: preset chips painted as rows of dabs, nib (tip, size, angle, roundness), paint (opacity, flow, spacing, smoothing), edge (softness, feather), shape dynamics (size, opacity, angle and roundness jitter, scatter, fade-out), dab blend, reset; strokes smoothed as drawn |
 | Gradients | five types, up to eight stops, presets, on-canvas axis, thumbnails |
 | Images | client-side compression (2 MB, 2000 px), nine photo-adjustment groups, non-destructive values, masks |
-| Mockups | Front and Back boxes with connectors, artwork mirror clipped to the print area, independent overlay transforms, shared 3500 px tier |
+| Mockups | The Canvas, SVG Mockup and 3D Mockup preview cards use matching 5:6 framing and workspace width. Canvas layers can be placed as independent artwork snapshots on named Front/Back/sleeve print paths, clipped to each path, then moved/resized without changing the source Canvas; 3D projection is still approximate. Placements remain transient and outside layer-only undo/draft. Equal-size Front/Back display framing is a separate contract; per-side maximum-size limits are pending owner values. |
 | Header Bar 2 | eight selection boxes (Product, Print Method, Fabric Type, Knit Structure, MH Cuttings, GSM, Color, Size), live price; Save and Buy disabled |
 | Edit sidebar | Designs, Elements, Photos, Patterns, Text, Uploads, Image Create; rail stays visible; additions land in the Layers box; Photos and Patterns are placeholders and code-made until their R2 libraries exist (E10) |
 | Browser draft | the layers are written to `localStorage` (`mh-fashion-design-draft-v1`) 400 ms after a change; `/create` restores them on load and says "Restored the design from your last visit"; a design-editable product page renders that draft too |
@@ -4078,6 +4078,8 @@ Each of these was a real defect once. Keep them when changing the editor.
 9. Print geometry (4500 × 5400 px, `unitsPerCm`, layer records) is a contract with the press.
 10. The shared header's language and currency pills always show the active option.
 11. A new text effect kind needs a default in `effectSample` and `EffectTile`, or its tile paints empty; the renderer and the bounds share `editorTextEffects` and `editorTextPaintPadding`, so a new kind must extend the padding too.
+12. Front and Back Mockup display boxes must have equal visible dimensions; this is independent of the actual garment print-path geometry, which must not be distorted to make the boxes look equal.
+13. Do not use one shared Front/Back artwork-size ceiling. Only one side may use the larger-size allowance at a time, while the other stays within the lower allowance. The example ranges 3000–3500 px and 1000–1500 px are provisional only; exact values, what dimension the pixel limit measures, and which side receives the larger limit await the owner's decision.
 
 ### II.4 Verified gaps
 
@@ -4088,6 +4090,8 @@ What the code does not do, with the evidence.
 | No Save, and no design outside the browser | Save and Buy are `disabled` in `EditorHeaderBar2`. The browser draft is restored on load (`readDesignDraftSnapshot` in `lib/design-draft.ts`), but nothing reaches a database, `clearDesignDraft` is never called, and `/create` ignores the `?product=` it is given. Waiting on decision D1 |
 | No design hand-off to an order | the editor never writes a design; the admin order record is built from the demo store, not from `/create` |
 | Undo is layer-only | `undoStack`/`redoStack` hold `EditorArtworkLayer[][]`; viewport zoom/pan, the mockup overlay transforms and the opacity/fill sliders are outside it, so those changes cannot be undone |
+| Front/Back display-size parity is not tracked separately | the 2026-12-04 change aligns the Canvas, SVG Mockup and 3D Mockup preview cards at 5:6 and matching workspace width; this does not by itself verify that Front and Back display boxes are equal in visible size. Keep their display boxes equal without changing the underlying print paths, and verify the current view before marking this contract done |
+| Per-side Mockup maximum sizes need owner values | the previous shared 3500 px tier is superseded. The owner requires only one of Front/Back to use the larger size while the other remains smaller; 3000–3500 px and 1000–1500 px were examples, not approved limits. Exact values, the dimension being measured and which side gets the larger allowance are pending, so do not invent or enforce numeric caps yet |
 | Every layer can be deleted | `deleteEditorLayer` filters the list without a floor, so deleting the last layer leaves an empty design. Add layer recovers it, and since 2026-11-22 a stroke on the empty design says "Add a layer before drawing." (it used to return silently). Owner decision still needed: keep one layer, or leave it deletable |
 | Arch and Wave do not bend text | `editorTextPresetMatrix` returns one shear matrix for the whole text block (6° for Arch, 4° for Wave); no glyph follows a curve. The `circle` option is no longer offered and survives only as a legacy stored value |
 | No Myanmar font until the bucket is filled | the picker reads `fonts/manifest.json` from R2 and falls back to the eight system fonts, but the shop has not uploaded a manifest yet, so today's list is still Inter, Arial, Georgia, Impact, Courier New, Trebuchet MS, Verdana and Times New Roman |
@@ -4137,6 +4141,7 @@ the owner approves an item before it starts.
 | E21 | Tool adjustments, polish | numeric entry, reset, shortcuts, eyedropper (**done 2026-11-26**), richer Pen and Shape boxes, phone layout | `EditorAdjustmentsPanel`, `EditorToolsBar`, `EditorCanvas` | medium |
 | E22 | Adjustments panel: complete, compact and beautiful | the panel has no numeric position or size, no align, flip or rotate, no colour system, and every label is 9 to 10 px | `EditorAdjustmentsPanel`, `EditorPhotoAdjustments`, `EditorToolsBar`, shared controls | large |
 | E23 | Design areas per mockup | align, snap and the outside-the-area warning need to know where artwork may go | admin, mockup `meta.json`, `EditorCanvas`, `lib/print-quality.ts` | medium |
+| E24 | Front/Back Mockup parity and mutually exclusive size caps | keep the Front and Back display boxes the same visible size without distorting their real print paths; allow the larger artwork-size limit on only one side while the other stays lower. The 3000–3500 px / 1000–1500 px examples are provisional; exact values, measured dimension and side assignment await the owner | `EditorMockupPreview`, `EditorCanvas`, mockup `meta.json`, tests | medium — owner input required before numeric enforcement |
 
 #### II.5.1 Order of work  *(set 2026-11-23)*
 
@@ -4145,11 +4150,11 @@ the owner approves an item before it starts.
 | 0 — ready now | E22 visual mock-up for the owner; E17 read-only service for fonts and the `outline` field; E21 items that do not need new controls; E2 real-device pass; the E12 notice logic and the "which selections are missing" function (Buy stays disabled) | nothing |
 | 1 — accounts | E1 (a) to (c): `0008` migration, Save, My designs, private photos; admin writes and the issues panel of the asset service | Supabase Auth and a server-side admin check |
 | 2 — payment | E1 (d) and (e): Buy, the E12 gate live, the order snapshot, the press bundle from the snapshot | the payment and order work |
-| 3 — owner inputs | E23 design areas, then E4 and E6; the font shelf with licences (E17); brush tips (E20); the Hoodie data (E9) | the inputs listed below |
+| 3 — owner inputs | E23 design areas, then E24 Front/Back parity and size rules once the owner supplies exact values, then E4 and E6; the font shelf with licences (E17); brush tips (E20); the Hoodie data (E9) | the inputs listed below |
 | 4 — polish | E22 build, E21, E19 (bend), E18 (effects), E20 (brushes) | E22 shared controls, E17 `outline` files |
 
 Dependencies that decide the order: E19 needs the `outline` font files from E17; E21 reuses the controls E22 builds;
-E9 needs E15; E4 and E6 need E23; E1 (d) needs E12 and payment.
+E9 needs E15; E4 and E6 need E23; E24 needs E23's print-area geometry and the owner's exact size values; E1 (d) needs E12 and payment.
 
 #### E1 — Save and order hand-off
 
@@ -5713,3 +5718,11 @@ Implemented the first Canvas-to-SVG placement workflow. `EditorArtworkLayers` no
 Drop validation now transforms the pointer into the SVG viewBox and uses `isPointInFill` on the named panel path, so the broad rectangular panel approximation no longer accepts an invalid drop. Each artwork snapshot is rendered under the actual selected path's `clipPath`; artwork outside that path is not shown. The 3D preview consumes the same placement list and reflects per-placement offsets/scales, retaining the current GLB projection approximation rather than claiming exact UV mapping.
 
 Focused coverage is in `tests/glb-mockup.test.cjs` for layer-specific snapshots, independent controls, path-based drop checks, panel clipping and 3D synchronization. Validation: the relevant Editor/canvas-shell/mockup slice passes **280/280**; `npx tsc -p apps/web/tsconfig.json --noEmit` and `npm run build --workspace=apps/web` pass. ESLint reports zero errors and two warnings at existing EditorCanvas connector-effect and GLB rotation-ref lines. Chromium confirmed the production Editor and SVG preview render, but a real canvas-to-path drag and placement-resize gesture has not yet been verified; placement geometry on the GLB also awaits authored garment UV regions, so retain these as limitations.
+
+## 2026-12-05 — Front/Back Mockup parity and size limits
+
+The current preview-card change aligns the Canvas, SVG Mockup and 3D Mockup cards at the same 5:6 presentation ratio and workspace width. This card-level match is not proof that separate Front and Back display boxes have equal visible dimensions. The Plan now requires those display boxes to be equal while keeping the actual garment print paths independent and undistorted; verify the current Front/Back presentation before treating that requirement as complete.
+
+The owner also requires a mutually exclusive size rule: only one of Front or Back may use the larger artwork-size allowance at a time, and the other must remain within a lower allowance. The earlier examples of 3000–3500 px versus 1000–1500 px are not final numbers. Exact values, the measured dimension, and which side receives the higher limit remain pending; no numeric cap should be implemented until the owner supplies them. E24 depends on E23's per-mockup print-area geometry.
+
+Canvas-to-SVG placements are already independent, path-clipped snapshots that can be moved and resized without changing the source Canvas. Their transient state remains outside the layer-only undo/draft, and the current 3D projection remains an approximation pending authored garment UV regions.
