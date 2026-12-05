@@ -16,6 +16,12 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-06 — Close SVG and 3D Mockup cards independently
+
+- Added a compact, keyboard-accessible **×** button to each preview card. Pointer-down on either control does not start a card drag.
+- Closing the SVG card leaves an open 3D card visible; closing the 3D card does not affect the SVG card. Neither control changes artwork placements or Canvas layers, and both cards can be reopened through the existing Mockup controls.
+- `node --test tests/glb-mockup.test.cjs` passes 18/18; TypeScript and the production build pass; `git diff --check` is clean. ESLint reports 0 errors and 3 warnings (the existing connector effect and two GLB preview ref accesses, all outside this change). A production Chromium smoke on the reconciled build verified that each card closes/reopens independently while the other remains open. Physical-phone testing was not performed.
+
 ### 2026-12-06 — Keep SVG Mockup artwork visible beyond the Print Area
 
 - The owner clarified that artwork in the 2D SVG Mockup must appear above the garment SVG and remain visible when it crosses the Print Area. The named SVG paths still validate initial drop acceptance, but they must not clip or hide placed artwork.
@@ -3120,12 +3126,8 @@ Added focused regression coverage for the shared outer width and 5:6 3D preview 
 
 Added `apps/web/src/lib/glb-surface-contract.ts` as the shared registration layer between SVG Mockup placements and the GLB decal renderer. The renderer now uses the same SVG placement frame as the 2D Mockup and maps each placement through a named region containing source bounds, normalized GLB surface centre/span, depth and yaw. Artwork width/height now come from the actual placement frame instead of panel-specific hard-coded dimensions, while rotation remains synchronized with the SVG placement.
 
-<<<<<<< HEAD
 This is a compatibility contract for the current one-mesh GLB, whose authored UV/`PRINT_AREA` metadata is still absent. It enables future arbitrary SVG paths by registering regions or loading equivalent GLB metadata, but it does not claim that the current asset can infer exact path-to-surface mapping automatically. The focused GLB regression tests pass, and the merged app passes TypeScript and the production build.
-=======
-This is a compatibility contract for the current one-mesh GLB, whose authored UV/`PRINT_AREA` metadata is still absent. It enables future arbitrary SVG paths by registering regions or loading equivalent GLB metadata, but it does not claim that the current asset can infer exact path-to-surface mapping automatically. Validation is limited to the focused static GLB regression suite because this sparse checkout has no installed `node_modules` for TypeScript/build execution.
 
 ## 2026-12-06 — GLB decal attachment rotation fix
 
 The mesh-attached artwork path had a parent/world-space mismatch: rebuilding placements while the GLB was already rotated caused `DecalGeometry` to bake the current world rotation into vertices and then receive the same rotation again from its garment parent. The rebuild now temporarily clears the garment Y rotation, updates the mesh world matrix, creates the decal geometry, and restores the saved rotation before rendering. This keeps the decal geometry in garment-local coordinates and attached through subsequent model rotations.
->>>>>>> 0c44a5a (Keep GLB artwork decals attached during rotation)

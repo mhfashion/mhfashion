@@ -1,6 +1,6 @@
 "use client";
 
-import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
@@ -3590,6 +3590,21 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 />
                 <button
                   type="button"
+                  data-editor-mockup-close="svg"
+                  data-editor-mockup-interactive="true"
+                  aria-label="Close SVG mockup"
+                  title="Close SVG mockup"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => {
+                    setMockupMenuOpen(false);
+                    setMockupOpen(false);
+                  }}
+                  className="absolute right-1.5 top-1.5 z-40 flex h-6 w-6 items-center justify-center rounded-full bg-bg-surface/90 text-text-secondary shadow-sm ring-1 ring-border/70 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
                   aria-label="Mockup options"
                   aria-haspopup="menu"
                   aria-expanded={mockupMenuOpen}
@@ -3637,7 +3652,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 )}
               </section>
             )}
-            {mockupOpen && mockup3DOpen && (
+            {mockup3DOpen && (
               <section
                 ref={mockup3DNodeRef}
                 aria-label="3D mockup preview"
@@ -3650,6 +3665,18 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
                 <EditorMockupPreview mode="3d" placements={mockupArtworkPlacements} />
+                <button
+                  type="button"
+                  data-editor-mockup-close="3d"
+                  data-editor-mockup-interactive="true"
+                  aria-label="Close 3D mockup"
+                  title="Close 3D mockup"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => setMockup3DOpen(false)}
+                  className="absolute right-1.5 top-1.5 z-40 flex h-6 w-6 items-center justify-center rounded-full bg-bg-surface/90 text-text-secondary shadow-sm ring-1 ring-border/70 outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-accent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
               </section>
             )}
           </div>

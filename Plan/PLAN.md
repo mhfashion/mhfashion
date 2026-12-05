@@ -5782,3 +5782,11 @@ The current GLB still does not embed these regions or authored UV/`PRINT_AREA` m
 ## 2026-12-06 — GLB decal attachment rotation fix
 
 Fixed a coordinate-space defect in the mesh-attached artwork path. `DecalGeometry` emits vertices in the mesh's current world space, while the decal group is intentionally parented to the rotating garment. Decals are now generated while the garment parent is temporarily unrotated and then the existing garment rotation is restored, preventing placement updates at a non-zero model rotation from baking the rotation twice and making artwork appear detached.
+
+### E25 follow-up — independently close the SVG and 3D Mockup cards (2026-12-06)
+
+The owner requested a small **×** control to close each of the SVG Mockup and 3D Mockup cards. Add one compact, accessible close button to each card. The controls must stop the card's drag gesture; closing either card hides only that card, leaves the other card's visibility independent, and preserves all placements and the original Canvas artwork. Reopening continues to use the existing Editor Mockup controls. No placement picker or other Mockup redesign is requested.
+
+Acceptance: each visible card has a keyboard-focusable close button with a descriptive accessible name; activating it hides that card without moving/deleting artwork or closing the other card; SVG and 3D can be reopened through their existing controls; tests cover the two independent close states.
+
+Implementation and validation: both cards have labeled **×** buttons whose pointer-down events do not initiate card dragging. The 3D card's visibility is independent of the SVG card, and the existing SVG and Mockup options menus reopen them. `tests/glb-mockup.test.cjs` passes 18/18; TypeScript and the production build pass; `git diff --check` is clean. Focused ESLint has 0 errors and 3 warnings: the existing Mockup connector effect and two GLB preview ref-access warnings, all outside this change. A production Chromium smoke on the reconciled build verified closing/reopening each card independently, including leaving the other card visible. Physical-phone testing was not performed.

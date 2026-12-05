@@ -75,6 +75,17 @@ test("Mockup options do not add a separate placed-artwork picker", () => {
   assert.doesNotMatch(canvas, /data-editor-mockup-placement-list|Placed artwork/);
 });
 
+test("SVG and 3D Mockup cards have independent close controls", () => {
+  assert.match(canvas, /data-editor-mockup-close="svg"/);
+  assert.match(canvas, /aria-label="Close SVG mockup"/);
+  assert.match(canvas, /setMockupOpen\(false\)/);
+  assert.match(canvas, /data-editor-mockup-close="3d"/);
+  assert.match(canvas, /aria-label="Close 3D mockup"/);
+  assert.match(canvas, /setMockup3DOpen\(false\)/);
+  assert.match(canvas, /\{mockup3DOpen && \(\s*<section[\s\S]*?aria-label="3D mockup preview"/);
+  assert.match(canvas, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}[\s\S]*?data-editor-mockup-close=/);
+});
+
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
   assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);

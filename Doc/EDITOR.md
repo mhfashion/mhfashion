@@ -264,6 +264,9 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   the Print Area; the actual path decides where a Canvas drop is accepted but does not clip placed pixels.
   Click or drag the visible off-path artwork to select it and move it back. No separate **Placed artwork**
   picker is shown. The Canvas source remains unchanged.
+- Each SVG and 3D Mockup card has a small, accessible **×** close button. Closing one hides only that card;
+  the other card can remain open, and all artwork placements and Canvas layers are preserved. Reopen the SVG
+  from the workspace's `Add Mockup` control and reopen the 3D card from the SVG Mockup options menu.
 
 ## 13. Header bar
 
