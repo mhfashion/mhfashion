@@ -16,6 +16,14 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-06 — SVG Mockup placement lifecycle and effective Print Area
+
+- Canvas artwork dropped onto the SVG Mockup now creates an independent placement snapshot while restoring the source layer's original Canvas offset. The placement's transformed bounds and serialized layer transform use that same original offset, keeping the artwork aligned after draft save/restore.
+- The Mockup options menu now offers **Delete placement** for the selected SVG instance. Deletion records the existing placement history snapshot and leaves the Canvas source layer and neighboring placements intact.
+- Verified the four SVG panel paths against the actual `front-body`, `back-body`, `left-sleeve` and `right-sleeve` path data in the supplied SVG. Their exact geometries govern hit-testing and artwork clipping; unclipped selection/transform controls continue to support off-path recovery. No provisional Front/Back pixel cap was added.
+- Regression tests cover source offset retention, snapshot transform consistency, placement-only deletion, source path equality, actual path hit-testing, clipping and recovery. `tests/glb-mockup.test.cjs` passes 12/12 and `tests/product-mockup.test.cjs` passes 14/14; TypeScript and `npm run build --workspace=apps/web` pass. Focused ESLint reports zero errors and two existing warnings in Editor effects/refs. Production Chromium smokes confirm a path-valid drop creates a placement without changing the source Canvas bounds, placement deletion preserves that source and removes the SVG instance, and an outside-path drop creates no placement.
+- The broad `node --test tests/*.test.cjs` run reports 1,049 pass, 3 fail, 1 skipped (1,053 total). The three failures are unrelated existing assertions: `tests/editor-designs.test.cjs` expects a retired Designs module, `tests/env-example.test.cjs` still expects `ADMIN_API_TOKEN`, and `tests/repo-layout.test.cjs` rejects the tracked root `editor/` directory. `tests/editor-touch.cjs` stops at its existing Phone Edit-toggle size assertion (42 px actual vs 44 px expected), before reaching its later editor interactions. Physical-phone validation remains unverified.
+
 ### 2026-12-05 — Place and transform individual canvas layers on the SVG mockup
 
 - The canvas export renderer now tags each artwork layer, allowing a canvas drag to snapshot each moved layer separately instead of copying the composite design. Every placed layer has its own SVG mockup placement record, selection outline, move gesture and resize handle.

@@ -75,11 +75,17 @@ export function serializeArtworkSvg(svg: SVGSVGElement | null) {
 }
 
 /** Serialize one visible canvas layer for an independent mockup placement. */
-export function serializeArtworkLayerSvg(svg: SVGSVGElement | null, layerId: string) {
+export function serializeArtworkLayerSvg(svg: SVGSVGElement | null, layerId: string, sourceOffset?: { x: number; y: number }) {
   const group = [...(svg?.querySelectorAll<SVGGElement>("[data-editor-artwork-layer-id]") ?? [])]
     .find((candidate) => candidate.dataset.editorArtworkLayerId === layerId);
   if (!group) return "";
   const snapshot = group.cloneNode(true) as SVGGElement;
+  if (sourceOffset) {
+    const transform = snapshot.getAttribute("transform");
+    if (transform) {
+      snapshot.setAttribute("transform", transform.replace(/^translate\([^\s)]+\s+[^\s)]+\)/, `translate(${sourceOffset.x} ${sourceOffset.y})`));
+    }
+  }
   const elements = [snapshot, ...snapshot.querySelectorAll<SVGElement>("*")];
   const idMap = new Map<string, string>();
   for (const element of elements) {

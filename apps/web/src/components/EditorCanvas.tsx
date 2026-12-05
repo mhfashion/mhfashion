@@ -1,6 +1,6 @@
 "use client";
 
-import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw } from "lucide-react";
+import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
@@ -1831,11 +1831,11 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     return screenPoint.matrixTransform(matrix.inverse());
   }
 
-  function transformedMockupBounds(layer: EditorArtworkLayer) {
+  function transformedMockupBounds(layer: EditorArtworkLayer, sourceOffset?: Point) {
     const bounds = layerCanvasBounds(layer);
     if (!bounds) return null;
     const origin = canvasLayerOrigins[layer.id] ?? { x: 500, y: 600 };
-    const offset = canvasLayerTransforms[layer.id] ?? { x: 0, y: 0 };
+    const offset = sourceOffset ?? canvasLayerTransforms[layer.id] ?? { x: 0, y: 0 };
     const scale = canvasLayerScales[layer.id] ?? { x: 1, y: 1 };
     const rotation = (canvasLayerRotations[layer.id] ?? 0) * Math.PI / 180;
     const corners = [
@@ -1858,7 +1858,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
   }
 
-  function mockupPlacementAtPointer(clientX: number, clientY: number, layerId: string): Omit<MockupArtworkPlacement, "id"> | null {
+  function mockupPlacementAtPointer(clientX: number, clientY: number, layerId: string, sourceOffset: Point): Omit<MockupArtworkPlacement, "id"> | null {
     const svg = mockupNodeRef.current?.querySelector<SVGSVGElement>("[data-editor-mockup-svg]");
     const point = mockupPointAtPointer(clientX, clientY);
     if (!svg || !point) return null;
@@ -1867,8 +1867,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       return !!path?.isPointInFill(point);
     });
     const layer = layers.find((item) => item.id === layerId);
-    const artworkSvg = serializeArtworkLayerSvg(exportSvgRef.current, layerId);
-    const bounds = layer ? transformedMockupBounds(layer) : null;
+    const artworkSvg = serializeArtworkLayerSvg(exportSvgRef.current, layerId, sourceOffset);
+    const bounds = layer ? transformedMockupBounds(layer, sourceOffset) : null;
     if (!panel || !artworkSvg || !bounds || bounds.width <= 0 || bounds.height <= 0) return null;
     const transform = MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
     const centerX = transform.x + (bounds.x + bounds.width / 2) * transform.scaleX;
@@ -1890,17 +1890,27 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     if (drag?.pointerId !== event.pointerId) return;
     if (mockupOpen) {
       const placements = Object.keys(drag.origin).flatMap((layerId) => {
-        const placement = mockupPlacementAtPointer(event.clientX, event.clientY, layerId);
+        const placement = mockupPlacementAtPointer(event.clientX, event.clientY, layerId, drag.origin[layerId]);
         return placement ? [{ ...placement, id: `mockup-placement-${nextMockupPlacementIdRef.current++}` }] : [];
       });
       if (placements.length) {
         rememberLayerSnapshot();
         setMockupArtworkPlacements((current) => [...current, ...placements]);
         setSelectedMockupPlacementId(placements[placements.length - 1].id);
+        setCanvasLayerTransforms((current) => ({ ...current, ...drag.origin }));
         setToolNotice(placements.length === 1 ? `Layer placed on ${placements[0].panel}` : `${placements.length} layers placed on the mockup`);
       }
     }
     canvasArtworkDragRef.current = null;
+  }
+
+  function deleteSelectedMockupPlacement() {
+    if (!selectedMockupPlacementId) return;
+    rememberLayerSnapshot();
+    setMockupArtworkPlacements((current) => current.filter((placement) => placement.id !== selectedMockupPlacementId));
+    setSelectedMockupPlacementId(null);
+    setMockupMenuOpen(false);
+    setToolNotice("Mockup placement removed; Canvas artwork is unchanged");
   }
 
   function startMockupPlacementMove(event: ReactPointerEvent<SVGElement>) {
@@ -3599,6 +3609,18 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                     onPointerDown={(event) => event.stopPropagation()}
                     className="absolute right-0 top-1/2 z-40 mt-1 min-w-28 translate-x-full -translate-y-1/2 rounded border border-border bg-bg-surface p-0.5 shadow-lg"
                   >
+                    {selectedMockupPlacementId && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-editor-mockup-delete="true"
+                        onClick={deleteSelectedMockupPlacement}
+                        className="flex h-8 w-full items-center gap-1 rounded px-1.5 text-left text-[10px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        <Trash2 size={11} aria-hidden="true" />
+                        <span>Delete placement</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       role="menuitem"

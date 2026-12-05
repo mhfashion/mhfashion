@@ -248,15 +248,21 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
 - The print canvas remains the default view. `Add Mockup` opens the SVG preview; the adjacent green-dot
   options menu offers `Add Mockup` for the 3D preview. The current garment SVG defines `front-body`,
   `back-body`, `left-sleeve` and `right-sleeve` print paths.
-- Dragging one or more canvas layers onto a named path creates a separate artwork snapshot and placement
-  for each dragged layer. A later canvas edit does not replace that placed snapshot.
-- A drop is accepted only when its pointer is inside the actual SVG path geometry, not merely inside a
-  rectangular approximation. Each placed layer has its own move target, selection outline and resize
-  handle; moving or resizing one record leaves the others unchanged.
+- Dragging one or more Canvas layers onto a named SVG path creates a separate artwork snapshot and
+  placement for each accepted layer. The source Canvas layer returns to the exact offset where its drag
+  began; its content, visibility, scale and rotation are not changed by creating the mockup instance.
+  A later Canvas edit does not replace the placed snapshot.
+- A drop is accepted only when its pointer is inside the actual source SVG path geometry, not merely inside
+  a rectangular approximation. The four `PANEL_PATHS` used for hit-testing and clipping match the `d`
+  values of `front-body`, `back-body`, `left-sleeve` and `right-sleeve` in
+  `public/editor/mockups/2d/tshirtpatten.svg`.
+- Each placed layer has its own move target, eight resize handles and rotate control. Selecting a placement
+  and using **Mockup options → Delete placement** removes only that SVG instance; the Canvas source and
+  neighboring placements remain. Placement changes participate in Undo/Redo and the working design
+  draft. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
 - Artwork is rendered under that panel's SVG `clipPath`, so every pixel outside the selected print path is
-  hidden. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
-- Mockup placements are transient editor-view state: they are not part of the canvas layer draft, undo/redo
-  history or saved-design payload.
+  hidden. The transparent hit targets and transform controls are outside the clipping groups, so a placed
+  layer can be selected and pulled back when it is moved beyond the Print Area.
 
 ## 13. Header bar
 

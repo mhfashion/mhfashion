@@ -43,10 +43,30 @@ test("canvas drops create a separate snapshot and placement for each dragged lay
   const layers = readFileSync(path.join(root, "apps/web/src/components/EditorArtworkLayers.tsx"), "utf8");
   const exporter = readFileSync(path.join(root, "apps/web/src/lib/design-export.ts"), "utf8");
   assert.match(layers, /data-editor-artwork-layer-id=\{layer\.id\}/);
-  assert.match(exporter, /serializeArtworkLayerSvg\(svg: SVGSVGElement \| null, layerId: string\)/);
+  assert.match(exporter, /serializeArtworkLayerSvg\(svg: SVGSVGElement \| null, layerId: string, sourceOffset\?/);
   assert.match(canvas, /Object\.keys\(drag\.origin\)\.flatMap\(\(layerId\) =>/);
-  assert.match(canvas, /serializeArtworkLayerSvg\(exportSvgRef\.current, layerId\)/);
+  assert.match(canvas, /serializeArtworkLayerSvg\(exportSvgRef\.current, layerId, sourceOffset\)/);
   assert.match(canvas, /setMockupArtworkPlacements\(\(current\) => \[\.\.\.current, \.\.\.placements\]\)/);
+});
+
+test("a successful SVG drop preserves the source Canvas offset and snapshots its original transform", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  const exporter = readFileSync(path.join(root, "apps/web/src/lib/design-export.ts"), "utf8");
+  assert.match(canvas, /mockupPlacementAtPointer\(event\.clientX, event\.clientY, layerId, drag\.origin\[layerId\]\)/);
+  assert.match(canvas, /serializeArtworkLayerSvg\(exportSvgRef\.current, layerId, sourceOffset\)/);
+  assert.match(canvas, /transformedMockupBounds\(layer, sourceOffset\)/);
+  assert.match(canvas, /setCanvasLayerTransforms\(\(current\) => \(\{ \.\.\.current, \.\.\.drag\.origin \}\)\)/);
+  assert.match(exporter, /sourceOffset\?: \{ x: number; y: number \}/);
+  assert.match(exporter, /translate\(\$\{sourceOffset\.x\} \$\{sourceOffset\.y\}\)/);
+});
+
+test("deleting a selected mockup placement leaves its Canvas source and other placements intact", () => {
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  assert.match(canvas, /data-editor-mockup-delete="true"/);
+  assert.match(canvas, /<span>Delete placement<\/span>/);
+  assert.match(canvas, /setMockupArtworkPlacements\(\(current\) => current\.filter\(\(placement\) => placement\.id !== selectedMockupPlacementId\)\)/);
+  assert.match(canvas, /rememberLayerSnapshot\(\);\s*setMockupArtworkPlacements/);
+  assert.doesNotMatch(canvas.match(/function deleteSelectedMockupPlacement\(\) \{([\s\S]*?)\n  \}/)?.[1] ?? "", /deleteEditorLayer|setLayers/);
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
@@ -101,4 +121,21 @@ test("art remains clipped while transparent selection hit targets and transform 
   assert.match(canvas, /clampMockupPlacementOffset\(/);
   assert.match(transform, /3000 - baseCenter\.x/);
   assert.match(transform, /3500 - baseCenter\.y/);
+});
+
+test("the SVG Print Area path data is the drop and artwork-clipping source of truth", () => {
+  const normalize = (value) => value.replace(/\s+/g, "").trim();
+  for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
+    const sourcePath = svg.match(new RegExp(`<path\\b(?=[^>]*\\bid=["']${id}["'])[^>]*\\bd=["']([^"']+)["'][^>]*>`));
+    assert.ok(sourcePath, `source SVG has a path for ${id}`);
+    const sourceD = normalize(sourcePath[1]);
+    const overlayD = component.match(new RegExp(`\\\"${id}\\\": \\\"([^\\\"]+)\\\"`));
+    assert.ok(overlayD, `preview defines the print path for ${id}`);
+    assert.equal(normalize(overlayD[1]), sourceD, `${id} preview path exactly matches the source SVG`);
+  }
+  assert.match(component, /<clipPath id=\{`editor-mockup-clip-\$\{panel\}`\}[^>]*>[\s\S]*?<path d=\{PANEL_PATHS\[panel\]\}/);
+  assert.match(component, /clipPath=\{`url\(#editor-mockup-clip-\$\{panel\}\)`\}/);
+  assert.match(component, /data-editor-mockup-panel-path=\{panel\} d=\{PANEL_PATHS\[panel\]\}/);
+  const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+  assert.match(canvas, /path\?\.isPointInFill\(point\)/);
 });
