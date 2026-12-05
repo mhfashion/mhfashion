@@ -92,18 +92,14 @@ function MockupSvgSurface({ placements, showGrid, selectedPlacementId, onPlaceme
         x="0" y="0" width="3000" height="3500" preserveAspectRatio="xMidYMid meet"
       />
       <defs>
-        {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
-          <clipPath id={`editor-mockup-clip-${panel}`} key={`clip-${panel}`} clipPathUnits="userSpaceOnUse">
-            <path d={PANEL_PATHS[panel]} />
-          </clipPath>
-        ))}
         <pattern id="editor-mockup-grid" width="300" height="350" patternUnits="userSpaceOnUse">
           <path d="M 300 0 L 0 0 0 350" fill="none" stroke="#3d84b8" strokeOpacity="0.48" strokeWidth="8" />
         </pattern>
       </defs>
       {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
-        <g key={`panel-overlay-${panel}`} clipPath={`url(#editor-mockup-clip-${panel})`}>
+        <g key={`panel-overlay-${panel}`}>
           <path data-editor-mockup-panel-path={panel} d={PANEL_PATHS[panel]} fill="transparent" pointerEvents="none" />
+          {showGrid && <path d={PANEL_PATHS[panel]} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
           {placements.filter((placement) => placement.panel === panel).map((placement) => {
             return (
               <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={mockupPlacementOuterTransform(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel])}>
@@ -111,7 +107,6 @@ function MockupSvgSurface({ placements, showGrid, selectedPlacementId, onPlaceme
               </g>
             );
           })}
-          {showGrid && <path d={PANEL_PATHS[panel]} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
         </g>
       ))}
       {placements.map((placement) => {

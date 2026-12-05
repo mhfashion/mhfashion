@@ -16,6 +16,12 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-06 — Keep SVG Mockup artwork visible beyond the Print Area
+
+- The owner clarified that artwork in the 2D SVG Mockup must appear above the garment SVG and remain visible when it crosses the Print Area. The named SVG paths still validate initial drop acceptance, but they must not clip or hide placed artwork.
+- The previously added **Placed artwork** picker was not wanted and is removed. Recovery is direct: keep the artwork visible and select/drag it on the SVG itself.
+- Regression evidence: focused SVG/product tests pass 30/30; TypeScript and the production build pass; `git diff --check` is clean. Focused ESLint reports zero errors and three warnings in an adjacent effect and 3D preview refs, outside this correction. No browser interaction or physical-phone test was performed for this correction.
+
 ### 2026-12-06 — Mesh-attached GLB artwork projection
 
 - The 3D preview now receives the same independent per-layer placement snapshots as the SVG Mockup and creates a Three.js `DecalGeometry` for each artwork layer against the loaded GLB mesh.
@@ -27,10 +33,9 @@ This file consolidates the website work log, code audit, Guide content maintenan
 
 - Canvas artwork dropped onto the SVG Mockup now creates an independent placement snapshot while restoring the source layer's original Canvas offset. The placement's transformed bounds and serialized layer transform use that same original offset, keeping the artwork aligned after draft save/restore.
 - The Mockup options menu now offers **Delete placement** for the selected SVG instance. Deletion records the existing placement history snapshot and leaves the Canvas source layer and neighboring placements intact.
-- Verified the four SVG panel paths against the actual `front-body`, `back-body`, `left-sleeve` and `right-sleeve` path data in the supplied SVG. Their exact geometries govern hit-testing and artwork clipping; unclipped selection/transform controls continue to support off-path recovery. No provisional Front/Back pixel cap was added.
-- Regression tests cover source offset retention, snapshot transform consistency, placement-only deletion, source path equality, actual path hit-testing, clipping and recovery. `tests/glb-mockup.test.cjs` passes 12/12 and `tests/product-mockup.test.cjs` passes 14/14; TypeScript and `npm run build --workspace=apps/web` pass. Focused ESLint reports zero errors and two existing warnings in Editor effects/refs. Production Chromium smokes confirm a path-valid drop creates a placement without changing the source Canvas bounds, placement deletion preserves that source and removes the SVG instance, and an outside-path drop creates no placement.
+- Verified the four SVG panel paths against the actual `front-body`, `back-body`, `left-sleeve` and `right-sleeve` path data in the supplied SVG. Their exact geometries govern hit-testing; the initial implementation also clipped artwork, which the owner later replaced with the visible-overlay behavior above. No provisional Front/Back pixel cap was added.
+- Initial regression tests covered source offset retention, snapshot transform consistency, placement-only deletion, source path equality and actual path hit-testing. Production Chromium smokes confirmed a path-valid drop creates a placement without changing the source Canvas bounds, placement deletion preserves that source and removes the SVG instance, and an outside-path drop creates no placement. Clipping tests from that initial implementation are superseded.
 - The broad `node --test tests/*.test.cjs` run reports 1,049 pass, 3 fail, 1 skipped (1,053 total). The three failures are unrelated existing assertions: `tests/editor-designs.test.cjs` expects a retired Designs module, `tests/env-example.test.cjs` still expects `ADMIN_API_TOKEN`, and `tests/repo-layout.test.cjs` rejects the tracked root `editor/` directory. `tests/editor-touch.cjs` stops at its existing Phone Edit-toggle size assertion (42 px actual vs 44 px expected), before reaching its later editor interactions. Physical-phone validation remains unverified.
-- Follow-up recovery fix (2026-12-06): Mockup options now list every placement by source-layer name and panel, so artwork fully clipped outside the path can be reselected and its transform controls restored. The list is scrollable, keyboard focusable, and uses 44px touch rows on phone layouts. `tests/glb-mockup.test.cjs` passes 13/13 and `tests/product-mockup.test.cjs` passes 14/14; TypeScript and the production build pass. Focused ESLint has zero errors and one existing effect warning. Physical-phone and full browser-interaction recovery checks remain unverified.
 
 ### 2026-12-05 — Place and transform individual canvas layers on the SVG mockup
 
@@ -3111,10 +3116,8 @@ The 3D Mockup workspace node now uses the same responsive width as the Print Can
 The GLB camera fit is now aspect-aware. It considers both vertical and horizontal field-of-view for the portrait 5:6 viewport and re-fits after resize, so the enlarged garment remains inside the canvas while rotating instead of becoming cropped on the sides, top, or bottom. The 2D SVG preview remains square because the request specifically aligns the 3D Mockup to the Print Canvas.
 
 Added focused regression coverage for the shared outer width and 5:6 3D preview ratio.
-
-
 ## 2026-12-06 — SVG-to-GLB surface projection contract
 
 Added `apps/web/src/lib/glb-surface-contract.ts` as the shared registration layer between SVG Mockup placements and the GLB decal renderer. The renderer now uses the same SVG placement frame as the 2D Mockup and maps each placement through a named region containing source bounds, normalized GLB surface centre/span, depth and yaw. Artwork width/height now come from the actual placement frame instead of panel-specific hard-coded dimensions, while rotation remains synchronized with the SVG placement.
 
-This is a compatibility contract for the current one-mesh GLB, whose authored UV/`PRINT_AREA` metadata is still absent. It enables future arbitrary SVG paths by registering regions or loading equivalent GLB metadata, but it does not claim that the current asset can infer exact path-to-surface mapping automatically. Validation is limited to the focused static GLB regression suite because this sparse checkout has no installed `node_modules` for TypeScript/build execution.
+This is a compatibility contract for the current one-mesh GLB, whose authored UV/`PRINT_AREA` metadata is still absent. It enables future arbitrary SVG paths by registering regions or loading equivalent GLB metadata, but it does not claim that the current asset can infer exact path-to-surface mapping automatically. The focused GLB regression tests pass, and the merged app passes TypeScript and the production build.

@@ -3607,36 +3607,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                     aria-label="Mockup options"
                     data-editor-mockup-interactive="true"
                     onPointerDown={(event) => event.stopPropagation()}
-                    className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-40 max-h-[min(50vh,24rem)] overflow-y-auto rounded border border-border bg-bg-surface p-1 shadow-lg md:left-auto md:right-0 md:top-1/2 md:mt-1 md:w-44 md:translate-x-full md:-translate-y-1/2"
+                    className="absolute right-0 top-1/2 z-40 mt-1 min-w-28 translate-x-full -translate-y-1/2 rounded border border-border bg-bg-surface p-0.5 shadow-lg"
                   >
-                    {mockupArtworkPlacements.length > 0 && (
-                      <div role="group" aria-label="SVG mockup placements" data-editor-mockup-placement-list="true" className="max-h-40 overflow-y-auto">
-                        <div role="presentation" className="px-2 py-1 text-[10px] font-semibold text-text-secondary">Placed artwork</div>
-                        {mockupArtworkPlacements.map((placement, index) => {
-                          const sourceName = layers.find((layer) => layer.id === placement.layerId)?.name?.trim() || `Artwork ${index + 1}`;
-                          const panelName = placement.panel.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join(" ");
-                          const isSelected = selectedMockupPlacementId === placement.id;
-                          return (
-                            <button
-                              key={placement.id}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={isSelected}
-                              aria-label={`Select ${sourceName} on ${panelName} mockup placement`}
-                              data-editor-mockup-select-placement={placement.id}
-                              onClick={() => {
-                                setSelectedMockupPlacementId(placement.id);
-                                setMockupMenuOpen(false);
-                              }}
-                              className={`flex min-h-11 w-full items-center justify-between gap-2 rounded px-2 text-left text-[11px] text-text-primary outline-none hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent md:min-h-8 [@media(pointer:coarse)]:min-h-11 ${isSelected ? "bg-bg font-semibold" : ""}`}
-                            >
-                              <span className="min-w-0 truncate">{sourceName}</span>
-                              <span className="shrink-0 text-[9px] capitalize text-text-secondary">{panelName}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                     {selectedMockupPlacementId && (
                       <button
                         type="button"

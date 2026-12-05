@@ -70,17 +70,9 @@ test("deleting a selected mockup placement leaves its Canvas source and other pl
   assert.doesNotMatch(canvas.match(/function deleteSelectedMockupPlacement\(\) \{([\s\S]*?)\n  \}/)?.[1] ?? "", /deleteEditorLayer|setLayers/);
 });
 
-test("Mockup options can reselect clipped placements by their Canvas source layer label", () => {
+test("Mockup options do not add a separate placed-artwork picker", () => {
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
-  assert.match(canvas, /mockupArtworkPlacements\.length > 0 && \(/);
-  assert.match(canvas, /data-editor-mockup-placement-list="true"/);
-  assert.match(canvas, /mockupArtworkPlacements\.map\(\(placement, index\) => \{/);
-  assert.match(canvas, /layers\.find\(\(layer\) => layer\.id === placement\.layerId\)\?\.name/);
-  assert.match(canvas, /data-editor-mockup-select-placement=\{placement\.id\}/);
-  assert.match(canvas, /setSelectedMockupPlacementId\(placement\.id\)/);
-  assert.match(canvas, /aria-checked=\{isSelected\}/);
-  assert.match(canvas, /min-h-11/);
-  assert.match(canvas, /md:min-h-8/);
+  assert.doesNotMatch(canvas, /data-editor-mockup-placement-list|Placed artwork/);
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
@@ -149,21 +141,22 @@ test("Undo/Redo and design drafts preserve mockup placement transforms", () => {
   assert.match(canvas, /pending\.placements\.flatMap/);
 });
 
-test("art remains clipped while transparent selection hit targets and transform controls extend beyond the print path", () => {
+test("placed SVG artwork stays visible above the garment when it extends beyond the Print Area", () => {
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   const transform = readFileSync(path.join(root, "apps/web/src/lib/mockup-transform.ts"), "utf8");
+  const svgSurface = component.slice(component.indexOf("function MockupSvgSurface"), component.indexOf("function TShirtFace"));
   assert.match(canvas, /path\?\.isPointInFill\(point\)/);
-  assert.match(component, /clipPathUnits="userSpaceOnUse"/);
-  assert.match(component, /clipPath=\{`url\(#editor-mockup-clip-\$\{panel\}\)`\}/);
+  assert.doesNotMatch(svgSurface, /clipPath/);
+  assert.ok(svgSurface.indexOf("dangerouslySetInnerHTML") > svgSurface.indexOf("<image"), "placed artwork is painted after the garment SVG image");
   assert.match(component, /data-editor-mockup-panel-path=\{panel\}/);
   const unclippedHitTargets = component.indexOf("data-editor-mockup-artwork-hit=\"true\"");
-  assert.ok(unclippedHitTargets > component.indexOf("data-editor-mockup-panel-path"), "hit targets are rendered after the clipped panel groups");
+  assert.ok(unclippedHitTargets > component.indexOf("data-editor-mockup-panel-path"), "hit targets are rendered after the overlay path groups");
   assert.match(canvas, /clampMockupPlacementOffset\(/);
   assert.match(transform, /3000 - baseCenter\.x/);
   assert.match(transform, /3500 - baseCenter\.y/);
 });
 
-test("the SVG Print Area path data is the drop and artwork-clipping source of truth", () => {
+test("the SVG Print Area path data remains the source of truth for drop acceptance", () => {
   const normalize = (value) => value.replace(/\s+/g, "").trim();
   for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
     const sourcePath = svg.match(new RegExp(`<path\\b(?=[^>]*\\bid=["']${id}["'])[^>]*\\bd=["']([^"']+)["'][^>]*>`));
@@ -173,8 +166,6 @@ test("the SVG Print Area path data is the drop and artwork-clipping source of tr
     assert.ok(overlayD, `preview defines the print path for ${id}`);
     assert.equal(normalize(overlayD[1]), sourceD, `${id} preview path exactly matches the source SVG`);
   }
-  assert.match(component, /<clipPath id=\{`editor-mockup-clip-\$\{panel\}`\}[^>]*>[\s\S]*?<path d=\{PANEL_PATHS\[panel\]\}/);
-  assert.match(component, /clipPath=\{`url\(#editor-mockup-clip-\$\{panel\}\)`\}/);
   assert.match(component, /data-editor-mockup-panel-path=\{panel\} d=\{PANEL_PATHS\[panel\]\}/);
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   assert.match(canvas, /path\?\.isPointInFill\(point\)/);

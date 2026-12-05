@@ -253,20 +253,17 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   began; its content, visibility, scale and rotation are not changed by creating the mockup instance.
   A later Canvas edit does not replace the placed snapshot.
 - A drop is accepted only when its pointer is inside the actual source SVG path geometry, not merely inside
-  a rectangular approximation. The four `PANEL_PATHS` used for hit-testing and clipping match the `d`
+  a rectangular approximation. The four `PANEL_PATHS` used for hit-testing match the `d`
   values of `front-body`, `back-body`, `left-sleeve` and `right-sleeve` in
   `public/editor/mockups/2d/tshirtpatten.svg`.
 - Each placed layer has its own move target, eight resize handles and rotate control. Selecting a placement
   and using **Mockup options → Delete placement** removes only that SVG instance; the Canvas source and
   neighboring placements remain. Placement changes participate in Undo/Redo and the working design
   draft. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
-- **Mockup options → Placed artwork** lists every SVG placement by its Canvas layer name and panel. Select
-  an entry to restore its transform controls even when its artwork is fully clipped outside the Print Area;
-  move it back into the path without changing the Canvas source. The list is scrollable and keyboard/touch
-  accessible on desktop and phone.
-- Artwork is rendered under that panel's SVG `clipPath`, so every pixel outside the selected print path is
-  hidden. The transparent hit targets and transform controls are outside the clipping groups, so a placed
-  layer can be selected and pulled back when it is moved beyond the Print Area.
+- In the 2D SVG Mockup, artwork is rendered above the garment SVG and stays visible when it extends beyond
+  the Print Area; the actual path decides where a Canvas drop is accepted but does not clip placed pixels.
+  Click or drag the visible off-path artwork to select it and move it back. No separate **Placed artwork**
+  picker is shown. The Canvas source remains unchanged.
 
 ## 13. Header bar
 
