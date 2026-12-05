@@ -3130,9 +3130,9 @@ This is a compatibility contract for the current one-mesh GLB, whose authored UV
 
 ## 2026-12-06 — Keep SVG artwork visible on the GLB surface
 
-When the single-mesh GLB boundary did not intersect a compatibility decal volume, `DecalGeometry` could produce no visible artwork even though the same placement was visible on the SVG Mockup. The 3D renderer now keeps the conforming decal and adds a shallow garment-local surface card using the exact same projection position, size, yaw and artwork texture. It remains a child of the rotating garment, respects front/back depth and fixes the missing-artwork case without changing the SVG Mockup source.
+The earlier shallow garment-local surface card was removed because it looked like a floating sticker rather than print attached to the shirt. The 3D renderer now uses the conforming `DecalGeometry` projection only, with a wider non-visible projection volume (`front/back 0.18`, sleeves `0.12`) so the curved single-mesh garment is actually intersected and the artwork is cut onto its surface.
 
-Focused GLB tests pass 18/18 and the production build passes. The surface card is a compatibility fallback for the current one-mesh GLB; authored panel UV/`PRINT_AREA` metadata remains the future path for fully conforming production mapping.
+Focused GLB tests pass 18/18 and the production build passes. The wider volume is only projection depth and creates no visible thickness; authored panel UV/`PRINT_AREA` metadata remains the future path for fully conforming production mapping.
 
 ## 2026-12-06 — GLB decal attachment rotation fix
 

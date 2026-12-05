@@ -91,8 +91,8 @@ test("the original GLB garment remains the 3D surface and mirrors every placed l
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(mesh, position, orientation, decalSize\)/);
   assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
-  assert.match(component, /surface\.name = `svg-artwork-surface-\$\{placement\.id\}`/);
-  assert.match(component, /new THREE\.PlaneGeometry\(projection\.size\.x, projection\.size\.y\)/);
+  assert.doesNotMatch(component, /svg-artwork-surface-/);
+  assert.doesNotMatch(component, /new THREE\.PlaneGeometry\(projection\.size\.x/);
   assert.match(component, /garment\.add\(decals\)/);
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });
@@ -115,6 +115,8 @@ test("GLB artwork projection uses a reusable SVG surface contract", () => {
   assert.match(contract, /sourceBounds/);
   assert.match(contract, /surfaceCenter/);
   assert.match(contract, /surfaceSize/);
+  assert.match(contract, /depth: 0\.18/);
+  assert.match(contract, /depth: 0\.12/);
   assert.match(contract, /mockupPlacementFrame\(placement, panelTransform\)/);
   assert.match(contract, /placement\.rotation \* Math\.PI/);
   assert.doesNotMatch(component, /const sourceX = placement\.offsetX \/ 3000/);

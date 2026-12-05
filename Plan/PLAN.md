@@ -5793,6 +5793,6 @@ Implementation and validation: both cards have labeled **×** buttons whose poin
 
 ## 2026-12-06 — Ensure SVG artwork is visible on the 3D Mockup
 
-The 3D renderer now keeps the mesh decal projection and adds a shallow garment-local artwork surface using the same SVG surface-contract projection. This handles the current GLB case where the mesh boundary can sit just inside the compatibility decal volume and leave the decal empty. The fallback surface follows the garment group rotation, front/back yaw, placement size and artwork texture, so artwork placed on the SVG Mockup is visible in the 3D Mockup as well.
+The earlier shallow garment-local artwork surface was removed because it appeared as a floating card instead of print attached to the shirt. The 3D renderer now uses the mesh decal projection only, with a wider non-visible projection volume so the curved single-mesh GLB is intersected and the artwork is cut onto the garment surface. The projection continues to use the same SVG surface-contract position, size, front/back yaw and artwork texture.
 
-This is a visibility compatibility fix for the current one-mesh GLB, not a claim of authored UV-region perfection. Production-grade conforming artwork still depends on explicit panel UV or `PRINT_AREA` metadata in the final GLB.
+This is a mesh-conforming visibility fix for the current one-mesh GLB, not a claim of authored UV-region perfection. Production-grade conforming artwork still depends on explicit panel UV or `PRINT_AREA` metadata in the final GLB.

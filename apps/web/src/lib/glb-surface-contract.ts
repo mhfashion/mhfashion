@@ -26,7 +26,9 @@ export const GLB_SURFACE_REGIONS: Record<string, GlbSurfaceRegion> = {
     sourceBounds: { x: 152, y: 1475, width: 1245, height: 1635 },
     surfaceCenter: { x: 0, y: -0.01, z: 0.5 },
     surfaceSize: { x: 0.78, y: 0.88 },
-    depth: 0.035,
+    // Projection volume only; the generated front is curved and needs a wider
+    // intersection box to produce a conforming decal rather than a floating card.
+    depth: 0.18,
     yaw: 0,
   },
   "back-body": {
@@ -34,7 +36,9 @@ export const GLB_SURFACE_REGIONS: Record<string, GlbSurfaceRegion> = {
     sourceBounds: { x: 1618, y: 1477, width: 1245, height: 1632 },
     surfaceCenter: { x: 0, y: -0.01, z: -0.5 },
     surfaceSize: { x: 0.78, y: 0.88 },
-    depth: 0.035,
+    // Projection volume only; the generated front is curved and needs a wider
+    // intersection box to produce a conforming decal rather than a floating card.
+    depth: 0.18,
     yaw: Math.PI,
   },
   "left-sleeve": {
@@ -42,7 +46,7 @@ export const GLB_SURFACE_REGIONS: Record<string, GlbSurfaceRegion> = {
     sourceBounds: { x: 325, y: 330, width: 930, height: 685 },
     surfaceCenter: { x: -0.39, y: 0.12, z: 0.16 },
     surfaceSize: { x: 0.34, y: 0.38 },
-    depth: 0.028,
+    depth: 0.12,
     yaw: 0,
   },
   "right-sleeve": {
@@ -50,7 +54,7 @@ export const GLB_SURFACE_REGIONS: Record<string, GlbSurfaceRegion> = {
     sourceBounds: { x: 1645, y: 330, width: 1015, height: 685 },
     surfaceCenter: { x: 0.39, y: 0.12, z: 0.16 },
     surfaceSize: { x: 0.34, y: 0.38 },
-    depth: 0.028,
+    depth: 0.12,
     yaw: 0,
   },
 };
