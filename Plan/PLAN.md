@@ -5810,3 +5810,7 @@ The product detail media panel now reuses the Editor's real Three.js GLB garment
 ## 2026-12-06 — Product SVG artwork attached to the 3D garment
 
 The product-page 3D fallback now receives the selected product SVG as a transparent `DecalGeometry` texture on the GLB front-body surface, rather than leaving the design as a separate floating image. The same garment-local projection and rotation lifecycle used by the Editor is reused. The compact product viewer now exposes both a garment rotation slider and a zoom slider so the printed SVG can be inspected on the shirt.
+
+## 2026-12-06 — Four-panel T-shirt pattern sample asset
+
+Added `apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg` as a visual sample matching the supplied reference: separate front body, back body, left sleeve and right sleeve pieces with a patterned fabric fill. Each path carries the semantic IDs and `data-print-area="true"` metadata used by the SVG-to-GLB mapping contract. This is a sample/template asset and does not replace the currently supplied production R2 SVG until the owner approves it.

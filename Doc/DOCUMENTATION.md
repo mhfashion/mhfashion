@@ -3155,3 +3155,9 @@ Validation: the focused GLB suite passes after updating its tint assertion. The 
 `ProductMockupPreview` now converts an available SVG `DesignOverlay` into transparent artwork markup and passes it to `Product3DMockup`. The product viewer creates an independent front-body placement and renders the artwork through the shared GLB `DecalGeometry` path, so the design follows the garment surface and model rotation instead of appearing as a detached DOM overlay. Product 3D media now has a rotation control and a zoom control; catalogue-photo variants retain their existing image/overlay/zoom path.
 
 Validation: focused GLB tests pass 18/18 and the product test file passes Node syntax validation. The TypeScript-based product test harness remains unavailable in this sparse checkout because `node_modules/typescript` is not installed.
+
+## 2026-12-06 — Four-panel T-shirt pattern sample asset
+
+Created `apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg` as the requested example asset. It follows the supplied reference layout with paired body panels above and separate sleeves below, and exposes `front-body`, `back-body`, `left-sleeve`, and `right-sleeve` paths with `data-print-area="true"`. The asset remains a sample under the existing Editor public boundary; the current production/R2 SVG was not replaced.
+
+Validation: XML parsing passed, the expected `3000 x 3500` viewBox and all four semantic panel IDs were confirmed, and the focused GLB suite covers the sample contract.

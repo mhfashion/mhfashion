@@ -7,6 +7,7 @@ const root = path.join(__dirname, "..");
 const component = readFileSync(path.join(root, "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
 const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
 const svg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirtpatten.svg"), "utf8");
+const samplePatternSvg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg"), "utf8");
 const glbPath = path.join(root, "apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb");
 
 test("the T-shirt GLB fallback is a valid under-5 MB glTF binary", () => {
@@ -30,6 +31,15 @@ test("the supplied SVG remains the four-panel source of truth", () => {
   }
   assert.match(component, /mockups\/t%20shirt%20patten\.svg/);
   assert.match(component, /editor\/mockups\/2d\/tshirtpatten\.svg/);
+});
+
+test("the sample pattern SVG exposes the four GLB mapping panel IDs", () => {
+  assert.match(samplePatternSvg, /viewBox="0 0 3000 3500"/);
+  for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
+    assert.match(samplePatternSvg, new RegExp(`id="${id}"`));
+    assert.match(samplePatternSvg, new RegExp(`data-panel-role="${id}"`));
+    assert.match(samplePatternSvg, new RegExp(`id="${id}"[\\s\\S]*?data-print-area="true"`));
+  }
 });
 
 test("the 3D card follows the canvas ratio and does not render panel-name badges", () => {
