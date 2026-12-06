@@ -37,6 +37,10 @@ const PRODUCT_GARMENT_COLORS: Record<string, string> = {
   Yellow: "#facc15",
 };
 
+function escapeXmlAttribute(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 // The mockup chain 404s whenever a look has no photo in the bucket, and an <img> that fails
 // before hydration never fires onError, so the settled image is checked once it is on screen.
 function useFallbackImage(candidates: string[]) {
@@ -160,6 +164,9 @@ export default function ProductMockupPreview({
   const { src, advance, imgRef } = useFallbackImage(candidates);
   const status = !src ? "empty" : src === imageUrl ? "catalog" : "mockup";
   const label = selectionLabel({ color, fit, sleeve });
+  const productArtworkSvg = design?.kind === "svg"
+    ? `<image href="${escapeXmlAttribute(design.url)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" />`
+    : undefined;
 
   const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
   const [lightbox, setLightbox] = useState(false);
@@ -243,7 +250,7 @@ export default function ProductMockupPreview({
             </>
           ) : (
             <div data-product-3d-viewer className="h-full w-full">
-              <Product3DMockup garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"} />
+              <Product3DMockup garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"} artworkSvg={productArtworkSvg} />
             </div>
           )}
         </div>

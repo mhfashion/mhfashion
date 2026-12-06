@@ -3149,3 +3149,9 @@ The mesh-attached artwork path had a parent/world-space mismatch: rebuilding pla
 `ProductMockupPreview` now imports the shared `Product3DMockup` from `EditorMockupPreview`. When the product/photo candidate chain is exhausted, the product page renders the same local/R2 GLB garment viewer instead of the old “Mockup photo coming soon” placeholder. The selected product colour is mapped to a garment material tint and the compact viewer exposes a rotation slider. Existing catalogue photos and their design overlay/zoom behavior remain unchanged.
 
 Validation: the focused GLB suite passes after updating its tint assertion. The product mockup suite could not execute in this sparse checkout because its existing TypeScript transpile harness requires the absent `typescript` package; no `node_modules` directory is present.
+
+## 2026-12-06 — Product SVG artwork attached to the 3D garment
+
+`ProductMockupPreview` now converts an available SVG `DesignOverlay` into transparent artwork markup and passes it to `Product3DMockup`. The product viewer creates an independent front-body placement and renders the artwork through the shared GLB `DecalGeometry` path, so the design follows the garment surface and model rotation instead of appearing as a detached DOM overlay. Product 3D media now has a rotation control and a zoom control; catalogue-photo variants retain their existing image/overlay/zoom path.
+
+Validation: focused GLB tests pass 18/18 and the product test file passes Node syntax validation. The TypeScript-based product test harness remains unavailable in this sparse checkout because `node_modules/typescript` is not installed.

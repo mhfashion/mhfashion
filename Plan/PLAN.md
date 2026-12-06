@@ -5806,3 +5806,7 @@ The projection remains a compatibility map for the current single-mesh GLB. Exac
 ## 2026-12-06 — Product detail page GLB mockup fallback
 
 The product detail media panel now reuses the Editor's real Three.js GLB garment viewer when a selected product look has no catalogue photo. The missing-photo placeholder is replaced by a compact rotatable 3D viewer with a rotation slider. Product color selection is passed into the shared GLB renderer as a material tint for Black, White, Green, Sand, Red, Navy and other known swatches; existing catalogue photos remain the first choice when available.
+
+## 2026-12-06 — Product SVG artwork attached to the 3D garment
+
+The product-page 3D fallback now receives the selected product SVG as a transparent `DecalGeometry` texture on the GLB front-body surface, rather than leaving the design as a separate floating image. The same garment-local projection and rotation lifecycle used by the Editor is reused. The compact product viewer now exposes both a garment rotation slider and a zoom slider so the printed SVG can be inspected on the shirt.

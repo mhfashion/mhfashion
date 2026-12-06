@@ -143,10 +143,14 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /Product3DMockup/);
   assert.match(preview, /data-product-3d-viewer/);
   assert.match(preview, /PRODUCT_GARMENT_COLORS/);
+  assert.match(preview, /productArtworkSvg/);
+  assert.match(preview, /artworkSvg=\{productArtworkSvg\}/);
   const editorPreview = readFileSync(path.join(__dirname, "..", "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
   assert.match(editorPreview, /export function Product3DMockup/);
   assert.match(editorPreview, /garmentColor/);
   assert.match(editorPreview, /material\.color\.set\(garmentColor\)/);
+  assert.match(editorPreview, /Product 3D mockup zoom/);
+  assert.match(editorPreview, /const placements = artworkSvg \?/);
 });
 
 test("the editor keeps its open design so the product page can preview it", () => {
