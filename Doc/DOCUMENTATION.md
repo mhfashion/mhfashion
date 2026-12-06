@@ -16,6 +16,13 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-07 — Apply the enlarged 3D preview to all T-shirt products only
+
+- The product page now passes catalog `productType` to the mockup preview and recognizes normalized T-shirt/Tee labels. All T-shirt products use the existing enlarged 3D viewer, compact rotation control, selected color/size, and Zoom flow; Lost in Space remains a fallback only when its catalog type is missing.
+- Other product types keep their existing photo/catalog preview until their own model is available. The generic missing-photo branch no longer renders the T-shirt model and instead shows a neutral unavailable state. The current sample SVG remains the temporary T-shirt artwork.
+- Validation: focused product-mockup tests pass 15/15, TypeScript and the production build pass, `git diff --check` is clean. Focused ESLint has 0 errors and one pre-existing warning at the product design-loading effect (`ProductDetailClient.tsx:119`).
+- Deployment: the earlier Cloudflare Actions attempt reported missing `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; verify the latest workflow after push. Until those repository secrets are configured, a successful source push does not imply the live site updated.
+
 ### 2026-12-06 — Close SVG and 3D Mockup cards independently
 
 - Added a compact, keyboard-accessible **×** button to each preview card. Pointer-down on either control does not start a card drag.

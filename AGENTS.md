@@ -161,6 +161,8 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The design overlay sits in `PRODUCT_PRINT_AREA` (fractions of the image box, currently 30% / 22% / 40% / 46%). Tune that constant when real mockup photos arrive; it is the only geometry the preview owns.
 - Design source, highest priority first: `?design=` (URL or data URL), `product.designSvgUrl`, then the editor draft. `lib/design-draft.ts` keeps the open editor artwork in `localStorage` (`mh-fashion-design-draft-v1`), written by `EditorCanvas` on a 400 ms debounce; an empty draft paints nothing.
 - Draft layers are rendered with the same `EditorArtworkLayers` as the editor, inside a `1000 x 1200` viewBox, so the preview matches the canvas without a second renderer.
+- The enlarged 3D garment and compact rotation control are limited to normalized T-shirt `productType` values (`isTshirtProductType`); Lost in Space is only a compatibility fallback when the catalog type is missing. Other product types keep their photo/catalog preview until their own 3D mockup is ready.
+- Never use the T-shirt 3D model as a generic missing-image fallback. If a non-T-shirt has no available photo, render the neutral unavailable state instead.
 - Tests: `tests/product-mockup.test.cjs`.
 
 ## Admin orders (`components/admin/AdminOrders.tsx`)

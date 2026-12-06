@@ -7,7 +7,7 @@ import { Product3DMockup } from "@/components/EditorMockupPreview";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import type { DesignOverlay } from "@/lib/design-draft";
 import {
-  PRODUCT_PRINT_AREA, mockupCandidates, selectionLabel, type ProductSelection,
+  PRODUCT_PRINT_AREA, isTshirtProductType, mockupCandidates, selectionLabel, type ProductSelection,
 } from "@/lib/product-mockup";
 
 type Colour = { name: string; className?: string };
@@ -15,6 +15,7 @@ type Colour = { name: string; className?: string };
 type Props = {
   slug: string;
   name: string;
+  productType?: string;
   imageUrl?: string;
   selection: ProductSelection;
   design: DesignOverlay | null;
@@ -155,11 +156,11 @@ function ColourTile({
 }
 
 export default function ProductMockupPreview({
-  slug, name, imageUrl, selection, design, colours = [], onSelectColour, className = "",
+  slug, name, productType, imageUrl, selection, design, colours = [], onSelectColour, className = "",
 }: Props) {
   const { color, fit, sleeve, size } = selection;
   const normalizedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const useProduct3DMockup = normalizedSlug === "lost-in-space";
+  const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space");
   const candidates = useMemo(
     () => useProduct3DMockup ? [] : mockupCandidates(slug, { color, fit, sleeve }, { set: "product", fallback: imageUrl ?? null }),
     [slug, color, fit, sleeve, imageUrl, useProduct3DMockup],
@@ -314,8 +315,8 @@ export default function ProductMockupPreview({
               </span>
             </>
           ) : (
-            <div data-product-3d-viewer className="h-full w-full">
-              <Product3DMockup garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"} artworkSvg={productArtworkSvg} />
+            <div data-product-preview-empty role="status" className="flex h-full w-full items-center justify-center text-xs text-text-muted">
+              Product image unavailable
             </div>
           )}
         </div>

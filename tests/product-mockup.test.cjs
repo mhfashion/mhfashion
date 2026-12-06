@@ -43,6 +43,16 @@ test("size never enters the key: M and XL share one photo", () => {
   assert.deepEqual(medium, extraLarge);
 });
 
+test("only T-shirt product types qualify for the shared shirt model", () => {
+  for (const type of ["T-Shirt", "T Shirts", "Tshirt", "Tee", "Tees"]) {
+    assert.equal(mockup.isTshirtProductType(type), true, `${type} should use the T-shirt model`);
+  }
+  for (const type of ["Jersey", "Phone Cover", "Hoodie", "Tote Bag", "Long Sleeve", ""]) {
+    assert.equal(mockup.isTshirtProductType(type), false, `${type} should keep its own preview`);
+  }
+  assert.equal(mockup.isTshirtProductType(undefined), false);
+});
+
 test("candidates are R2 URLs, then the catalog image", () => {
   const urls = mockup.mockupCandidates("chaos-theory", { color: "Black", fit: "Oversized" }, {
     base: "https://cdn.example.com/",
@@ -107,6 +117,7 @@ test("a draft counts as artwork when it has a stroke, text, image or shape", () 
 test("the product page renders the mockup from the selection with the design on top", () => {
   const client = readFileSync(path.join(__dirname, "..", "apps/web/src/components/ProductDetailClient.tsx"), "utf8");
   assert.match(client, /<ProductMockupPreview/);
+  assert.match(client, /productType=\{product\.productType\}/);
   assert.match(client, /selection=\{\{ color: selectedColor, fit: selectedFit, sleeve: selectedSleeve, size: selectedSize \}\}/);
   assert.match(client, /design=\{design\}/);
   // A ready-made product (is_customizable = "none") must not paint the editor draft.
@@ -127,7 +138,8 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /data-product-thumb=\{name\}/);
   assert.match(preview, /data-thumb-swatch=\{name\}/);
   assert.match(preview, /includeDefault: false/);
-  assert.match(preview, /normalizedSlug === "lost-in-space"/);
+  assert.match(preview, /isTshirtProductType\(productType\)/);
+  assert.match(preview, /!productType\?\.trim\(\) && normalizedSlug === "lost-in-space"/);
   assert.match(preview, /useProduct3DMockup \? \[\] : mockupCandidates/);
   assert.match(preview, /!useProduct3DMockup && thumbs\.length/);
   assert.match(preview, /garmentSize=\{size \?\? undefined\}/);
@@ -155,6 +167,8 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /<EditorArtworkLayers layers=\{design\.layers\} \/>/);
   assert.match(preview, /Product3DMockup/);
   assert.match(preview, /data-product-3d-viewer/);
+  assert.match(preview, /data-product-preview-empty/);
+  assert.equal(/: \(\s*<div data-product-3d-viewer/.test(preview), false, "missing photos must not show a T-shirt model on another product type");
   assert.match(preview, /PRODUCT_GARMENT_COLORS/);
   assert.match(preview, /productArtworkSvg/);
   assert.match(preview, /artworkSvg=\{frontArtwork\}/);

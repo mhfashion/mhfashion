@@ -26,6 +26,11 @@ export type MockupSet = "editor" | "product" | "3d";
 
 export const MOCKUP_SETS: readonly MockupSet[] = ["product", "editor", "3d"] as const;
 
+export function isTshirtProductType(productType: string | null | undefined): boolean {
+  const normalized = (productType ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return /^(?:t-?shirts?|tees?)$/.test(normalized);
+}
+
 /** Rendered turntable frames and the model they come from, per set. */
 export const MOCKUP_MODEL_EXTENSIONS = ["glb", "gltf"] as const;
 

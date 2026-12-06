@@ -216,6 +216,7 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
             <ProductMockupPreview
               slug={product.slug}
               name={product.name}
+              productType={product.productType}
               imageUrl={product.imageUrl}
               selection={{ color: selectedColor, fit: selectedFit, sleeve: selectedSleeve, size: selectedSize }}
               design={design}
