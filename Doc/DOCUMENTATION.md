@@ -3134,6 +3134,12 @@ The earlier shallow garment-local surface card was removed because it looked lik
 
 Focused GLB tests pass 18/18 and the production build passes. The wider volume is only projection depth and creates no visible thickness; authored panel UV/`PRINT_AREA` metadata remains the future path for fully conforming production mapping.
 
+## 2026-12-06 — Anchor SVG artwork to the actual GLB mesh surface
+
+The previous compatibility-region origin could still leave a decal outside the generated shirt surface, so the SVG artwork was absent in the 3D card. Before creating each `DecalGeometry`, the renderer now temporarily keeps the garment unrotated, raycasts from the shared SVG placement coordinate toward the front or back face, and uses the actual mesh hit point as the decal origin. This removes the floating/empty origin problem while keeping the print as a mesh-conforming decal that follows garment rotation.
+
+Focused GLB tests cover the raycast anchor, local-coordinate rotation handling and the shared SVG surface contract. The production GLB remains a single mesh, so authored panel UV/`PRINT_AREA` metadata is still the future precision upgrade.
+
 ## 2026-12-06 — GLB decal attachment rotation fix
 
 The mesh-attached artwork path had a parent/world-space mismatch: rebuilding placements while the GLB was already rotated caused `DecalGeometry` to bake the current world rotation into vertices and then receive the same rotation again from its garment parent. The rebuild now temporarily clears the garment Y rotation, updates the mesh world matrix, creates the decal geometry, and restores the saved rotation before rendering. This keeps the decal geometry in garment-local coordinates and attached through subsequent model rotations.

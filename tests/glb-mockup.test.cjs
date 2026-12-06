@@ -89,7 +89,7 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
   assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
-  assert.match(component, /new DecalGeometry\(mesh, position, orientation, decalSize\)/);
+  assert.match(component, /new DecalGeometry\(mesh, decalPosition, orientation, decalSize\)/);
   assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
   assert.doesNotMatch(component, /svg-artwork-surface-/);
   assert.doesNotMatch(component, /new THREE\.PlaneGeometry\(projection\.size\.x/);
@@ -127,7 +127,10 @@ test("decal geometry is built in garment-local space before parent rotation is r
   assert.match(component, /const savedGarmentRotationY = garment\.rotation\.y/);
   assert.match(component, /garment\.rotation\.y = 0/);
   assert.match(component, /garment\.updateMatrixWorld\(true\)/);
-  assert.match(component, /new DecalGeometry\(mesh, position, orientation, decalSize\)/);
+  assert.match(component, /new THREE\.Raycaster\(\)/);
+  assert.match(component, /raycaster\.intersectObject\(mesh, false\)/);
+  assert.match(component, /surfaceHit\?\.point \?\? position/);
+  assert.match(component, /new DecalGeometry\(mesh, decalPosition, orientation, decalSize\)/);
   assert.match(component, /garment\.rotation\.y = savedGarmentRotationY/);
 });
 

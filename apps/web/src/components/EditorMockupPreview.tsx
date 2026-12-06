@@ -231,7 +231,18 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
         const savedGarmentRotationY = garment.rotation.y;
         garment.rotation.y = 0;
         garment.updateMatrixWorld(true);
-        const decalGeometry = new DecalGeometry(mesh, position, orientation, decalSize);
+        // The compatibility region is only an initial x/y hint. Find the actual
+        // garment surface under that placement before building the decal so the
+        // artwork is cut into the shirt mesh rather than floating in front of it.
+        const raycaster = new THREE.Raycaster();
+        const isBack = Math.abs(projection.yaw) > Math.PI / 2;
+        const rayOrigin = new THREE.Vector3(projection.position.x, projection.position.y, isBack ? -2 : 2);
+        garment.localToWorld(rayOrigin);
+        const rayDirection = new THREE.Vector3(0, 0, isBack ? 1 : -1);
+        raycaster.set(rayOrigin, rayDirection);
+        const surfaceHit = raycaster.intersectObject(mesh, false)[0];
+        const decalPosition = surfaceHit?.point ?? position;
+        const decalGeometry = new DecalGeometry(mesh, decalPosition, orientation, decalSize);
         garment.rotation.y = savedGarmentRotationY;
         garment.updateMatrixWorld(true);
         const decalMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });

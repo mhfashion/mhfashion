@@ -5796,3 +5796,9 @@ Implementation and validation: both cards have labeled **×** buttons whose poin
 The earlier shallow garment-local artwork surface was removed because it appeared as a floating card instead of print attached to the shirt. The 3D renderer now uses the mesh decal projection only, with a wider non-visible projection volume so the curved single-mesh GLB is intersected and the artwork is cut onto the garment surface. The projection continues to use the same SVG surface-contract position, size, front/back yaw and artwork texture.
 
 This is a mesh-conforming visibility fix for the current one-mesh GLB, not a claim of authored UV-region perfection. Production-grade conforming artwork still depends on explicit panel UV or `PRINT_AREA` metadata in the final GLB.
+
+## 2026-12-06 — Anchor the 3D print to a real garment surface point
+
+The SVG placement coordinate is now used as an x/y hint for a front/back raycast against the loaded GLB mesh. `DecalGeometry` receives the actual ray hit point rather than only the compatibility region centre, while the garment is temporarily unrotated so the decal remains in garment-local space. This is intended to make artwork placed on the SVG path appear physically attached to the shirt surface instead of disappearing outside the mesh or behaving like a floating card.
+
+The projection remains a compatibility map for the current single-mesh GLB. Exact panel-aware UV mapping still requires authored GLB surface metadata.
