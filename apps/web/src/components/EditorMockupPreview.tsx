@@ -1,6 +1,7 @@
 "use client";
 
 import * as THREE from "three";
+import { RotateCw } from "lucide-react";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -402,7 +403,7 @@ function ThreeDPreview({ rotation, onModelError, placements }: { rotation: numbe
 /** Compact product-page viewer that reuses the same real GLB garment as the Editor. */
 const PRODUCT_SIZE_SCALE: Record<string, number> = { XS: 0.94, S: 0.97, M: 1, L: 1.03, XL: 1.06, XXL: 1.09 };
 
-export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string }) {
+export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1 }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number }) {
   const [rotation, setRotation] = useState(18);
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
@@ -434,19 +435,28 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
-      <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale})` }}>
+      <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})` }}>
         <GLBGarmentSurface rotation={rotation} onError={() => setModelFailed(true)} placements={placements} garmentColor={garmentColor} />
       </div>
-      <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
-        <span>3D</span>
-        <span data-product-selected-size className="shrink-0">Size {garmentSize ?? "—"}</span>
-        <input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
-        <span className="w-7 text-right tabular-nums">{Math.round(rotation)}°</span>
-        <label className="flex items-center gap-1 border-l border-border/60 pl-2" title="Zoom product mockup">
-          <span>+</span>
-          <input aria-label="Product 3D mockup zoom" type="range" min={1} max={1.8} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="w-14 accent-emerald-500" />
+      {showControls ? (
+        <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
+          <span>3D</span>
+          <span data-product-selected-size className="shrink-0">Size {garmentSize ?? "—"}</span>
+          <input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
+          <span className="w-7 text-right tabular-nums">{Math.round(rotation)}°</span>
+          <label className="flex items-center gap-1 border-l border-border/60 pl-2" title="Zoom product mockup">
+            <span>+</span>
+            <input aria-label="Product 3D mockup zoom" type="range" min={1} max={1.8} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="w-14 accent-emerald-500" />
+          </label>
+        </div>
+      ) : null}
+      {showRotationControl ? (
+        <label className="absolute bottom-3 left-1/2 z-10 flex w-[116px] -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 text-[9px] text-text-secondary shadow-md backdrop-blur" title="Rotate the 3D mockup">
+          <RotateCw size={11} aria-hidden="true" />
+          <input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
+          <span className="w-6 text-right tabular-nums">{Math.round(rotation)}°</span>
         </label>
-      </div>
+      ) : null}
     </div>
   );
 }

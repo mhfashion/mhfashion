@@ -131,6 +131,9 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /useProduct3DMockup \? \[\] : mockupCandidates/);
   assert.match(preview, /!useProduct3DMockup && thumbs\.length/);
   assert.match(preview, /garmentSize=\{size \?\? undefined\}/);
+  assert.match(preview, /showControls=\{false\}/);
+  assert.match(preview, /showRotationControl/);
+  assert.match(preview, /scaleMultiplier=\{1\.25\}/);
   assert.match(preview, /data-product-zoom/);
   assert.match(preview, /LOST_IN_SPACE_SAMPLE_SVG/);
   assert.match(preview, /extract\("Font_Design"\)/);
@@ -164,8 +167,12 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(editorPreview, /panel: "front-body" as const/);
   assert.match(editorPreview, /panel: "back-body" as const/);
   assert.match(editorPreview, /const PRODUCT_SIZE_SCALE: Record<string, number>/);
-  assert.match(editorPreview, /transform: `scale\(\$\{zoom \* sizeScale\}\)`/);
+  assert.match(editorPreview, /transform: `scale\(\$\{zoom \* sizeScale \* scaleMultiplier\}\)`/);
   assert.match(editorPreview, /data-product-garment-size=\{garmentSize \?\? "default"\}/);
+  assert.match(editorPreview, /showControls = true/);
+  assert.match(editorPreview, /showRotationControl \? \(/);
+  assert.match(editorPreview, /aria-label="Product 3D mockup rotation"/);
+  assert.match(editorPreview, /RotateCw/);
   const sampleDesign = readFileSync(path.join(__dirname, "..", "apps/web/public/editor/mockups/designs/lost-in-space-sample.svg"), "utf8");
   assert.match(sampleDesign, /id="Font_Design"/);
   assert.match(sampleDesign, /id="Back_Design"/);
