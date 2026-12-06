@@ -4052,7 +4052,7 @@ Checked item by item in the source.
 | Brush | per-tool options box: preset chips painted as rows of dabs, nib (tip, size, angle, roundness), paint (opacity, flow, spacing, smoothing), edge (softness, feather), shape dynamics (size, opacity, angle and roundness jitter, scatter, fade-out), dab blend, reset; strokes smoothed as drawn |
 | Gradients | five types, up to eight stops, presets, on-canvas axis, thumbnails |
 | Images | client-side compression (2 MB, 2000 px), nine photo-adjustment groups, non-destructive values, masks |
-| Mockups | The Canvas, SVG Mockup and 3D Mockup preview cards use matching 5:6 framing and workspace width. Canvas layers can be placed as independent artwork snapshots on named Front/Back/sleeve print paths, clipped to each path, then moved/resized without changing the source Canvas; 3D projection is still approximate. Placements remain transient and outside layer-only undo/draft. The selected placement currently has one lower-right resize control, not the Canvas Free Transform handle set. Equal-size Front/Back display framing is a separate contract; per-side maximum-size limits are pending owner values. |
+| Mockups | The Canvas, SVG Mockup and 3D Mockup preview cards use matching 5:6 framing and workspace width. Canvas layers can be placed as independent artwork snapshots on named print paths; the actual path validates the initial drop, while placed artwork stays visible beyond its Print Area in the 2D editor under E25. Product-specific T-shirt and Jersey rules are in E23. Front/Back display parity and the mutually exclusive full-size/one-fifth artwork rule are separate from the actual print-path geometry; exact pixel caps remain unspecified. 3D projection is still approximate. |
 | Header Bar 2 | eight selection boxes (Product, Print Method, Fabric Type, Knit Structure, MH Cuttings, GSM, Color, Size), live price; Save and Buy disabled |
 | Edit sidebar | Designs, Elements, Photos, Patterns, Text, Uploads, Image Create; rail stays visible; additions land in the Layers box; Photos and Patterns are placeholders and code-made until their R2 libraries exist (E10) |
 | Browser draft | the layers are written to `localStorage` (`mh-fashion-design-draft-v1`) 400 ms after a change; `/create` restores them on load and says "Restored the design from your last visit"; a design-editable product page renders that draft too |
@@ -4075,15 +4075,15 @@ Each of these was a real defect once. Keep them when changing the editor.
 5. Handle hit radius scales with the box; the rotate handle stays clear of the resize handles.
 6. Move, resize and rotate use the unclamped point; drawing tools stay on the canvas.
 7. A press on the selection re-picks a different layer underneath before dragging.
-8. Mockup artwork is clipped to the print area.
+8. In the 2D SVG Mockup editor, placed artwork remains visible above the garment even beyond its Print Area; the actual named path validates the initial drop (E25).
 9. Print geometry (4500 × 5400 px, `unitsPerCm`, layer records) is a contract with the press.
 10. The shared header's language and currency pills always show the active option.
 11. A new text effect kind needs a default in `effectSample` and `EffectTile`, or its tile paints empty; the renderer and the bounds share `editorTextEffects` and `editorTextPaintPadding`, so a new kind must extend the padding too.
 12. Front and Back Mockup display boxes must have equal visible dimensions; this is independent of the actual garment print-path geometry, which must not be distorted to make the boxes look equal.
-13. Do not use one shared Front/Back artwork-size ceiling. Only one side may use the larger-size allowance at a time, while the other stays within the lower allowance. The example ranges 3000–3500 px and 1000–1500 px are provisional only; exact values, what dimension the pixel limit measures, and which side receives the larger limit await the owner's decision.
+13. For T-shirts, the owner chooses which side receives full artwork size; the other side is limited to one-fifth artwork size. Preserve that ratio without reinterpreting it as one-fifth of the print area. Exact pixel caps and the dimension measured remain unspecified; earlier 3000–3500 px and 1000–1500 px examples are not approved values.
 14. Selecting a placement on the SVG Mockup must select and transform only its source layer placement. Use the same Canvas Free Transform presentation and behavior: selection outline, resize handles, rotate control and live angle, move/resize/rotate gestures, and the Canvas modifier rules (Shift/Alt/Option where supported).
 15. Mockup move/resize/rotate changes must participate in Canvas-style Undo/Redo and the working design draft, while remaining scoped to the selected placement rather than changing other placements or the source Canvas artwork.
-16. A placement may move beyond a print path, but the rendered artwork stays clipped to the print area. Keep its selection bounds and hit target accessible outside the clip so the user can grab it and move it back; do not discard or permanently clamp it for crossing the edge.
+16. Initial Canvas-to-SVG drops must land inside the actual named Print Area path. After placement, artwork may move beyond the path and stays visibly rendered and selectable; do not clip, discard or permanently clamp it at the edge (E25).
 
 ### II.4 Verified gaps
 
@@ -4095,9 +4095,9 @@ What the code does not do, with the evidence.
 | No design hand-off to an order | the editor never writes a design; the admin order record is built from the demo store, not from `/create` |
 | Undo is layer-only | `undoStack`/`redoStack` hold `EditorArtworkLayer[][]`; viewport zoom/pan, the mockup overlay transforms and the opacity/fill sliders are outside it, so those changes cannot be undone |
 | SVG Mockup Free Transform is incomplete | `EditorMockupPreview` renders a selection outline and one lower-right resize target; `EditorCanvas` supports only move or uniform resize for the placement, with no Canvas-style handle set, rotation control or live angle readout |
-| Off-print-area placement recovery is missing | the placement and its pointer target are rendered inside the named panel `clipPath`, and artwork hit testing uses visible painted pixels. Content beyond the print path is clipped, so a placement outside the area can lack a usable target to grab and return it. Keep an unclipped selection frame/hit target while retaining output clipping |
+| Product-specific Print Area behavior is incomplete | E25 requires visible, selectable artwork beyond a Print Area in the 2D editor. E23 now distinguishes T-shirt's two named areas and full-size/one-fifth side rule from Jersey's single `print_area` and path-to-next-path continuation; Jersey path joins and artwork mapping still need owner-supplied geometry |
 | Front/Back display-size parity is not tracked separately | the 2026-12-04 change aligns the Canvas, SVG Mockup and 3D Mockup preview cards at 5:6 and matching workspace width; this does not by itself verify that Front and Back display boxes are equal in visible size. Keep their display boxes equal without changing the underlying print paths, and verify the current view before marking this contract done |
-| Per-side Mockup maximum sizes need owner values | the previous shared 3500 px tier is superseded. The owner requires only one of Front/Back to use the larger size while the other remains smaller; 3000–3500 px and 1000–1500 px were examples, not approved limits. Exact values, the dimension being measured and which side gets the larger allowance are pending, so do not invent or enforce numeric caps yet |
+| Per-side Mockup pixel caps need owner values | the owner has clarified the T-shirt ratio: one owner-selected side may use full artwork size and the other is limited to one-fifth size. The earlier 3000–3500 px and 1000–1500 px examples are not approved limits. Exact pixel values and the measured dimension remain pending, so do not invent numeric caps |
 | Every layer can be deleted | `deleteEditorLayer` filters the list without a floor, so deleting the last layer leaves an empty design. Add layer recovers it, and since 2026-11-22 a stroke on the empty design says "Add a layer before drawing." (it used to return silently). Owner decision still needed: keep one layer, or leave it deletable |
 | Arch and Wave do not bend text | `editorTextPresetMatrix` returns one shear matrix for the whole text block (6° for Arch, 4° for Wave); no glyph follows a curve. The `circle` option is no longer offered and survives only as a legacy stored value |
 | No Myanmar font until the bucket is filled | the picker reads `fonts/manifest.json` from R2 and falls back to the eight system fonts, but the shop has not uploaded a manifest yet, so today's list is still Inter, Arial, Georgia, Impact, Courier New, Trebuchet MS, Verdana and Times New Roman |
@@ -4147,8 +4147,8 @@ the owner approves an item before it starts.
 | E21 | Tool adjustments, polish | numeric entry, reset, shortcuts, eyedropper (**done 2026-11-26**), richer Pen and Shape boxes, phone layout | `EditorAdjustmentsPanel`, `EditorToolsBar`, `EditorCanvas` | medium |
 | E22 | Adjustments panel: complete, compact and beautiful | the panel has no numeric position or size, no align, flip or rotate, no colour system, and every label is 9 to 10 px | `EditorAdjustmentsPanel`, `EditorPhotoAdjustments`, `EditorToolsBar`, shared controls | large |
 | E23 | Design areas per mockup | align, snap and the outside-the-area warning need to know where artwork may go | admin, mockup `meta.json`, `EditorCanvas`, `lib/print-quality.ts` | medium |
-| E24 | Front/Back Mockup parity and mutually exclusive size caps | keep the Front and Back display boxes the same visible size without distorting their real print paths; allow the larger artwork-size limit on only one side while the other stays lower. The 3000–3500 px / 1000–1500 px examples are provisional; exact values, measured dimension and side assignment await the owner | `EditorMockupPreview`, `EditorCanvas`, mockup `meta.json`, tests | medium — owner input required before numeric enforcement |
-| E25 | SVG Mockup Free Transform, placement lifecycle and Print Area behavior | selecting placed artwork must select only its placement and expose the Canvas Free Transform handles/gestures for move, resize and rotate; apply Canvas-style modifier behavior, Undo/Redo, draft persistence and placement-only deletion. Placing a layer on the SVG creates an independent mockup instance and must not move, remove, hide or otherwise alter the source layer or its original Canvas position. Initial drops must land inside the real SVG Print Area path; artwork rendering is clipped to that path. During editing, a placement may be transformed outside the path, but remains selectable/recoverable and can be moved back; do not discard it at the boundary | `EditorCanvas`, `EditorMockupPreview`, `lib/design-draft.ts`, transform helpers, tests | medium |
+| E24 | Front/Back Mockup parity and mutually exclusive size caps | keep the Front and Back display boxes the same visible size without distorting their real print paths; for T-shirts, the owner chooses which side gets full artwork size and the other is limited to one-fifth artwork size. The ratio is confirmed; exact pixel values and measured dimension remain unspecified, and the earlier 3000–3500 px / 1000–1500 px examples are not approved caps | `EditorMockupPreview`, `EditorCanvas`, mockup `meta.json`, tests | medium — no numeric cap before values are supplied |
+| E25 | SVG Mockup Free Transform, placement lifecycle and Print Area behavior | selecting placed artwork must select only its placement and expose the Canvas Free Transform handles/gestures for move, resize and rotate; apply Canvas-style modifier behavior, Undo/Redo, draft persistence and placement-only deletion. Placing a layer on the SVG creates an independent mockup instance and must not move, remove, hide or otherwise alter the source layer or its original Canvas position. Initial drops must land inside the real SVG Print Area path; once placed, artwork remains visibly rendered above the garment even beyond that path, and stays selectable/recoverable without clipping or clamping | `EditorCanvas`, `EditorMockupPreview`, `lib/design-draft.ts`, transform helpers, tests | medium |
 
 #### II.5.1 Order of work  *(set 2026-11-23)*
 
@@ -5037,28 +5037,54 @@ rather than in the Tools bar.
   not clip; the panel reads well at 1440 × 900 and 390 × 844, in dark and light; the existing editor tests
   pass; a screenshot per layer kind is attached to the change.
 
-#### E23 — Design areas per mockup  *(proposed 2026-11-23; the owner places the areas)*
+#### E23 — Design areas per mockup  *(proposed 2026-11-23; owner clarification 2026-12-05; design discussion only)*
 
-The owner decided that artwork may be placed freely inside areas the shop defines for each mockup, not always the
-centre, and that the details are discussed later. This item is the design that discussion can start from.
+The owner wants artwork on an SVG mockup to use the canvas-style Free Transform controls, and print-area behavior is
+product-specific rather than one generic Front/Back rule. The requirements below were clarified by the owner on
+2026-12-05. This is a plan update only: implementation has not been authorized yet.
 
-- **Idea:** a design area is a rectangle (x, y, width, height in artwork units) per garment and per side (Front,
-  Back). Artwork inside it is printable; artwork outside it is flagged. One area per side to begin with; named
-  extra areas (sleeve, neck label) can follow with the same data.
-- **Where it is stored:** next to the editor mockup in R2 (`mockups/editor/<garment>/meta.json`), read through the
-  asset service (Part I §12.1); it moves into the database with the rest of the admin data. Nothing
-  about it is in code.
+- **Shared interaction:** each placed artwork layer can be independently moved, resized and rotated as with Free
+  Transform on the canvas. Print-area behavior is defined by the product's supplied SVG; artwork placement within an
+  area is not restricted to its centre.
+- **T-shirt — `tshirtpatten2.svg`:** `Print_Font` (the Front print area) and `Print_Back` are two distinct print
+  areas. Artwork can be positioned freely in either area. The owner can choose which side receives full artwork
+  size; the other side is limited to one-fifth artwork size. This is an artwork-size limit, not a reduction of the
+  print-area geometry. Preserve the owner's one-fifth wording; do not reinterpret it as one-fifth of area or as a
+  different ratio. In the 2D SVG Mockup editor, follow the later E25 clarification: keep placed artwork visible
+  beyond the Print Area and selectable rather than clipping it at the boundary.
+- **Jersey — `tshirtpatten3.svg`:** there is one `print_area` definition, not separate `Print_Font` and
+  `Print_Back` areas. When artwork extends past one garment path, the overhanging portion continues onto the next
+  path instead of being clipped away. The file's existing garment path IDs are `front-body`, `back-body`,
+  `left-sleeve` and `right-sleeve`. The continuation/wrap is distinct from T-shirt's separate Front/Back areas
+  and full-size/one-fifth artwork-size rule.
+- **Still to specify before implementation:** for Jersey, the order in which paths continue into one another, which
+  physical edges join, and the artwork coordinate/orientation mapping across each join. Do not assume the source
+  SVG's XML order alone defines those sewing relationships. The T-shirt one-fifth ratio is confirmed, but its exact
+  pixel cap and measured dimension remain unspecified and must not be guessed.
+- **SVG source of truth:** the owner supplies named print-area groups and garment paths in the product-specific SVG.
+  The Editor must consume those definitions rather than assume every garment has one rectangular area per side.
+  In `tshirtpatten3.svg`, `Print_Font` and `Print_Back` groups are present but hidden; they are not Jersey print
+  areas under the owner's clarified rule.
+- **Where it is stored:** keep the supplied product SVG and its named print-area/path definitions with the editor
+  mockup in R2 (`mockups/editor/<garment>/meta.json` or the corresponding SVG asset), read through the asset
+  service (Part I §12.1); it moves into the database with the rest of the admin data. Do not replace SVG-authored
+  regions with invented code geometry.
 - **How the shop sets it:** in the admin, over the mockup photo: drag and resize a rectangle, see the size in
   centimetres (`unitsPerCm`), save. The jersey mapping-zones tool is the pattern to follow.
 - **What uses it:** the on-canvas frame (today a fixed print frame), alignment (E4), snap guides (E6), the
-  "outside the print area" check in `lib/print-quality.ts`, and the clipping of the mockup overlay.
+  "outside the print area" check in `lib/print-quality.ts`, and the mockup overlay. In the 2D editor, E25 governs
+  visible artwork beyond a Print Area; Jersey's product-specific artwork mapping continues across connected paths
+  as specified above.
 - **No area defined:** the whole print canvas, which is today's behaviour, so nothing breaks before the shop sets
   its areas.
 - **One question only the owner can answer:** does the printed size change with the garment size (does an XL
   get a bigger print than an S)? Until the owner says so, one artwork size serves every size.
-- Acceptance: the shop moves an area in the admin and the editor frame, align, snap and the warning follow after
-  a reload; a layer dragged outside the area is flagged on the canvas and in the order's `print_checks`; with no
-  area defined everything behaves as it does today; checked on Web and Phone.
+- Acceptance: T-shirt Front and Back areas remain independently usable, the owner-selected side can use full
+  artwork size and the other respects the one-fifth limit; placed artwork beyond either area remains visible and
+  selectable in the 2D editor per E25. Jersey's single `print_area` supports the agreed path-to-next-path
+  continuation without dropping the overhanging artwork. Independent Free Transform works for every placed layer.
+  The SVG-authored definitions are preserved; implementation acceptance for Jersey waits until the path joins and
+  mapping above are specified.
 
 ### II.6 Decisions for the owner
 
@@ -5730,9 +5756,9 @@ Focused coverage is in `tests/glb-mockup.test.cjs` for layer-specific snapshots,
 
 The current preview-card change aligns the Canvas, SVG Mockup and 3D Mockup cards at the same 5:6 presentation ratio and workspace width. This card-level match is not proof that separate Front and Back display boxes have equal visible dimensions. The Plan now requires those display boxes to be equal while keeping the actual garment print paths independent and undistorted; verify the current Front/Back presentation before treating that requirement as complete.
 
-The owner also requires a mutually exclusive size rule: only one of Front or Back may use the larger artwork-size allowance at a time, and the other must remain within a lower allowance. The earlier examples of 3000–3500 px versus 1000–1500 px are not final numbers. Exact values, the measured dimension, and which side receives the higher limit remain pending; no numeric cap should be implemented until the owner supplies them. E24 depends on E23's per-mockup print-area geometry.
+The owner requires a mutually exclusive T-shirt size rule: the owner chooses which of Front or Back receives full artwork size, while the other is limited to one-fifth artwork size. This confirms the ratio but does not establish a pixel cap or which dimension to measure. The earlier examples of 3000–3500 px versus 1000–1500 px are not approved values; do not invent numeric caps. E24 depends on E23's per-mockup print-area geometry.
 
-Canvas-to-SVG placements are already independent, path-clipped snapshots that can be moved and resized without changing the source Canvas. Their transient state remains outside the layer-only undo/draft, and the current 3D projection remains an approximation pending authored garment UV regions.
+Canvas-to-SVG placements are independent snapshots that can be transformed without changing the source Canvas. Per the 2026-12-06 E25 clarification, the 2D SVG Mockup keeps placed artwork visible beyond Print Areas rather than clipping it; the current 3D projection remains an approximation pending authored garment UV regions.
 
 ## 2026-12-05 — SVG Mockup Free Transform parity and off-area recovery
 
