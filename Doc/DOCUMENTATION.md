@@ -3143,3 +3143,9 @@ Focused GLB tests cover the raycast anchor, local-coordinate rotation handling a
 ## 2026-12-06 — GLB decal attachment rotation fix
 
 The mesh-attached artwork path had a parent/world-space mismatch: rebuilding placements while the GLB was already rotated caused `DecalGeometry` to bake the current world rotation into vertices and then receive the same rotation again from its garment parent. The rebuild now temporarily clears the garment Y rotation, updates the mesh world matrix, creates the decal geometry, and restores the saved rotation before rendering. This keeps the decal geometry in garment-local coordinates and attached through subsequent model rotations.
+
+## 2026-12-06 — Product detail page GLB mockup fallback
+
+`ProductMockupPreview` now imports the shared `Product3DMockup` from `EditorMockupPreview`. When the product/photo candidate chain is exhausted, the product page renders the same local/R2 GLB garment viewer instead of the old “Mockup photo coming soon” placeholder. The selected product colour is mapped to a garment material tint and the compact viewer exposes a rotation slider. Existing catalogue photos and their design overlay/zoom behavior remain unchanged.
+
+Validation: the focused GLB suite passes after updating its tint assertion. The product mockup suite could not execute in this sparse checkout because its existing TypeScript transpile harness requires the absent `typescript` package; no `node_modules` directory is present.

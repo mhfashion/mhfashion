@@ -5802,3 +5802,7 @@ This is a mesh-conforming visibility fix for the current one-mesh GLB, not a cla
 The SVG placement coordinate is now used as an x/y hint for a front/back raycast against the loaded GLB mesh. `DecalGeometry` receives the actual ray hit point rather than only the compatibility region centre, while the garment is temporarily unrotated so the decal remains in garment-local space. This is intended to make artwork placed on the SVG path appear physically attached to the shirt surface instead of disappearing outside the mesh or behaving like a floating card.
 
 The projection remains a compatibility map for the current single-mesh GLB. Exact panel-aware UV mapping still requires authored GLB surface metadata.
+
+## 2026-12-06 — Product detail page GLB mockup fallback
+
+The product detail media panel now reuses the Editor's real Three.js GLB garment viewer when a selected product look has no catalogue photo. The missing-photo placeholder is replaced by a compact rotatable 3D viewer with a rotation slider. Product color selection is passed into the shared GLB renderer as a material tint for Black, White, Green, Sand, Red, Navy and other known swatches; existing catalogue photos remain the first choice when available.

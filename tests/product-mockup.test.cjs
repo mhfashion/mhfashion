@@ -140,6 +140,13 @@ test("the product page renders the mockup from the selection with the design on 
   assert.equal(/mt-2 grid grid-cols-6/.test(preview), false, "no strip under the photo");
   assert.match(preview, /PRODUCT_PRINT_AREA/);
   assert.match(preview, /<EditorArtworkLayers layers=\{design\.layers\} \/>/);
+  assert.match(preview, /Product3DMockup/);
+  assert.match(preview, /data-product-3d-viewer/);
+  assert.match(preview, /PRODUCT_GARMENT_COLORS/);
+  const editorPreview = readFileSync(path.join(__dirname, "..", "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
+  assert.match(editorPreview, /export function Product3DMockup/);
+  assert.match(editorPreview, /garmentColor/);
+  assert.match(editorPreview, /material\.color\.set\(garmentColor\)/);
 });
 
 test("the editor keeps its open design so the product page can preview it", () => {

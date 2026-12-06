@@ -177,7 +177,7 @@ function artworkTextureSvg(artworkSvg: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1200" viewBox="0 0 1000 1200">${artworkSvg}</svg>`;
 }
 
-function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number; onError: () => void; placements: MockupArtworkPlacement[] }) {
+function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_MOCKUP_COLOR }: { rotation: number; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rotationRef = useRef(rotation);
   const placementsRef = useRef(placements);
@@ -308,7 +308,7 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
           if (material instanceof THREE.MeshStandardMaterial) {
             // Keep the generated fabric texture's folds/normal map, but tint the garment to
             // the same source colour as the SVG cutting panels.
-            material.color.set(SVG_MOCKUP_COLOR);
+            material.color.set(garmentColor);
             material.roughness = Math.max(material.roughness, 0.72);
             material.metalness = Math.min(material.metalness, 0.04);
           }
@@ -382,7 +382,7 @@ function GLBGarmentSurface({ rotation, onError, placements }: { rotation: number
       meshRef.current = null;
       decalGroupRef.current = null;
     };
-  }, [onError, rebuildArtworkDecals]);
+  }, [garmentColor, onError, rebuildArtworkDecals]);
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
@@ -398,6 +398,26 @@ function ThreeDPreview({ rotation, onModelError, placements }: { rotation: numbe
     </div>
   );
 }
+
+/** Compact product-page viewer that reuses the same real GLB garment as the Editor. */
+export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR }: { garmentColor?: string }) {
+  const [rotation, setRotation] = useState(18);
+  const [modelFailed, setModelFailed] = useState(false);
+  if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true">
+      <div className="absolute inset-0 touch-none">
+        <GLBGarmentSurface rotation={rotation} onError={() => setModelFailed(true)} placements={[]} garmentColor={garmentColor} />
+      </div>
+      <label className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
+        <span>3D</span>
+        <input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
+        <span className="w-7 text-right tabular-nums">{Math.round(rotation)}°</span>
+      </label>
+    </div>
+  );
+}
+
 export default function EditorMockupPreview({ mode = "2d", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
   const [rotation, setRotation] = useState(18);

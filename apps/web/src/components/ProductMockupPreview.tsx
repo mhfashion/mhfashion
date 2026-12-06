@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
+import { Product3DMockup } from "@/components/EditorMockupPreview";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import type { DesignOverlay } from "@/lib/design-draft";
 import {
@@ -23,6 +24,18 @@ type Props = {
 };
 
 const ZOOM_SCALE = 2.4;
+const PRODUCT_GARMENT_COLORS: Record<string, string> = {
+  Black: "#101214",
+  White: "#f5f6f7",
+  Green: "#236b42",
+  Sand: "#d4b78b",
+  Red: "#b83219",
+  Navy: "#203459",
+  Blue: "#2563eb",
+  Grey: "#6b7280",
+  Gray: "#6b7280",
+  Yellow: "#facc15",
+};
 
 // The mockup chain 404s whenever a look has no photo in the bucket, and an <img> that fails
 // before hydration never fires onError, so the settled image is checked once it is on screen.
@@ -170,8 +183,6 @@ export default function ProductMockupPreview({
     className: colour.className,
     candidates: mockupCandidates(slug, { color: colour.name, fit, sleeve }, { set: "product", includeDefault: false }),
   }));
-  const activeColour = colours.find((colour) => colour.name === color) ?? null;
-
   // The thumbnails ride in a rail beside the photo instead of under it, so the media block costs
   // only the photo's own height. The rail is pinned to the photo's box and scrolls internally.
   const rail = thumbs.length ? (
@@ -231,13 +242,8 @@ export default function ProductMockupPreview({
               </span>
             </>
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
-              <span
-                data-product-placeholder-swatch
-                className={`h-14 w-14 rounded-full border border-border ${activeColour?.className ?? "bg-bg-surface"}`}
-              />
-              <span className="text-[11px] font-bold text-text-primary">{activeColour?.name ?? name}</span>
-              <span className="text-[10px] text-text-muted">Mockup photo coming soon</span>
+            <div data-product-3d-viewer className="h-full w-full">
+              <Product3DMockup garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"} />
             </div>
           )}
         </div>
