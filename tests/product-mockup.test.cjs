@@ -127,6 +127,15 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /data-product-thumb=\{name\}/);
   assert.match(preview, /data-thumb-swatch=\{name\}/);
   assert.match(preview, /includeDefault: false/);
+  assert.match(preview, /slug === "lost-in-space"/);
+  assert.match(preview, /useProduct3DMockup \? \[\] : mockupCandidates/);
+  assert.match(preview, /!useProduct3DMockup && thumbs\.length/);
+  assert.match(preview, /data-product-zoom/);
+  assert.match(preview, /LOST_IN_SPACE_SAMPLE_SVG/);
+  assert.match(preview, /extract\("Font_Design"\)/);
+  assert.match(preview, /extract\("Back_Design"\)/);
+  assert.match(preview, /backArtworkSvg=\{backArtwork\}/);
+  assert.match(preview, /lightbox && \(src \|\| useProduct3DMockup\)/);
   // hover zoom and the tap-to-enlarge dialog
   assert.match(preview, /data-product-zoom-layer/);
   assert.match(preview, /data-product-lightbox/);
@@ -144,13 +153,18 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /data-product-3d-viewer/);
   assert.match(preview, /PRODUCT_GARMENT_COLORS/);
   assert.match(preview, /productArtworkSvg/);
-  assert.match(preview, /artworkSvg=\{productArtworkSvg\}/);
+  assert.match(preview, /artworkSvg=\{frontArtwork\}/);
   const editorPreview = readFileSync(path.join(__dirname, "..", "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
   assert.match(editorPreview, /export function Product3DMockup/);
   assert.match(editorPreview, /garmentColor/);
   assert.match(editorPreview, /material\.color\.set\(garmentColor\)/);
   assert.match(editorPreview, /Product 3D mockup zoom/);
-  assert.match(editorPreview, /const placements = artworkSvg \?/);
+  assert.match(editorPreview, /const placements: MockupArtworkPlacement\[\] = \[/);
+  assert.match(editorPreview, /panel: "front-body" as const/);
+  assert.match(editorPreview, /panel: "back-body" as const/);
+  const sampleDesign = readFileSync(path.join(__dirname, "..", "apps/web/public/editor/mockups/designs/lost-in-space-sample.svg"), "utf8");
+  assert.match(sampleDesign, /id="Font_Design"/);
+  assert.match(sampleDesign, /id="Back_Design"/);
 });
 
 test("the editor keeps its open design so the product page can preview it", () => {

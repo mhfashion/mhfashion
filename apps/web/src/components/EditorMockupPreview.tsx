@@ -400,21 +400,34 @@ function ThreeDPreview({ rotation, onModelError, placements }: { rotation: numbe
 }
 
 /** Compact product-page viewer that reuses the same real GLB garment as the Editor. */
-export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, artworkSvg }: { garmentColor?: string; artworkSvg?: string }) {
+export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, artworkSvg, backArtworkSvg }: { garmentColor?: string; artworkSvg?: string; backArtworkSvg?: string }) {
   const [rotation, setRotation] = useState(18);
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
-  const placements = artworkSvg ? [{
-    id: "product-design",
-    layerId: "product-design",
-    panel: "front-body" as const,
-    offsetX: 0,
-    offsetY: 0,
-    scale: { x: 1, y: 1 },
-    rotation: 0,
-    bounds: { x: 0, y: 286, width: 1000, height: 1200 },
-    artworkSvg,
-  }] : [];
+  const placements: MockupArtworkPlacement[] = [
+    ...(artworkSvg ? [{
+      id: "product-design-front",
+      layerId: "product-design-front",
+      panel: "front-body" as const,
+      offsetX: 0,
+      offsetY: 0,
+      scale: { x: 1, y: 1 },
+      rotation: 0,
+      bounds: { x: 0, y: 286, width: 1000, height: 1200 },
+      artworkSvg,
+    }] : []),
+    ...(backArtworkSvg ? [{
+      id: "product-design-back",
+      layerId: "product-design-back",
+      panel: "back-body" as const,
+      offsetX: 0,
+      offsetY: 0,
+      scale: { x: 1, y: 1 },
+      rotation: 0,
+      bounds: { x: 0, y: 286, width: 1000, height: 1200 },
+      artworkSvg: backArtworkSvg,
+    }] : []),
+  ];
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true">

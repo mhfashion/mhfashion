@@ -24,6 +24,7 @@ type Props = {
 };
 
 const ZOOM_SCALE = 2.4;
+const LOST_IN_SPACE_SAMPLE_SVG = "/editor/mockups/designs/lost-in-space-sample.svg";
 const PRODUCT_GARMENT_COLORS: Record<string, string> = {
   Black: "#101214",
   White: "#f5f6f7",
@@ -157,16 +158,58 @@ export default function ProductMockupPreview({
   slug, name, imageUrl, selection, design, colours = [], onSelectColour, className = "",
 }: Props) {
   const { color, fit, sleeve } = selection;
+  const useProduct3DMockup = slug === "lost-in-space";
   const candidates = useMemo(
-    () => mockupCandidates(slug, { color, fit, sleeve }, { set: "product", fallback: imageUrl ?? null }),
-    [slug, color, fit, sleeve, imageUrl],
+    () => useProduct3DMockup ? [] : mockupCandidates(slug, { color, fit, sleeve }, { set: "product", fallback: imageUrl ?? null }),
+    [slug, color, fit, sleeve, imageUrl, useProduct3DMockup],
   );
   const { src, advance, imgRef } = useFallbackImage(candidates);
-  const status = !src ? "empty" : src === imageUrl ? "catalog" : "mockup";
+  const status = useProduct3DMockup ? "3d" : !src ? "empty" : src === imageUrl ? "catalog" : "mockup";
   const label = selectionLabel({ color, fit, sleeve });
   const productArtworkSvg = design?.kind === "svg"
     ? `<image href="${escapeXmlAttribute(design.url)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" />`
     : undefined;
+  const [sampleArtwork, setSampleArtwork] = useState<{ front: string; back: string } | null>(null);
+
+  useEffect(() => {
+    if (!useProduct3DMockup || design) return;
+    let active = true;
+    fetch(LOST_IN_SPACE_SAMPLE_SVG)
+      .then((response) => {
+        if (!response.ok) throw new Error("Sample design SVG is unavailable");
+        return response.text();
+      })
+      .then((source) => {
+        const document = new DOMParser().parseFromString(source, "image/svg+xml");
+        const sourceSvg = document.documentElement;
+        if (document.querySelector("parsererror")) throw new Error("Sample design SVG is invalid");
+        const extract = (id: string) => {
+          const group = sourceSvg.querySelector(`[id="${id}"]`);
+          if (!group) return "";
+          const output = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          output.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          output.setAttribute("viewBox", sourceSvg.getAttribute("viewBox") ?? "0 0 3000 3500");
+          for (const child of Array.from(sourceSvg.children)) {
+            if (["style", "defs", "pattern"].includes(child.tagName.toLowerCase())) {
+              output.appendChild(child.cloneNode(true));
+            }
+          }
+          const artwork = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          artwork.setAttribute("transform", "scale(0.3333333)");
+          artwork.appendChild(group.cloneNode(true));
+          output.appendChild(artwork);
+          return Array.from(output.childNodes).map((node) => new XMLSerializer().serializeToString(node)).join("");
+        };
+        const front = extract("Font_Design");
+        const back = extract("Back_Design");
+        if (active && front && back) setSampleArtwork({ front, back });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [useProduct3DMockup, design]);
+
+  const frontArtwork = productArtworkSvg ?? (!design && useProduct3DMockup ? sampleArtwork?.front : undefined);
+  const backArtwork = !design && useProduct3DMockup ? sampleArtwork?.back : undefined;
 
   const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
   const [lightbox, setLightbox] = useState(false);
@@ -185,14 +228,14 @@ export default function ProductMockupPreview({
 
   // One tile per colour: its look photo when the bucket has one, its swatch otherwise, so the
   // strip never collapses to nothing while the R2 mockups are still being uploaded.
-  const thumbs = colours.map((colour) => ({
+  const thumbs = useProduct3DMockup ? [] : colours.map((colour) => ({
     name: colour.name,
     className: colour.className,
     candidates: mockupCandidates(slug, { color: colour.name, fit, sleeve }, { set: "product", includeDefault: false }),
   }));
   // The thumbnails ride in a rail beside the photo instead of under it, so the media block costs
   // only the photo's own height. The rail is pinned to the photo's box and scrolls internally.
-  const rail = thumbs.length ? (
+  const rail = !useProduct3DMockup && thumbs.length ? (
     <div
       data-product-thumbs
       // scrollbar hidden: a classic scrollbar would narrow the rail and shrink the square tiles
@@ -224,7 +267,24 @@ export default function ProductMockupPreview({
           // letterbox bars disappear into the photo.
           className={`group relative h-[170px] overflow-hidden rounded-2xl border border-border/70 sm:aspect-[16/10] sm:h-auto ${src ? "bg-white" : "bg-bg"} ${rail ? "ml-12 sm:ml-16" : ""}`}
         >
-          {src ? (
+          {useProduct3DMockup ? (
+            <div data-product-3d-viewer className="h-full w-full">
+              <Product3DMockup
+                garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                artworkSvg={frontArtwork}
+                backArtworkSvg={backArtwork}
+              />
+              <button
+                type="button"
+                aria-label="Zoom product image"
+                data-product-zoom
+                onClick={() => setLightbox(true)}
+                className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[9px] font-bold text-white shadow-sm"
+              >
+                <Maximize2 size={10} /> Zoom
+              </button>
+            </div>
+          ) : src ? (
             <>
               <button
                 type="button"
@@ -256,7 +316,7 @@ export default function ProductMockupPreview({
         </div>
       </div>
 
-      {lightbox && src ? (
+      {lightbox && (src || useProduct3DMockup) ? (
         <div
           ref={lightboxRef}
           tabIndex={-1}
@@ -276,7 +336,13 @@ export default function ProductMockupPreview({
             <X size={16} />
           </button>
           <div className="relative aspect-square w-full max-w-[min(92vw,640px)]">
-            <Artwork src={src} design={design} alt={label ? `${name} — ${label}` : name} />
+            {useProduct3DMockup ? (
+              <Product3DMockup
+                garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                artworkSvg={frontArtwork}
+                backArtworkSvg={backArtwork}
+              />
+            ) : src ? <Artwork src={src} design={design} alt={label ? `${name} — ${label}` : name} /> : null}
           </div>
         </div>
       ) : null}
