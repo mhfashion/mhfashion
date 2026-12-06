@@ -157,8 +157,9 @@ function ColourTile({
 export default function ProductMockupPreview({
   slug, name, imageUrl, selection, design, colours = [], onSelectColour, className = "",
 }: Props) {
-  const { color, fit, sleeve } = selection;
-  const useProduct3DMockup = slug === "lost-in-space";
+  const { color, fit, sleeve, size } = selection;
+  const normalizedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const useProduct3DMockup = normalizedSlug === "lost-in-space";
   const candidates = useMemo(
     () => useProduct3DMockup ? [] : mockupCandidates(slug, { color, fit, sleeve }, { set: "product", fallback: imageUrl ?? null }),
     [slug, color, fit, sleeve, imageUrl, useProduct3DMockup],
@@ -271,6 +272,7 @@ export default function ProductMockupPreview({
             <div data-product-3d-viewer className="h-full w-full">
               <Product3DMockup
                 garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                garmentSize={size ?? undefined}
                 artworkSvg={frontArtwork}
                 backArtworkSvg={backArtwork}
               />
@@ -339,6 +341,7 @@ export default function ProductMockupPreview({
             {useProduct3DMockup ? (
               <Product3DMockup
                 garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                garmentSize={size ?? undefined}
                 artworkSvg={frontArtwork}
                 backArtworkSvg={backArtwork}
               />
