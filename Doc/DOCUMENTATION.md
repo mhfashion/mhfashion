@@ -23,6 +23,11 @@ This file consolidates the website work log, code audit, Guide content maintenan
 - Validation: focused product-mockup tests pass 15/15, TypeScript and the production build pass, `git diff --check` is clean. Focused ESLint has 0 errors and one pre-existing warning at the product design-loading effect (`ProductDetailClient.tsx:119`).
 - Deployment: the earlier Cloudflare Actions attempt reported missing `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; verify the latest workflow after push. Until those repository secrets are configured, a successful source push does not imply the live site updated.
 
+### 2026-12-07 — Keep the T-shirt 3D garment centered
+
+- On the owner's clarification that the 3D shirt must sit in the middle of the preview, the GLB camera now positions itself relative to the garment's measured bounding-sphere center on all three axes and looks directly at that center. Product size/zoom scaling explicitly uses the viewer center as its origin.
+- Added a regression check for the camera target and centered scale origin. `tests/glb-mockup.test.cjs` passes 20/20 and `tests/product-mockup.test.cjs` passes 15/15; TypeScript, production build and `git diff --check` pass. Focused ESLint reports 0 errors and two existing ref-access warnings in `GLBGarmentSurface`.
+
 ### 2026-12-06 — Close SVG and 3D Mockup cards independently
 
 - Added a compact, keyboard-accessible **×** button to each preview card. Pointer-down on either control does not start a card drag.

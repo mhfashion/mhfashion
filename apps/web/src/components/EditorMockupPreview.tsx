@@ -291,7 +291,11 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
       const verticalDistance = garmentSphere.radius / Math.sin(verticalFov / 2);
       const horizontalDistance = garmentSphere.radius / Math.sin(horizontalFov / 2);
       const fitDistance = Math.max(verticalDistance, horizontalDistance) * 1.2;
-      camera.position.set(0, garmentSphere.center.y, Math.max(fitDistance, 2.2));
+      camera.position.set(
+        garmentSphere.center.x,
+        garmentSphere.center.y,
+        garmentSphere.center.z + Math.max(fitDistance, 2.2),
+      );
       camera.lookAt(garmentSphere.center);
     };
     const loader = new GLTFLoader();
@@ -435,7 +439,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
-      <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})` }}>
+      <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
         <GLBGarmentSurface rotation={rotation} onError={() => setModelFailed(true)} placements={placements} garmentColor={garmentColor} />
       </div>
       {showControls ? (

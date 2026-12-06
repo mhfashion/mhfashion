@@ -50,6 +50,12 @@ test("the 3D card follows the canvas ratio and does not render panel-name badges
   assert.doesNotMatch(component, /aria-label="SVG panel mapping source"/);
 });
 
+test("the product 3D garment stays centered in its viewer", () => {
+  assert.match(component, /camera\.position\.set\(\s*garmentSphere\.center\.x,\s*garmentSphere\.center\.y,\s*garmentSphere\.center\.z \+ Math\.max\(fitDistance, 2\.2\),\s*\)/);
+  assert.match(component, /camera\.lookAt\(garmentSphere\.center\)/);
+  assert.match(component, /transformOrigin: "center center"/);
+});
+
 test("canvas drops create a separate snapshot and placement for each dragged layer", () => {
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   const layers = readFileSync(path.join(root, "apps/web/src/components/EditorArtworkLayers.tsx"), "utf8");
