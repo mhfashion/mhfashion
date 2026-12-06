@@ -1,7 +1,6 @@
 "use client";
 
 import * as THREE from "three";
-import { RotateCw } from "lucide-react";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
@@ -407,6 +406,23 @@ function ThreeDPreview({ rotation, onModelError, placements }: { rotation: numbe
 /** Compact product-page viewer that reuses the same real GLB garment as the Editor. */
 const PRODUCT_SIZE_SCALE: Record<string, number> = { XS: 0.94, S: 0.97, M: 1, L: 1.03, XL: 1.06, XXL: 1.09 };
 
+function ProductRotation3DIcon() {
+  return (
+    <svg data-product-3d-rotation-icon aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 10 21 13.1 16 16.2 11 13.1 16 10Z" />
+      <path d="M11 13.1v5.8l5 3.1 5-3.1v-5.8M16 16.2V22" />
+      <path d="M5 12.2c3-7.1 19-7.1 22 0" />
+      <path d="m23.9 9.2 3.1 3-4.3.5" />
+      <path d="M27 19.8c-3 7.1-19 7.1-22 0" />
+      <path d="m8.1 22.8-3.1-3 4.3-.5" />
+      <path d="M12.2 5c-7.1 3-7.1 19 0 22" />
+      <path d="m9.2 23.9 3 3 .5-4.3" />
+      <path d="M19.8 27c7.1-3 7.1-19 0-22" />
+      <path d="m22.8 8.1-3-3-.5 4.3" />
+    </svg>
+  );
+}
+
 export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1 }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number }) {
   const [rotation, setRotation] = useState(18);
   const [zoom, setZoom] = useState(1);
@@ -455,8 +471,8 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
         </div>
       ) : null}
       {showRotationControl ? (
-        <label className="absolute bottom-3 left-1/2 z-10 flex w-[116px] -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 text-[9px] text-text-secondary shadow-md backdrop-blur" title="Rotate the 3D mockup">
-          <RotateCw size={11} aria-hidden="true" />
+        <label className="absolute bottom-3 left-1/2 z-10 flex w-[132px] -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 text-[9px] text-text-secondary shadow-md backdrop-blur" title="Rotate the 3D mockup">
+          <ProductRotation3DIcon />
           <input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
           <span className="w-6 text-right tabular-nums">{Math.round(rotation)}°</span>
         </label>

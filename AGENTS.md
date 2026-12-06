@@ -163,6 +163,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Draft layers are rendered with the same `EditorArtworkLayers` as the editor, inside a `1000 x 1200` viewBox, so the preview matches the canvas without a second renderer.
 - The enlarged 3D garment and compact rotation control are limited to normalized T-shirt `productType` values (`isTshirtProductType`); Lost in Space is only a compatibility fallback when the catalog type is missing. Other product types keep their photo/catalog preview until their own 3D mockup is ready.
 - Center the product-view garment optically: GLB camera position and `lookAt` must use the measured garment bounding-sphere center on all axes, and size/zoom scaling must use the viewer's center origin.
+- The product-page rotation control uses a compact outlined cube with orbital arrow loops (`ProductRotation3DIcon`) beside the existing range slider; do not replace it with a generic single-axis rotate glyph.
 - Never use the T-shirt 3D model as a generic missing-image fallback. If a non-T-shirt has no available photo, render the neutral unavailable state instead.
 - Tests: `tests/product-mockup.test.cjs`.
 

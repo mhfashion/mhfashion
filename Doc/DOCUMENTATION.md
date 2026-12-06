@@ -28,6 +28,11 @@ This file consolidates the website work log, code audit, Guide content maintenan
 - On the owner's clarification that the 3D shirt must sit in the middle of the preview, the GLB camera now positions itself relative to the garment's measured bounding-sphere center on all three axes and looks directly at that center. Product size/zoom scaling explicitly uses the viewer center as its origin.
 - Added a regression check for the camera target and centered scale origin. `tests/glb-mockup.test.cjs` passes 20/20 and `tests/product-mockup.test.cjs` passes 15/15; TypeScript, production build and `git diff --check` pass. Focused ESLint reports 0 errors and two existing ref-access warnings in `GLBGarmentSurface`.
 
+### 2026-12-07 — Use the requested 3D rotation icon style
+
+- The compact product-page control now pairs its rotation slider with an inline outlined cube and two orbital arrow loops, echoing the supplied 3D-rotation reference while keeping the slider and center-bottom placement intact.
+- A focused product-preview regression asserts the custom icon is present and the generic `RotateCw` glyph is absent. `tests/product-mockup.test.cjs` passes 15/15; TypeScript, production build and `git diff --check` pass. Focused ESLint reports 0 errors and two existing ref-access warnings in `GLBGarmentSurface`.
+
 ### 2026-12-06 — Close SVG and 3D Mockup cards independently
 
 - Added a compact, keyboard-accessible **×** button to each preview card. Pointer-down on either control does not start a card drag.
