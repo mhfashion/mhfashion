@@ -4052,7 +4052,7 @@ Checked item by item in the source.
 | Brush | per-tool options box: preset chips painted as rows of dabs, nib (tip, size, angle, roundness), paint (opacity, flow, spacing, smoothing), edge (softness, feather), shape dynamics (size, opacity, angle and roundness jitter, scatter, fade-out), dab blend, reset; strokes smoothed as drawn |
 | Gradients | five types, up to eight stops, presets, on-canvas axis, thumbnails |
 | Images | client-side compression (2 MB, 2000 px), nine photo-adjustment groups, non-destructive values, masks |
-| Mockups | The Editor has two product mockup modes: SVG Mockup and 3D Mockup. The product selects its SVG asset, whose garment/product regions are built from named paths and Print Areas; the number, arrangement and behavior of those paths and areas vary by product. Canvas artwork placed on an SVG remains visible beyond a Print Area in the 2D editor under E25. T-shirt and Jersey rules, plus the broader Phone Cover and future-product contract, are in E23. The 3D Mockup previews the same product/design on a model; projection is still approximate. Front/Back display parity and the T-shirt full-size/one-fifth artwork rule remain separate from actual print-path geometry. |
+| Mockups | The Editor has two product mockup modes: SVG Mockup and 3D Mockup. The product selects its SVG asset, whose regions are built from named paths and Print Areas; path and area structure/behavior vary by product. Canvas artwork remains visible beyond a Print Area in the 2D editor under E25. In 3D, artwork must stay registered to and move with the corresponding SVG path/surface as the product rotates; the per-product 3D surface mapping is an asset requirement in E23. Front/Back display parity and the T-shirt full-size/one-fifth artwork rule remain product-specific. |
 | Header Bar 2 | eight selection boxes (Product, Print Method, Fabric Type, Knit Structure, MH Cuttings, GSM, Color, Size), live price; Save and Buy disabled |
 | Edit sidebar | Designs, Elements, Photos, Patterns, Text, Uploads, Image Create; rail stays visible; additions land in the Layers box; Photos and Patterns are placeholders and code-made until their R2 libraries exist (E10) |
 | Browser draft | the layers are written to `localStorage` (`mh-fashion-design-draft-v1`) 400 ms after a change; `/create` restores them on load and says "Restored the design from your last visit"; a design-editable product page renders that draft too |
@@ -5051,6 +5051,12 @@ clarifications only: implementation has not been authorized.
   on its 3D model, which the owner wants to rotate through 360 degrees. The 3D projection is an approximation until
   the product's mesh/surface mapping is authored; keep this limitation explicit rather than claiming exact
   path-to-mesh projection.
+- **SVG-to-3D attachment:** artwork placed in an SVG Print Area must appear on the corresponding 3D product surface
+  as part of the same mapped product region. Use the SVG's paths and Print Area definitions to register each 2D
+  region to its matching 3D surface; the artwork must follow that surface's position, shape and orientation as the
+  model rotates, with no independent screen-space drift or detachment. A whole SVG mockup placed as a flat overlay
+  on the 3D model does not meet this requirement. Each product therefore needs an authored or otherwise verified
+  SVG-path/Print-Area-to-3D-surface mapping; do not claim exact alignment until that mapping exists and is checked.
 - **Shared interaction:** each placed artwork layer can be independently moved, resized and rotated as with Free
   Transform on the canvas. Print-area behavior is defined by the product's supplied SVG; artwork placement within an
   area is not restricted to its centre.
@@ -5094,6 +5100,10 @@ clarifications only: implementation has not been authorized.
   get a bigger print than an S)? Until the owner says so, one artwork size serves every size.
 - Acceptance: product selection loads that product's SVG Mockup structure; the displayed physical regions follow
   its SVG paths, and the supplied Print Area count/geometry is used without imposing a universal Front/Back model.
+  Artwork placed in each Print Area appears on its corresponding 3D surface and remains registered to that SVG
+  region while the model is rotated through 360 degrees; the artwork does not slide, drift or detach from the
+  product surface. Exact projection is accepted only after the product-specific SVG-to-3D mapping is authored and
+  validated.
   T-shirt Front and Back areas remain independently usable, the owner-selected side can use full artwork size and
   the other respects the one-fifth limit; placed artwork beyond either area remains visible and selectable in the
   2D editor per E25. Jersey's single `print_area` supports the agreed path-to-next-path continuation without
