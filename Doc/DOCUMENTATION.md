@@ -17,9 +17,9 @@ This file consolidates the website work log, code audit, Guide content maintenan
 ## Website Work Log
 
 ### 2026-12-07 — Bigger 3D garment and an in-card rotate icon on the product page
-- The editor's 3D card now fits the garment with `EDITOR_FIT_MARGIN` 1.08 instead of the 1.2 default, so the shirt fills more of the frame. The fit still uses the rotation-invariant bounding sphere, so the tighter margin cannot let the garment leave the frame at any yaw or tilt.
+- The editor's 3D card fits the garment with `EDITOR_FIT_MARGIN` 0.88 — 12% closer than the exact bounding-sphere fit — so the shirt fills more of the frame; the shirt's own silhouette still stays inside at any yaw or tilt. The product page's compact viewer and lightbox scale their canvas 1.32×.
 - The product page's compact 3D viewer replaces its icon+slider bar with the same in-card two-axis icon (`data-product-3d-rotation-icon`, the 3D cube glyph); dragging turns yaw and tilts up/down (±75°), and hidden rotation/tilt ranges keep keyboard control. The lightbox keeps its rotation/zoom bar.
-- Tests: `tests/glb-mockup.test.cjs` pins `EDITOR_FIT_MARGIN` and the fit wiring; `tests/product-mockup.test.cjs` pins the product tilt range and the removed slider bar. TypeScript, ESLint and the focused suites pass.
+- Tests: `tests/glb-mockup.test.cjs` pins `EDITOR_FIT_MARGIN` and the fit wiring; `tests/product-mockup.test.cjs` pins the 1.32× scale, the product tilt range and the removed slider bar. TypeScript, ESLint and the focused suites pass.
 
 ### 2026-12-07 — 3D mockup rotates on two axes from an in-card icon
 - The editor's 3D card no longer shows the "Rotate" label and its bottom slider. A small circular icon sits inside the card (`data-editor-mockup-rotate-icon`); dragging it — or anywhere on the card — turns the garment left/right (yaw) and up/down (tilt), clamped to ±75°. `GLBGarmentSurface` applies both `rotation.y` and `rotation.x` with Euler order `YXZ`, zeroes and restores both while rebuilding decals, and the SVG fallback tilts with `rotateX(${pitch - 7}deg)`.

@@ -269,8 +269,8 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   viewer behind the shirt. The card opens at 0° (front). There is no bottom slider: a small in-card
   rotate icon drags the garment on both axes (yaw and up/down tilt, clamped to ±75°), and visually hidden
   rotation/tilt ranges keep keyboard control. The front/back placements follow the turn. The card fits the
-  garment with an 8% margin (`EDITOR_FIT_MARGIN` 1.08), so it fills more of the frame while the
-  rotation-invariant bounding sphere keeps it inside.
+  garment with `EDITOR_FIT_MARGIN` 0.88 — 12% closer than the exact bounding-sphere fit — so it fills
+  more of the frame while the shirt's silhouette stays inside at every yaw/tilt.
 - The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
   `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
   `THREE.GLTFLoader: Couldn't load texture`.

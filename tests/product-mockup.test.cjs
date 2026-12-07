@@ -145,7 +145,7 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /garmentSize=\{size \?\? undefined\}/);
   assert.match(preview, /showControls=\{false\}/);
   assert.match(preview, /showRotationControl/);
-  assert.match(preview, /scaleMultiplier=\{1\.25\}/);
+  assert.match(preview, /scaleMultiplier=\{1\.32\}/);
   assert.match(preview, /data-product-zoom/);
   assert.match(preview, /LOST_IN_SPACE_SAMPLE_SVG/);
   assert.match(preview, /extract\("Font_Design"\)/);

@@ -26,7 +26,7 @@ const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleev
 /** How far the 3D card may tilt up or down before the garment turns over. */
 const PITCH_LIMIT = 75;
 /** The editor card fills more of its frame than the product page, which already scales its canvas. */
-const EDITOR_FIT_MARGIN = 1.08;
+const EDITOR_FIT_MARGIN = 0.88;
 // The supplied cutting SVG uses this colour for all four source panels (.st0).
 const SVG_MOCKUP_COLOR = "#ED1E24";
 const TORSO_PATH = "M270 118 L350 76 Q500 205 650 76 L730 118 L730 1090 L270 1090Z";

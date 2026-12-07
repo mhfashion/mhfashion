@@ -166,7 +166,7 @@ test("the 3D card rotates on two axes from an in-card icon, not a bottom slider"
   assert.match(component, /garment\.rotation\.order = "YXZ"/);
   assert.match(component, /garment\.rotation\.x = THREE\.MathUtils\.degToRad\(viewRef\.current\.pitch\)/);
   assert.match(component, /garment\.rotation\.x = savedGarmentRotationX/);
-  assert.match(component, /EDITOR_FIT_MARGIN = 1\.08/);
+  assert.match(component, /EDITOR_FIT_MARGIN = 0\.88/);
   assert.match(component, /fitMargin=\{EDITOR_FIT_MARGIN\}/);
   assert.doesNotMatch(component, />Rotate<\/span>/);
 });
