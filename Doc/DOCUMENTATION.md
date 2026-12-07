@@ -3209,3 +3209,9 @@ Validation: focused GLB tests pass 18/18 and the product test file passes Node s
 Created `apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg` as the requested example asset. It follows the supplied reference layout with paired body panels above and separate sleeves below, and exposes `front-body`, `back-body`, `left-sleeve`, and `right-sleeve` paths with `data-print-area="true"`. The asset remains a sample under the existing Editor public boundary; the current production/R2 SVG was not replaced.
 
 Validation: XML parsing passed, the expected `3000 x 3500` viewBox and all four semantic panel IDs were confirmed, and the focused GLB suite covers the sample contract.
+
+## 2026-12-07 — 3D decal shows the real artwork for URL photos
+
+The SVG Mockup painted a Photos-library picture correctly, but the 3D decal showed the browser's broken-image glyph: a texture is an SVG loaded as an image, and the browser refuses external resources inside one. `inlineArtworkImages` in `lib/glb-panel-mapping.ts` now fetches each external `<image href>` through a new allow-listed `/api/image-proxy` route and embeds the bytes as a data URL before `artworkTextureDocument` crops the texture. The proxy accepts only `picsum.photos`, `fastly.picsum.photos`, public R2 (`*.r2.dev`) and the `NEXT_PUBLIC_R2_PUBLIC_URL` host, follows redirects but re-checks the final host, caps a response at 8 MB, times out at 10 s and is limited to 120 requests a minute. A photo the proxy cannot fetch keeps its URL, so the rest of the artwork still paints.
+
+Verified in headless Chromium at 1440x900: the 2D SVG Mockup and the 3D decal now show the same photo (an external Picsum URL renders in both), and the proxy answers 200 with `image/jpeg` for the allowed host and 403 for `evil.example`. New tests: `tests/image-proxy.test.cjs` (route guards and the success path) and the inlining cases in `tests/glb-panel-mapping.test.cjs`.

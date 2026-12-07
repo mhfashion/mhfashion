@@ -8,6 +8,7 @@ const {
   artworkTextureDocument,
   buildGlbPanelRegions,
   canonicalizeModel,
+  inlineArtworkImages,
   MOCKUP_PANEL_BOUNDS,
   modelOrientationYaw,
   projectSvgPlacementToGlb,
@@ -200,4 +201,37 @@ test("the decal texture is cropped to the placement box", () => {
   assert.match(document, /width="1024"/);
   assert.match(document, /height="512"/);
   assert.match(document, /<g><rect width="10" height="10"\/><\/g>/);
+});
+
+test("an external photo is embedded so the texture can paint it", async () => {
+  const artwork = '<g><image href="https://picsum.photos/seed/x/10/10" x="0" y="0" width="10" height="10"/></g>';
+  const calls = [];
+  const inlined = await inlineArtworkImages(artwork, async (url) => {
+    calls.push(url);
+    return new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }), {
+      status: 200,
+      headers: { "content-type": "image/png" },
+    });
+  });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /^\/api\/image-proxy\?url=/);
+  assert.match(inlined, /href="data:image\/png;base64,AQID"/);
+  assert.doesNotMatch(inlined, /picsum\.photos/);
+});
+
+test("an inlined or local photo is left alone", async () => {
+  const artwork = '<image href="data:image/png;base64,AQID"/>';
+  let called = 0;
+  const inlined = await inlineArtworkImages(artwork, async () => {
+    called += 1;
+    return new Response();
+  });
+  assert.equal(called, 0);
+  assert.equal(inlined, artwork);
+});
+
+test("a photo the proxy cannot fetch keeps its URL", async () => {
+  const artwork = '<image href="https://picsum.photos/seed/x/10/10"/>';
+  const inlined = await inlineArtworkImages(artwork, async () => new Response("nope", { status: 502 }));
+  assert.match(inlined, /picsum\.photos/);
 });

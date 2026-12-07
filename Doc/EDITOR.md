@@ -274,6 +274,14 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
 - The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
   `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
   `THREE.GLTFLoader: Couldn't load texture`.
+- A texture is an SVG loaded as an image, and the browser refuses external resources inside one. A photo
+  referenced by URL (the Photos library's Lorem Picsum placeholders, or a licensed R2 photo) therefore
+  painted as the browser's broken-image glyph on the decal while the 2D mockup showed the photo. Before the
+  texture is cropped, `inlineArtworkImages` fetches each external `<image href>` through
+  `/api/image-proxy` and embeds its bytes as a data URL. The proxy accepts only the placeholder photo host,
+  public R2 (`*.r2.dev`) and the `NEXT_PUBLIC_R2_PUBLIC_URL` host, caps a response at 8 MB, times out at 10 s and is
+  rate limited;
+  a photo it cannot fetch keeps its URL.
 - In the 2D SVG Mockup, artwork is rendered above the garment SVG and stays visible when it extends beyond
   the Print Area; the actual path decides where a Canvas drop is accepted but does not clip placed pixels.
   Click or drag the visible off-path artwork to select it and move it back. No separate **Placed artwork**

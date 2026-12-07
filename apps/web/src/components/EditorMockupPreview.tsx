@@ -10,6 +10,7 @@ import {
   artworkTextureDocument,
   buildGlbPanelRegions,
   canonicalizeModel,
+  inlineArtworkImages,
   MOCKUP_PANEL_BOUNDS,
   projectSvgPlacementToGlb,
   type Bounds2,
@@ -299,91 +300,98 @@ function GLBGarmentSurface({ rotation, pitch = 0, fitMargin = 1.2, onError, plac
       // The texture is the artwork cropped to its own placement box. The decal
       // box carries that same box, so the artwork lands where the 2D mockup
       // shows it instead of shrinking inside the full 1000 x 1200 canvas.
-      const textureDocument = artworkTextureDocument(placement.artworkSvg, placement.bounds);
-      loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(textureDocument)}`, (texture) => {
-        if (decalGroupRef.current !== decals) {
-          texture.dispose();
-          return;
-        }
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.needsUpdate = true;
-        // DecalGeometry emits vertices in the mesh's current world space. The decal group is
-        // intentionally a child of `garment`, so build it while that parent is unrotated; otherwise
-        // a placement update after the user rotates the model bakes the old rotation into the decal
-        // and the parent applies it a second time, making the artwork appear detached.
-        const savedGarmentRotationX = garment.rotation.x;
-        const savedGarmentRotationY = garment.rotation.y;
-        garment.rotation.x = 0;
-        garment.rotation.y = 0;
-        garment.updateMatrixWorld(true);
-        // The torso is found by a ray cast along its outward normal. A sleeve is
-        // a tube: the projection carries the surface point and normal, because a
-        // ray from +Z passes above the sloped sleeve cap and misses the mesh.
-        const isBack = projection.normal < 0;
-        const raycaster = new THREE.Raycaster();
-        let hitPoint: THREE.Vector3 | null = null;
-        let hitMesh: THREE.Mesh | null = null;
-        if (projection.surface && projection.normalVector) {
-          // Snap the computed tube point onto the real mesh along its outward
-          // normal, so the decal is cut into the surface rather than floating
-          // just off it, and use the mesh the ray actually hits.
-          const normal = projection.normalVector;
-          const rayOrigin = new THREE.Vector3(
-            projection.surface.x + normal.x * projection.depth,
-            projection.surface.y + normal.y * projection.depth,
-            projection.surface.z + normal.z * projection.depth,
-          );
-          raycaster.set(rayOrigin, new THREE.Vector3(-normal.x, -normal.y, -normal.z));
-          const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
-          hitPoint =
-            surfaceHit?.point ??
-            new THREE.Vector3(
-              projection.surface.x,
-              projection.surface.y,
-              projection.surface.z,
+      // A photo referenced by URL is embedded first: a texture is an SVG loaded
+      // as an image, and the browser refuses external resources inside one, so
+      // the picture would otherwise paint as a broken-image glyph.
+      void (async () => {
+        const inlined = await inlineArtworkImages(placement.artworkSvg);
+        if (decalGroupRef.current !== decals) return;
+        const textureDocument = artworkTextureDocument(inlined, placement.bounds);
+        loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(textureDocument)}`, (texture) => {
+          if (decalGroupRef.current !== decals) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.needsUpdate = true;
+          // DecalGeometry emits vertices in the mesh's current world space. The decal group is
+          // intentionally a child of `garment`, so build it while that parent is unrotated; otherwise
+          // a placement update after the user rotates the model bakes the old rotation into the decal
+          // and the parent applies it a second time, making the artwork appear detached.
+          const savedGarmentRotationX = garment.rotation.x;
+          const savedGarmentRotationY = garment.rotation.y;
+          garment.rotation.x = 0;
+          garment.rotation.y = 0;
+          garment.updateMatrixWorld(true);
+          // The torso is found by a ray cast along its outward normal. A sleeve is
+          // a tube: the projection carries the surface point and normal, because a
+          // ray from +Z passes above the sloped sleeve cap and misses the mesh.
+          const isBack = projection.normal < 0;
+          const raycaster = new THREE.Raycaster();
+          let hitPoint: THREE.Vector3 | null = null;
+          let hitMesh: THREE.Mesh | null = null;
+          if (projection.surface && projection.normalVector) {
+            // Snap the computed tube point onto the real mesh along its outward
+            // normal, so the decal is cut into the surface rather than floating
+            // just off it, and use the mesh the ray actually hits.
+            const normal = projection.normalVector;
+            const rayOrigin = new THREE.Vector3(
+              projection.surface.x + normal.x * projection.depth,
+              projection.surface.y + normal.y * projection.depth,
+              projection.surface.z + normal.z * projection.depth,
             );
-          hitMesh = (surfaceHit?.object as THREE.Mesh | undefined) ?? (meshes[0] as THREE.Mesh);
-        } else {
-          const rayOrigin = new THREE.Vector3(
-            projection.x,
-            projection.y,
-            isBack ? -modelSize.z : modelSize.z,
+            raycaster.set(rayOrigin, new THREE.Vector3(-normal.x, -normal.y, -normal.z));
+            const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
+            hitPoint =
+              surfaceHit?.point ??
+              new THREE.Vector3(
+                projection.surface.x,
+                projection.surface.y,
+                projection.surface.z,
+              );
+            hitMesh = (surfaceHit?.object as THREE.Mesh | undefined) ?? (meshes[0] as THREE.Mesh);
+          } else {
+            const rayOrigin = new THREE.Vector3(
+              projection.x,
+              projection.y,
+              isBack ? -modelSize.z : modelSize.z,
+            );
+            raycaster.set(rayOrigin, new THREE.Vector3(0, 0, isBack ? 1 : -1));
+            const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
+            hitPoint = surfaceHit?.point ?? null;
+            hitMesh = (surfaceHit?.object as THREE.Mesh | undefined) ?? null;
+          }
+          if (!hitPoint || !hitMesh) {
+            garment.rotation.x = savedGarmentRotationX;
+            garment.rotation.y = savedGarmentRotationY;
+            garment.updateMatrixWorld(true);
+            texture.dispose();
+            return;
+          }
+          const basis = projection.basis;
+          const orientation = new THREE.Euler().setFromRotationMatrix(
+            new THREE.Matrix4().makeBasis(
+              new THREE.Vector3(basis.x.x, basis.x.y, basis.x.z),
+              new THREE.Vector3(basis.y.x, basis.y.y, basis.y.z),
+              new THREE.Vector3(basis.z.x, basis.z.y, basis.z.z),
+            ),
           );
-          raycaster.set(rayOrigin, new THREE.Vector3(0, 0, isBack ? 1 : -1));
-          const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
-          hitPoint = surfaceHit?.point ?? null;
-          hitMesh = (surfaceHit?.object as THREE.Mesh | undefined) ?? null;
-        }
-        if (!hitPoint || !hitMesh) {
+          const decalGeometry = new DecalGeometry(
+            hitMesh,
+            hitPoint,
+            orientation,
+            new THREE.Vector3(projection.width, projection.height, projection.depth),
+          );
           garment.rotation.x = savedGarmentRotationX;
           garment.rotation.y = savedGarmentRotationY;
           garment.updateMatrixWorld(true);
-          texture.dispose();
-          return;
-        }
-        const basis = projection.basis;
-        const orientation = new THREE.Euler().setFromRotationMatrix(
-          new THREE.Matrix4().makeBasis(
-            new THREE.Vector3(basis.x.x, basis.x.y, basis.x.z),
-            new THREE.Vector3(basis.y.x, basis.y.y, basis.y.z),
-            new THREE.Vector3(basis.z.x, basis.z.y, basis.z.z),
-          ),
-        );
-        const decalGeometry = new DecalGeometry(
-          hitMesh,
-          hitPoint,
-          orientation,
-          new THREE.Vector3(projection.width, projection.height, projection.depth),
-        );
-        garment.rotation.x = savedGarmentRotationX;
-        garment.rotation.y = savedGarmentRotationY;
-        garment.updateMatrixWorld(true);
-        const decalMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-        const decal = new THREE.Mesh(decalGeometry, decalMaterial);
-        decal.name = `svg-artwork-${placement.id}`;
-        decal.renderOrder = 2;
-        decals.add(decal);
-      });
+          const decalMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+          const decal = new THREE.Mesh(decalGeometry, decalMaterial);
+          decal.name = `svg-artwork-${placement.id}`;
+          decal.renderOrder = 2;
+          decals.add(decal);
+        });
+      })();
     });
   }, []);
 

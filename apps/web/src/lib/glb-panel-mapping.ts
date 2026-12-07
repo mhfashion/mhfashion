@@ -558,3 +558,47 @@ export function artworkTextureDocument(artworkSvg: string, bounds: Bounds2, maxP
   const height = Math.max(1, Math.round(bounds.height * scale));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}">${artworkSvg}</svg>`;
 }
+
+const EXTERNAL_IMAGE_HREF = /<image\b[^>]*?\bhref="(https?:\/\/[^"]+)"/g;
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return `data:${blob.type || "application/octet-stream"};base64,${btoa(binary)}`;
+}
+
+/**
+ * A texture is an SVG loaded as an image, and the browser refuses external resources inside one.
+ * A photo referenced by URL therefore paints as the broken-image glyph on the 3D decal while the
+ * inline SVG mockup shows it. Fetch each external `<image href>` through the same-origin proxy and
+ * embed the bytes as a data URL. A photo that cannot be fetched keeps its URL: the decal is then
+ * incomplete, but the rest of the artwork and the 2D mockup still paint.
+ */
+export async function inlineArtworkImages(
+  artworkSvg: string,
+  fetcher: (url: string) => Promise<Response> = (url) => fetch(url),
+): Promise<string> {
+  const hrefs = new Set<string>();
+  for (const match of artworkSvg.matchAll(EXTERNAL_IMAGE_HREF)) hrefs.add(match[1].replace(/&amp;/g, "&"));
+  if (hrefs.size === 0) return artworkSvg;
+  const replacements = new Map<string, string>();
+  await Promise.all([...hrefs].map(async (href) => {
+    try {
+      const response = await fetcher(`/api/image-proxy?url=${encodeURIComponent(href)}`);
+      if (!response.ok) return;
+      const contentType = response.headers.get("content-type") ?? "";
+      if (contentType && !contentType.startsWith("image/")) return;
+      replacements.set(href, await blobToDataUrl(await response.blob()));
+    } catch {
+      // Keep the original href; the 2D mockup still has the picture.
+    }
+  }));
+  if (replacements.size === 0) return artworkSvg;
+  return artworkSvg.replace(/<image\b[^>]*?\bhref="([^"]+)"/g, (tag, href: string) => {
+    const dataUrl = replacements.get(href.replace(/&amp;/g, "&"));
+    return dataUrl ? tag.replace(`href="${href}"`, `href="${dataUrl}"`) : tag;
+  });
+}

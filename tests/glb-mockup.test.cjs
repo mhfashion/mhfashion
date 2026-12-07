@@ -122,7 +122,8 @@ test("3D artwork decals are driven by the same per-layer placement transform", (
   assert.match(contract, /frame\.rotation/);
   assert.match(component, /mockupPlacementFrame\(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS\[placement\.panel\]\)/);
   assert.match(component, /projectSvgPlacementToGlb\(frame, panelBounds\[placement\.panel\], region, modelSize\.z\)/);
-  assert.match(component, /artworkTextureDocument\(placement\.artworkSvg, placement\.bounds\)/);
+  assert.match(component, /inlineArtworkImages\(placement\.artworkSvg\)/);
+  assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
 });
 
 test("GLB artwork projection uses the measured SVG-to-garment mapping", () => {
