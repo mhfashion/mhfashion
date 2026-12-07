@@ -104,7 +104,7 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} pitch=\{pitch\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(/);
   assert.match(component, /hitMesh/);
@@ -157,6 +157,16 @@ test("the GLB is turned so the front faces the camera and the decal follows the 
   assert.match(component, /const isBack = projection\.normal < 0/);
   assert.match(component, /raycaster\.intersectObjects\(meshes, false\)/);
   assert.match(component, /new THREE\.Vector3\(0, 0, isBack \? 1 : -1\)/);
+});
+
+test("the 3D card rotates on two axes from an in-card icon, not a bottom slider", () => {
+  assert.match(component, /data-editor-mockup-rotate-icon="true"/);
+  assert.match(component, /aria-label="3D mockup tilt"/);
+  assert.match(component, /startPitch/);
+  assert.match(component, /garment\.rotation\.order = "YXZ"/);
+  assert.match(component, /garment\.rotation\.x = THREE\.MathUtils\.degToRad\(viewRef\.current\.pitch\)/);
+  assert.match(component, /garment\.rotation\.x = savedGarmentRotationX/);
+  assert.doesNotMatch(component, />Rotate<\/span>/);
 });
 
 test("decal geometry is built in garment-local space before parent rotation is restored", () => {

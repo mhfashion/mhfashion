@@ -16,6 +16,11 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-07 — 3D mockup rotates on two axes from an in-card icon
+- The editor's 3D card no longer shows the "Rotate" label and its bottom slider. A small circular icon sits inside the card (`data-editor-mockup-rotate-icon`); dragging it — or anywhere on the card — turns the garment left/right (yaw) and up/down (tilt), clamped to ±75°. `GLBGarmentSurface` applies both `rotation.y` and `rotation.x` with Euler order `YXZ`, zeroes and restores both while rebuilding decals, and the SVG fallback tilts with `rotateX(${pitch - 7}deg)`.
+- Keyboard and screen-reader users keep both axes through visually hidden ranges (`3D mockup rotation` 0–360, `3D mockup tilt` −75–75); the header readout shows both angles.
+- Tests: `tests/glb-mockup.test.cjs` pins the icon, the tilt control, the `YXZ` order and the removed label; `tests/canvas-shell.test.cjs` still finds `aria-label="3D mockup rotation"` and `data-editor-mockup-interactive`. TypeScript and the focused suites pass.
+
 ### 2026-12-07 — Make `main` green: reconcile three stale test assertions
 - Three assertions had drifted from the code and failed on pristine `main`: `repo-layout` rejected the tracked `editor/` module, `env-example` still demanded `ADMIN_API_TOKEN` in `admin-api-guard.ts`, and `admin-takedown` still looked for an "Artwork file URL" input in `AdminProducts.tsx`.
 - `tests/repo-layout.test.cjs` now allows `editor/`; the `Plan/PLAN.md` "Repository layout and file rules" table and `AGENTS.md` record the module, its public boundary (`editor/src/index.ts`), and that the live `/create` editor still lives in `apps/web/src/components`.
