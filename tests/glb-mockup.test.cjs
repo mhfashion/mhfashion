@@ -106,7 +106,9 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
   assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
-  assert.match(component, /new DecalGeometry\(mesh, decalPosition, orientation, decalSize\)/);
+  assert.match(component, /new DecalGeometry\(/);
+  assert.match(component, /surfaceHit\.object as THREE\.Mesh/);
+  assert.match(component, /surfaceHit\.point/);
   assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
   assert.doesNotMatch(component, /svg-artwork-surface-/);
   assert.doesNotMatch(component, /new THREE\.PlaneGeometry\(projection\.size\.x/);
@@ -115,29 +117,46 @@ test("the original GLB garment remains the 3D surface and mirrors every placed l
 });
 
 test("3D artwork decals are driven by the same per-layer placement transform", () => {
-  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-surface-contract.ts"), "utf8");
-  assert.match(contract, /mockupPlacementFrame\(placement, panelTransform\)/);
-  assert.match(contract, /placement\.rotation/);
-  assert.match(component, /artworkTextureSvg\(placement\.artworkSvg\)/);
+  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-panel-mapping.ts"), "utf8");
+  assert.match(contract, /export function projectSvgPlacementToGlb/);
+  assert.match(contract, /frame\.rotation/);
+  assert.match(component, /mockupPlacementFrame\(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS\[placement\.panel\]\)/);
+  assert.match(component, /projectSvgPlacementToGlb\(frame, panelBounds\[placement\.panel\], region, modelSize\.z\)/);
+  assert.match(component, /artworkTextureDocument\(placement\.artworkSvg, placement\.bounds\)/);
 });
 
-test("GLB artwork projection uses a reusable SVG surface contract", () => {
-  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-surface-contract.ts"), "utf8");
-  assert.match(component, /projectSvgPlacementToGlb/);
-  assert.match(component, /projectSvgPlacementToGlb\(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS\[placement\.panel\], size\)/);
-  assert.match(contract, /export const GLB_SURFACE_REGIONS/);
+test("GLB artwork projection uses the measured SVG-to-garment mapping", () => {
+  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-panel-mapping.ts"), "utf8");
+  assert.match(component, /canonicalizeModel/);
+  assert.match(component, /buildGlbPanelRegions/);
+  assert.match(component, /measurePanelBounds/);
+  assert.match(contract, /export function modelOrientationYaw/);
+  assert.match(contract, /export function canonicalizeModel/);
+  assert.match(contract, /export function buildGlbPanelRegions/);
+  assert.match(contract, /export function artworkTextureDocument/);
+  assert.match(contract, /export const MOCKUP_PANEL_BOUNDS/);
   for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
     assert.match(contract, new RegExp(`"${id}":`));
   }
-  assert.match(contract, /sourceBounds/);
-  assert.match(contract, /surfaceCenter/);
-  assert.match(contract, /surfaceSize/);
-  assert.match(contract, /depth: 0\.18/);
-  assert.match(contract, /depth: 0\.12/);
-  assert.match(contract, /mockupPlacementFrame\(placement, panelTransform\)/);
-  assert.match(contract, /placement\.rotation \* Math\.PI/);
+  assert.match(contract, /horizontalAxis/);
+  assert.match(contract, /horizontal: \{ from/);
+  assert.match(contract, /vertical: \{ top/);
+  assert.match(contract, /normal: 1 \| -1/);
+  assert.match(contract, /depth: number/);
+  assert.doesNotMatch(contract, /surfaceCenter/);
   assert.doesNotMatch(component, /const sourceX = placement\.offsetX \/ 3000/);
   assert.doesNotMatch(component, /const artworkWidth = \(sleeve \?/);
+});
+
+test("the GLB is turned so the front faces the camera and the decal follows the surface normal", () => {
+  assert.match(component, /const authored = collectMeshGeometry\(meshes, model\)/);
+  assert.match(component, /const canonical = canonicalizeModel\(authored\)/);
+  assert.match(component, /model\.rotation\.y = canonical\.yaw/);
+  assert.match(component, /regionsRef\.current = buildGlbPanelRegions\(canonical\)/);
+  assert.match(component, /panelBoundsRef\.current = measurePanelBounds\(\)/);
+  assert.match(component, /const isBack = projection\.normal < 0/);
+  assert.match(component, /raycaster\.intersectObjects\(meshes, false\)/);
+  assert.match(component, /new THREE\.Vector3\(0, 0, isBack \? 1 : -1\)/);
 });
 
 test("decal geometry is built in garment-local space before parent rotation is restored", () => {
@@ -145,9 +164,10 @@ test("decal geometry is built in garment-local space before parent rotation is r
   assert.match(component, /garment\.rotation\.y = 0/);
   assert.match(component, /garment\.updateMatrixWorld\(true\)/);
   assert.match(component, /new THREE\.Raycaster\(\)/);
-  assert.match(component, /raycaster\.intersectObject\(mesh, false\)/);
-  assert.match(component, /surfaceHit\?\.point \?\? position/);
-  assert.match(component, /new DecalGeometry\(mesh, decalPosition, orientation, decalSize\)/);
+  assert.match(component, /raycaster\.intersectObjects\(meshes, false\)/);
+  assert.match(component, /surfaceHit\.point/);
+  assert.match(component, /new DecalGeometry\(/);
+  assert.match(component, /surfaceHit\.object as THREE\.Mesh/);
   assert.match(component, /garment\.rotation\.y = savedGarmentRotationY/);
 });
 

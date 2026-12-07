@@ -88,6 +88,8 @@ Anything not yet decided lives in section 13 (Open / Deferred).
 
 **Named-panel mockup trial (2026-12-05):** The supplied T-shirt SVG now uses `front-body`, `back-body`, `left-sleeve`, and `right-sleeve` path IDs. The revised SVG is stored in the existing R2 trial key `mockups/t shirt patten.svg` and mirrored in the local 2D fallback. The live Web 3D preview now assembles those named panel semantics into one connected T-shirt silhouette with front/back faces, sleeve seams, and rotation controls. This remains an SVG/CSS prototype; GLB mesh, cloth simulation, and UV texture projection are deferred.
 
+**GLB panel mapping (2026-12-07):** The editor's 3D card now maps each SVG mockup placement onto the loaded GLB garment. It measures the mesh, turns the model so the arms run along X and the front faces +Z, derives the four panel regions from the geometry, projects each placement box into its region, and crops the decal texture to the same box. Front, back, sleeve, moved, scaled and rotated placements follow the SVG position; the editor card opens at 0° (front). Cloth simulation and authored UV/print-area metadata remain deferred.
+
 ---
 
 ## 1. Overview

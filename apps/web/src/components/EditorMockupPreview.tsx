@@ -6,7 +6,16 @@ import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
-import { projectSvgPlacementToGlb } from "@/lib/glb-surface-contract";
+import {
+  artworkTextureDocument,
+  buildGlbPanelRegions,
+  canonicalizeModel,
+  MOCKUP_PANEL_BOUNDS,
+  projectSvgPlacementToGlb,
+  type Bounds2,
+  type GlbPanelRegions,
+  type MeshGeometryData,
+} from "@/lib/glb-panel-mapping";
 
 export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
 export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
@@ -173,8 +182,71 @@ function TShirtFace({ face }: { face: ShirtFace }) {
   );
 }
 
-function artworkTextureSvg(artworkSvg: string) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1200" viewBox="0 0 1000 1200">${artworkSvg}</svg>`;
+function collectMeshGeometry(meshes: THREE.Mesh[], relativeTo: THREE.Object3D): MeshGeometryData {
+  relativeTo.updateMatrixWorld(true);
+  const inverse = new THREE.Matrix4().copy(relativeTo.matrixWorld).invert();
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const point = new THREE.Vector3();
+  const vector = new THREE.Vector3();
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const toLocal = new THREE.Matrix4().copy(inverse).multiply(mesh.matrixWorld);
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(toLocal);
+    const geometry = mesh.geometry;
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const base = positions.length / 3;
+    for (let i = 0; i < position.count; i += 1) {
+      point.fromBufferAttribute(position, i).applyMatrix4(toLocal);
+      positions.push(point.x, point.y, point.z);
+      if (normal) {
+        vector.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize();
+        normals.push(vector.x, vector.y, vector.z);
+      } else {
+        normals.push(0, 0, 0);
+      }
+    }
+    const index = geometry.getIndex();
+    if (index) {
+      for (let i = 0; i < index.count; i += 1) indices.push(base + index.getX(i));
+    } else {
+      for (let i = 0; i < position.count; i += 1) indices.push(base + i);
+    }
+  }
+  return { positions, normals, indices };
+}
+
+let measuredPanelBounds: Record<MockupPanelId, Bounds2> | null = null;
+
+/** Measure the real SVG path boxes once in the browser; fall back to the checked-in values. */
+function measurePanelBounds(): Record<MockupPanelId, Bounds2> {
+  if (measuredPanelBounds) return measuredPanelBounds;
+  if (typeof document === "undefined") return MOCKUP_PANEL_BOUNDS;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 3000 3500");
+  svg.style.position = "absolute";
+  svg.style.left = "-9999px";
+  svg.style.width = "3000px";
+  svg.style.height = "3500px";
+  document.body.appendChild(svg);
+  const bounds: Record<MockupPanelId, Bounds2> = { ...MOCKUP_PANEL_BOUNDS };
+  try {
+    for (const panel of Object.keys(PANEL_PATHS) as MockupPanelId[]) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", PANEL_PATHS[panel]);
+      svg.appendChild(path);
+      const box = path.getBBox();
+      if (box.width > 0 && box.height > 0) {
+        bounds[panel] = { x: box.x, y: box.y, width: box.width, height: box.height };
+      }
+    }
+  } finally {
+    svg.remove();
+  }
+  measuredPanelBounds = bounds;
+  return bounds;
 }
 
 function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_MOCKUP_COLOR }: { rotation: number; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string }) {
@@ -183,16 +255,20 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
   const placementsRef = useRef(placements);
   const garmentRef = useRef<THREE.Group | null>(null);
   const modelRef = useRef<THREE.Object3D | null>(null);
-  const meshRef = useRef<THREE.Mesh | null>(null);
+  const meshesRef = useRef<THREE.Mesh[]>([]);
   const decalGroupRef = useRef<THREE.Group | null>(null);
+  const regionsRef = useRef<GlbPanelRegions | null>(null);
+  const panelBoundsRef = useRef<Record<MockupPanelId, Bounds2> | null>(null);
   const modelSizeRef = useRef(new THREE.Vector3(1, 1, 1));
   rotationRef.current = rotation;
   placementsRef.current = placements;
 
   const rebuildArtworkDecals = useCallback((nextPlacements: MockupArtworkPlacement[]) => {
-    const mesh = meshRef.current;
+    const meshes = meshesRef.current;
     const garment = garmentRef.current;
-    if (!mesh || !garment) return;
+    const regions = regionsRef.current;
+    const panelBounds = panelBoundsRef.current;
+    if (!meshes.length || !garment || !regions || !panelBounds) return;
     const previous = decalGroupRef.current;
     if (previous) {
       previous.traverse((object) => {
@@ -208,16 +284,19 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
     decals.name = "svg-artwork-decal-projections";
     decalGroupRef.current = decals;
     garment.add(decals);
-    const size = modelSizeRef.current;
+    const modelSize = modelSizeRef.current;
     const loader = new THREE.TextureLoader();
     nextPlacements.forEach((placement) => {
       if (!placement.artworkSvg) return;
-      const projection = projectSvgPlacementToGlb(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[placement.panel], size);
-      if (!projection) return;
-      const position = new THREE.Vector3(projection.position.x, projection.position.y, projection.position.z);
-      const decalSize = new THREE.Vector3(projection.size.x, projection.size.y, projection.size.z);
-      const orientation = new THREE.Euler(0, projection.yaw, projection.roll);
-      loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artworkTextureSvg(placement.artworkSvg))}`, (texture) => {
+      const region = regions[placement.panel];
+      if (!region) return;
+      const frame = mockupPlacementFrame(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[placement.panel]);
+      const projection = projectSvgPlacementToGlb(frame, panelBounds[placement.panel], region, modelSize.z);
+      // The texture is the artwork cropped to its own placement box. The decal
+      // box carries that same box, so the artwork lands where the 2D mockup
+      // shows it instead of shrinking inside the full 1000 x 1200 canvas.
+      const textureDocument = artworkTextureDocument(placement.artworkSvg, placement.bounds);
+      loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(textureDocument)}`, (texture) => {
         if (decalGroupRef.current !== decals) {
           texture.dispose();
           return;
@@ -231,18 +310,37 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
         const savedGarmentRotationY = garment.rotation.y;
         garment.rotation.y = 0;
         garment.updateMatrixWorld(true);
-        // The compatibility region is only an initial x/y hint. Find the actual
-        // garment surface under that placement before building the decal so the
-        // artwork is cut into the shirt mesh rather than floating in front of it.
+        // The projected x/y is where the 2D placement sits on the garment silhouette;
+        // the ray finds the actual surface depth under it so the decal is cut into the mesh.
+        const isBack = projection.normal < 0;
         const raycaster = new THREE.Raycaster();
-        const isBack = Math.abs(projection.yaw) > Math.PI / 2;
-        const rayOrigin = new THREE.Vector3(projection.position.x, projection.position.y, isBack ? -2 : 2);
-        garment.localToWorld(rayOrigin);
-        const rayDirection = new THREE.Vector3(0, 0, isBack ? 1 : -1);
-        raycaster.set(rayOrigin, rayDirection);
-        const surfaceHit = raycaster.intersectObject(mesh, false)[0];
-        const decalPosition = surfaceHit?.point ?? position;
-        const decalGeometry = new DecalGeometry(mesh, decalPosition, orientation, decalSize);
+        const rayOrigin = new THREE.Vector3(
+          projection.x,
+          projection.y,
+          isBack ? -modelSize.z : modelSize.z,
+        );
+        raycaster.set(rayOrigin, new THREE.Vector3(0, 0, isBack ? 1 : -1));
+        const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
+        if (!surfaceHit) {
+          garment.rotation.y = savedGarmentRotationY;
+          garment.updateMatrixWorld(true);
+          texture.dispose();
+          return;
+        }
+        const basis = projection.basis;
+        const orientation = new THREE.Euler().setFromRotationMatrix(
+          new THREE.Matrix4().makeBasis(
+            new THREE.Vector3(basis.x.x, basis.x.y, basis.x.z),
+            new THREE.Vector3(basis.y.x, basis.y.y, basis.y.z),
+            new THREE.Vector3(basis.z.x, basis.z.y, basis.z.z),
+          ),
+        );
+        const decalGeometry = new DecalGeometry(
+          surfaceHit.object as THREE.Mesh,
+          surfaceHit.point,
+          orientation,
+          new THREE.Vector3(projection.width, projection.height, projection.depth),
+        );
         garment.rotation.y = savedGarmentRotationY;
         garment.updateMatrixWorld(true);
         const decalMaterial = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -301,10 +399,10 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
     const load = (url: string, allowFallback: boolean) => loader.load(url, (gltf) => {
       if (disposed) return;
       const model = gltf.scene;
-      let firstMesh: THREE.Mesh | null = null;
+      const meshes: THREE.Mesh[] = [];
       model.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
-        firstMesh ??= object;
+        meshes.push(object);
         object.castShadow = true;
         object.receiveShadow = true;
         const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -318,6 +416,17 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
           }
         });
       });
+      if (!meshes.length) {
+        onError();
+        return;
+      }
+      // The authored model may face any horizontal axis. Measure the garment
+      // first, then turn it so the arms run along X and the front faces +Z; the
+      // SVG panels and the decal projector both use that frame.
+      const authored = collectMeshGeometry(meshes, model);
+      const canonical = canonicalizeModel(authored);
+      model.rotation.y = canonical.yaw;
+      model.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
       const center = bounds.getCenter(new THREE.Vector3());
@@ -327,8 +436,12 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
       garment.add(model);
       garmentRef.current = garment;
       modelRef.current = model;
-      meshRef.current = firstMesh;
-      modelSizeRef.current = size.multiplyScalar(scale);
+      meshesRef.current = meshes;
+      modelSizeRef.current = new THREE.Vector3(canonical.size.x, canonical.size.y, canonical.size.z);
+      garment.rotation.y = 0;
+      garment.updateMatrixWorld(true);
+      regionsRef.current = buildGlbPanelRegions(canonical);
+      panelBoundsRef.current = measurePanelBounds();
       // Fit the full garment inside the Canvas-matching 5:6 preview card. Using the bounding sphere rather than
       // a fixed camera distance prevents the collar and hem from being cropped at any rotation.
       model.updateMatrixWorld(true);
@@ -383,7 +496,9 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
       renderer.domElement.remove();
       garmentRef.current = null;
       modelRef.current = null;
-      meshRef.current = null;
+      meshesRef.current = [];
+      regionsRef.current = null;
+      panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
   }, [garmentColor, onError, rebuildArtworkDecals]);
@@ -437,7 +552,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
       offsetY: 0,
       scale: { x: 1, y: 1 },
       rotation: 0,
-      bounds: { x: 0, y: 286, width: 1000, height: 1200 },
+      bounds: { x: 0, y: 0, width: 1000, height: 1200 },
       artworkSvg,
     }] : []),
     ...(backArtworkSvg ? [{
@@ -448,7 +563,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
       offsetY: 0,
       scale: { x: 1, y: 1 },
       rotation: 0,
-      bounds: { x: 0, y: 286, width: 1000, height: 1200 },
+      bounds: { x: 0, y: 0, width: 1000, height: 1200 },
       artworkSvg: backArtworkSvg,
     }] : []),
   ];
@@ -483,7 +598,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
 
 export default function EditorMockupPreview({ mode = "2d", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
-  const [rotation, setRotation] = useState(18);
+  const [rotation, setRotation] = useState(0);
   const [modelFailed, setModelFailed] = useState(false);
   const rotationDragRef = useRef<RotationDrag | null>(null);
   const handleModelError = useCallback(() => setModelFailed(true), []);

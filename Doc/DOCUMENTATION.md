@@ -16,6 +16,12 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-07 — Map SVG mockup placements onto the 3D GLB garment
+- The editor's 3D card no longer places artwork with fixed per-panel rectangles. `lib/glb-panel-mapping.ts` reads the loaded GLB mesh, turns the model so the arms run along X and the front faces +Z, measures the four SVG cutting panels (`front-body`, `back-body`, `left-sleeve`, `right-sleeve`) from the classified triangles, and projects each SVG placement box into the measured panel. The artwork texture is cropped to the same box, so a layer keeps its relative position, scale and rotation on the 3D shirt.
+- The decal is built at the ray hit on the actual mesh surface; front/back is chosen from the projected normal, and the back panel mirrors X for the viewer behind the shirt. The editor opens the 3D card at 0° (front).
+- The GLB's embedded textures load from same-origin blob URLs, so `proxy.ts` now allows `blob:` in `connect-src`; without it the shirt rendered untextured and logged `THREE.GLTFLoader: Couldn't load texture`.
+- Validation: `node --test tests/glb-panel-mapping.test.cjs tests/glb-mockup.test.cjs` passes 28/28. With the production server running, the full suite passes 1066/1070; the three remaining failures reproduce on pristine `main` (`repo-layout` rejects the tracked `editor/` folder, `env-example` still expects `ADMIN_API_TOKEN` in `admin-api-guard.ts`, and `admin-takedown` still expects an `Artwork file URL` control in `AdminProducts.tsx`). TypeScript, ESLint (0 errors; the two existing ref-access warnings in `GLBGarmentSurface` remain) and the production build pass. A Chromium pass on the production build verified front, back, moved/scaled/rotated, sleeve and 180° rotation states; the artwork followed the SVG placement on the 3D shirt.
+
 ### 2026-12-07 — Apply the enlarged 3D preview to all T-shirt products only
 
 - The product page now passes catalog `productType` to the mockup preview and recognizes normalized T-shirt/Tee labels. All T-shirt products use the existing enlarged 3D viewer, compact rotation control, selected color/size, and Zoom flow; Lost in Space remains a fallback only when its catalog type is missing.

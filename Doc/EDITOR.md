@@ -260,6 +260,17 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   and using **Mockup options → Delete placement** removes only that SVG instance; the Canvas source and
   neighboring placements remain. Placement changes participate in Undo/Redo and the working design
   draft. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
+- The 3D card maps each placement onto the GLB garment, not onto a fixed rectangle. On load it reads the
+  mesh, turns the model so the arms run along X and the front faces +Z, classifies the triangles into the
+  four panels (`front-body`, `back-body`, `left-sleeve`, `right-sleeve`) and measures each panel's surface
+  bounds. The placement's box is projected into that panel, and its artwork texture is cropped to the same
+  box, so a layer sits at the same relative position on the 3D shirt as it does on the SVG path. Moving,
+  scaling or rotating a placement moves, scales or rotates the decal; the back panel is mirrored for the
+  viewer behind the shirt. The card opens at 0° (front); the rotation slider turns the garment and the
+  front/back placements follow.
+- The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
+  `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
+  `THREE.GLTFLoader: Couldn't load texture`.
 - In the 2D SVG Mockup, artwork is rendered above the garment SVG and stays visible when it extends beyond
   the Print Area; the actual path decides where a Canvas drop is accepted but does not clip placed pixels.
   Click or drag the visible off-path artwork to select it and move it back. No separate **Placed artwork**

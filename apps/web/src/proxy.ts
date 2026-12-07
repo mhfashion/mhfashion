@@ -11,7 +11,8 @@ import { NextResponse } from "next/server";
  * - `style-src 'self' 'unsafe-inline'` — canvas geometry and the docked panels are inline styles.
  * - `img-src 'self' data: blob: https:` — every design preview, uploaded photo and SVG is a data URL, the
  *   editor reads blobs, and catalogue/mockup pictures may arrive from the R2 public host.
- * - `connect-src 'self' https: wss:` — Supabase REST/auth and the payment, delivery and search routes.
+ * - `connect-src 'self' https: wss: blob:` — Supabase REST/auth and the payment, delivery and search routes;
+ *   the GLB's embedded textures are decoded from same-origin blob URLs.
  * - `frame-ancestors 'none'` — nothing frames the shop; `object-src 'none'` — no plugin content.
  */
 const CONTENT_SECURITY_POLICY = [
@@ -22,7 +23,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https: wss:",
+  "connect-src 'self' https: wss: blob:",
   "media-src 'self' data: blob:",
   "worker-src 'self' blob:",
   "form-action 'self'",

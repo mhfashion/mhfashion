@@ -167,6 +167,17 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Never use the T-shirt 3D model as a generic missing-image fallback. If a non-T-shirt has no available photo, render the neutral unavailable state instead.
 - Tests: `tests/product-mockup.test.cjs`.
 
+## Editor 3D mockup (`components/EditorMockupPreview.tsx`, `lib/glb-panel-mapping.ts`)
+- The 3D card projects each SVG mockup placement onto the loaded GLB surface; it does **not** use fixed per-panel rectangles. The mapping is measured from the GLB at load, so replacing the model does not need new constants.
+- `collectMeshGeometry` reads every mesh into the model root's space (positions, normals, indices). `modelOrientationYaw` finds the neckline dip, and `canonicalizeModel` turns the model so the arms run along X and the front faces +Z, scales it to 1.35 and centres it. The component applies `model.rotation.y = canonical.yaw`; do not rotate the mesh instead or the regions no longer match the decal frame.
+- `buildGlbPanelRegions` classifies each triangle by its centroid x (torso vs sleeve) and averaged normal z (front > 0.25, back < -0.25), then measures 1 %/99 % bounds. `torsoTop` is the **sleeve cap's** top, not the collar top: using the collar made chest artwork drift upward.
+- `projectSvgPlacementToGlb(frame, panelBounds, region, depth)` maps the frame's `u`/`v` onto the region and returns the decal basis. The back panel mirrors X (`basis.x.x = -1`), because the back view's left is the garment's +X side. The frame's rotation turns the basis, so a rotated placement rotates on the shirt.
+- `artworkTextureDocument(artworkSvg, bounds)` crops the texture to the placement box; the decal box carries the same box. Without the crop the artwork shrinks inside the full 1000 × 1200 canvas.
+- The ray is cast along ±Z from outside the model to the first mesh, and the decal is built at the hit point. The decal group is a child of `garment` and is built with `garment.rotation.y = 0`, then the saved rotation is restored, or a later placement update bakes the user's rotation into the decal.
+- The editor opens the 3D card at **0°** (front); the product page keeps 18°. The rotation slider turns the garment and front/back placements follow.
+- The GLB's embedded textures decode from same-origin blob URLs, so `proxy.ts` `connect-src` includes `blob:`. Without it the shirt renders untextured and the console logs `THREE.GLTFLoader: Couldn't load texture`.
+- Tests: `tests/glb-panel-mapping.test.cjs` parses the GLB and checks the canonical size, the four region bounds, corner order, back mirror, size/rotation and the texture crop. `tests/glb-mockup.test.cjs` pins the component wiring. If the GLB changes, re-measure the expected values; the runtime recomputes them.
+
 ## Admin orders (`components/admin/AdminOrders.tsx`)
 - Every order is listed; the screen adds a **Today** card, date presets (`Today` / `Last 7 days` / `Last 30 days` / `All`), a hand-typed `From`/`To` range, a sort select, and an "Orders by day" strip where clicking a day narrows the range to that day.
 - Stage chips, the CSV export and the summary line all read the **date-filtered** list (`inRange`), not `data.orders`, so the counts always match the rows on screen.
