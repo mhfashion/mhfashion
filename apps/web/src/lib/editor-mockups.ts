@@ -1,4 +1,5 @@
 import type { EditorProduct } from "@/lib/editor-product";
+import type { SvgMockupPrintArea } from "./svg-mockup";
 
 /**
  * The four panel ids the SVG mockup model exposes. Every product's mockup uses the same ids so a
@@ -27,6 +28,10 @@ export type EditorMockupDefinition = {
   svgFallback: string;
   /** The SVG paths that make up the mockup, and therefore the 3D model. */
   panels: Partial<Record<MockupPanelId, EditorMockupPanel>>;
+  /** The SVG's own viewBox; the 2D surface draws the mockup in these coordinates. */
+  viewBox?: { x: number; y: number; width: number; height: number };
+  /** Printable areas read from the SVG mockup's print layers. */
+  printAreas?: readonly SvgMockupPrintArea[];
   /** An authored GLB, when one exists. Without it the panels are extruded into a 3D model. */
   modelUrl?: string;
   modelFallback?: string;
@@ -76,6 +81,19 @@ export function svgPanelModelPlacement(
   };
 }
 
+function rectPathFromBounds(bounds: MockupPanelBounds): string {
+  return `M ${bounds.x} ${bounds.y} H ${bounds.x + bounds.width} V ${bounds.y + bounds.height} H ${bounds.x} Z`;
+}
+
+export function printAreaFromArtwork(
+  side: "front" | "back",
+  artwork: MockupPanelTransform,
+  id = `print-area-${side}`,
+): SvgMockupPrintArea {
+  const bounds = { x: artwork.x, y: artwork.y, width: artwork.scaleX * 1000, height: artwork.scaleY * 1200 };
+  return { id, side, path: rectPathFromBounds(bounds), bounds, artwork, continuation: false, source: "config" };
+}
+
 export const PHONE_MOCKUP_SVG_URL = "/editor/mockups/2d/phone-cover.svg";
 export const PHONE_MOCKUP_SVG_FALLBACK = PHONE_MOCKUP_SVG_URL;
 
@@ -104,6 +122,11 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
       bounds: { ...PHONE_PANEL_BOUNDS },
     },
   },
+  viewBox: { x: 0, y: 0, width: 3000, height: 3500 },
+  printAreas: [
+    printAreaFromArtwork("front", { x: 300, y: 1150, scaleX: 1, scaleY: 1 }, "print-area-front"),
+    printAreaFromArtwork("back", { x: 1700, y: 1150, scaleX: 1, scaleY: 1 }, "print-area-back"),
+  ],
   modelColor: "#dfe4e8",
   // The phone case's own gradient, so the extruded body keeps the SVG mockup's colour.
   caseGradient: [
@@ -115,3 +138,13 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
   // off the case.
   fitMargin: 0.95,
 };
+
+/** The print area a placement on `panel` belongs to, if the mockup has one. */
+export function mockupPrintAreaFor(
+  config: Pick<EditorMockupDefinition, "printAreas">,
+  panel: MockupPanelId,
+): SvgMockupPrintArea | null {
+  if (!config.printAreas?.length) return null;
+  const side = panel === "back-body" ? "back" : "front";
+  return config.printAreas.find((area) => area.side === side) ?? null;
+}

@@ -104,8 +104,8 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{config\.modelUrl\} modelFallback=\{config\.modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} \/>/);
-  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} product=\{product\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{config\.modelUrl\} modelFallback=\{config\.modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(/);
   assert.match(component, /hitMesh/);
@@ -121,8 +121,8 @@ test("3D artwork decals are driven by the same per-layer placement transform", (
   const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-panel-mapping.ts"), "utf8");
   assert.match(contract, /export function projectSvgPlacementToGlb/);
   assert.match(contract, /frame\.rotation/);
-  assert.match(component, /mockupPlacementFrame\(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS\[placement\.panel\]\)/);
-  assert.match(component, /projectSvgPlacementToGlb\(frame, panelBounds\[placement\.panel\], region, modelSize\.z\)/);
+  assert.match(component, /mockupPlacementFrame\(placement, artwork\)/);
+  assert.match(component, /projectSvgPlacementToGlb\(frame, areaBounds, projectionRegion, modelSize\.z\)/);
   assert.match(component, /inlineArtworkImages\(placement\.artworkSvg\)/);
   assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
 });

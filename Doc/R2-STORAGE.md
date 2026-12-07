@@ -81,6 +81,21 @@ It contains Front, Back, Cap Front and Cap Back panel groups with `data-print-ar
 metadata. When `NEXT_PUBLIC_R2_PUBLIC_URL` is configured, the Editor loads that public R2 object;
 development builds keep `/editor/mockups/2d/garment-panels.svg` as a local fallback.
 
+### 3.0.1 SVG mockup layers and print areas
+
+The flat SVG mockup is a set of named layers. `apps/web/src/lib/svg-mockup.ts` reads `id`,
+`inkscape:label` or `data-name`:
+- `front-body`, `back-body`, `left-sleeve`, `right-sleeve` — the garment panels.
+- `print-area-front`, `print-area-back` — a T-shirt's two printable areas.
+- `print-area` — a jersey's single printable area. A single print area is a wrap print: if the
+  artwork crosses its path, it continues onto the connected sleeve/body paths.
+
+A print layer can be a `<path>` or a `<g>` whose first path is the area. `translate`, `scale` and
+`matrix` transforms are composed; a rotation is reported as an issue. The editor fetches the SVG
+text through `/api/image-proxy`, so the bucket needs no extra CORS rule, and the 2D mockup draws the
+print area as an amber dashed guide (the artwork is not clipped to it). A new SVG upload should use
+a new object key (or bust the proxy cache) so the editor does not read the previous copy.
+
 The canonical T-shirt mockup template is `mockups/editor/templates/tshirtpatten.svg`. For the current trial, the existing R2 object is still stored at the legacy flat key `mockups/t shirt patten.svg`; the Editor URL-encodes the spaces and loads that object first, while keeping `/editor/mockups/2d/tshirtpatten.svg` as the local fallback. The supplied 3000 x 3500 SVG pattern has front and back T-shirt paths in the lower half of the artwork. No path names or SVG metadata are being changed during this trial.
 
 ### 3.1 Catalogue mockups — `mockups/product/<product-slug>/<look>.webp`

@@ -296,6 +296,12 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   tone/colour filter is an SVG `filter` attribute on a wrapper `<g>` around the `<image>`, because an
   SVG loaded as an image (the decal texture) ignores the CSS `filter` property but applies the
   attribute.
+- The SVG mockup can declare print areas: `print-area-front` / `print-area-back` for a T-shirt, or
+  `print-area` for a jersey. `lib/svg-mockup.ts` reads the named layer paths and their transforms. A
+  T-shirt's two areas map to their own torso sub-region; a jersey's single area is a wrap print, and
+  the 3D decal spans the garment so the artwork continues onto the sleeves. The 2D surface draws an
+  amber dashed print-area outline and does not clip the artwork to it. The SVG text is fetched through
+  the image proxy, because a public R2 object is readable as an image but not CORS-readable as text.
 - The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
   `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
   `THREE.GLTFLoader: Couldn't load texture`.

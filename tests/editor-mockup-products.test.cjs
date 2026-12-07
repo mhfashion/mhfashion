@@ -105,7 +105,7 @@ test("the 3D phone model is built from the SVG paths instead of a GLB", () => {
   assert.match(component, /config\.panels\[placement\.panel\]/);
   assert.match(component, /mockupPlacementFrame\(placement, panel\.artwork\)/);
   assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
-  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} product=\{product\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
 });
 
 test("the T-shirt keeps its authored GLB and four SVG panels", () => {
