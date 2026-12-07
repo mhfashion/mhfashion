@@ -16,6 +16,11 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-07 — One-axis 3D rotation and a larger garment in the card
+- The owner asked to remove the up/down rotation from the 3D Mockup and make the garment a little bigger. `PITCH_LIMIT`, the `pitch` state, the `startPitch` drag value, the tilt ranges and the `↕` readout are gone; the in-card icon (`data-editor-mockup-rotate-icon`) and the product page's icon (`data-product-3d-rotation-icon`) now turn the garment left/right only. `GLBGarmentSurface` and `ThreeDPreview` take `rotation` alone, and the SVG fallback keeps a fixed `rotateX(-7deg)`.
+- The editor card's `EDITOR_FIT_MARGIN` moved from 0.88 to 0.80, so the camera sits 20% closer than the exact bounding-sphere fit and the shirt fills more of the frame. The product page keeps its 1.2 default and 1.32× canvas scale.
+- Tests: `tests/glb-mockup.test.cjs` now asserts the single axis, the removed tilt control and `EDITOR_FIT_MARGIN = 0.80`; `tests/product-mockup.test.cjs` asserts the product tilt control is gone. TypeScript and the focused suites pass.
+
 ### 2026-12-07 — Bigger 3D garment and an in-card rotate icon on the product page
 - The editor's 3D card fits the garment with `EDITOR_FIT_MARGIN` 0.88 — 12% closer than the exact bounding-sphere fit — so the shirt fills more of the frame; the shirt's own silhouette still stays inside at any yaw or tilt. The product page's compact viewer and lightbox scale their canvas 1.32×.
 - The product page's compact 3D viewer replaces its icon+slider bar with the same in-card two-axis icon (`data-product-3d-rotation-icon`, the 3D cube glyph); dragging turns yaw and tilts up/down (±75°), and hidden rotation/tilt ranges keep keyboard control. The lightbox keeps its rotation/zoom bar.
