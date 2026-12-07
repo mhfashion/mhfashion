@@ -25,8 +25,9 @@ The repository is kept in a fixed shape so nothing is scattered. `tests/repo-lay
 | `SQL/` | numbered `NNNN_name.sql` files | SQL only: no README, no JSON. Numbers rise without repeats. The owner applies them in order in the Supabase SQL Editor. A file is never edited after it has been applied; a new number is added instead. |
 | `Worker/` | `assets.ts` | **Exactly one Worker file.** The folder is created when the R2 asset Worker is built (section 12.1) and does not exist before. Its configuration is `wrangler.assets.jsonc` at the repository root. |
 | `apps/web/` | the site | Its own `wrangler.jsonc`. |
+| `editor/` | the standalone editor module (`src/`, its own `Plan/EDITOR_PLAN.md` and `Doc/EDITOR_DOCUMENTATION.md`) | The editor is extracted from `apps/web` behind the public boundary in `editor/src/index.ts`; `apps/web` must not import its internals. Tracked at the repository root, so `tests/repo-layout.test.cjs` allows it. |
 | `tests/`, `scripts/` | tests and helper scripts | |
-| repository root | `README.md` (the repository map), `AGENTS.md` (agent rules), `package.json`, `package-lock.json`, `.gitignore`, `.github/` | Nothing else. No loose plans, notes or TODO files. |
+| repository root | `README.md` (the repository map), `AGENTS.md` (agent rules), `package.json`, `package-lock.json`, `.gitignore`, `.github/`, `editor/` | Nothing else beyond the folders listed in this table. No loose plans, notes or TODO files. |
 
 Rules that follow from this:
 1. A new top-level file or folder needs the owner's word.
@@ -1979,6 +1980,7 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
 - 2026-11-26: §12.2 now covers the editor's Photos and Patterns libraries (`photos/`, `patterns/`) and moves customers' files to `users/<account-uuid>/` and `tmp/<account-uuid>/`; decisions R2-10 to R2-14; the code changes this needs are listed in §12.2.12; Part II (II.2, E1, E10, the inputs list) and §17 search follow.
 - 2026-11-27: Added 4.7, the product page buy panel (one column, fixed group order, no preselected groups, readable and touchable chips, price from the price table, honest content, shared missing-choice rule), and 10.1, search tags on posts (hidden from customers, folded into the search column). Football jerseys recorded as the next scope.
 - 2026-12-06: Owner clarified that 2D SVG Mockup artwork must remain visible above the garment SVG even beyond the Print Area; remove the rejected Placed artwork selector and retain actual-path drop acceptance without clipping placed artwork.
+- 2026-12-07: Reconciled three stale test assertions so the suite is green on `main`: `tests/repo-layout.test.cjs` now allows the tracked `editor/` module (recorded in the layout table and `AGENTS.md`), `tests/env-example.test.cjs` and `apps/web/.env.example` drop the removed `ADMIN_API_TOKEN` (admin auth is Supabase-only), and `tests/admin-takedown.test.cjs` checks the SVG-upload control instead of the retired "Artwork file URL" input.
 
 
 

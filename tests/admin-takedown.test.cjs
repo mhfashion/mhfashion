@@ -92,7 +92,7 @@ test("there is no separate Designs module: the design ships with the product", (
   const nav = readFileSync(path.join(root, "lib/admin-nav.ts"), "utf8");
   assert.equal(nav.includes('"designs"'), false, "the sidebar has no Designs entry");
   const editor = readFileSync(path.join(root, "components/admin/AdminProducts.tsx"), "utf8");
-  for (const marker of ['aria-label="Design name"', 'aria-label="Artwork file URL"', "posted together with the product"]) {
+  for (const marker of ['aria-label="Design name"', "Choose artwork SVG", "Replace artwork SVG", "data-artwork-url", "posted together with the product"]) {
     assert.ok(editor.includes(marker), `the product editor is missing ${marker}`);
   }
 });

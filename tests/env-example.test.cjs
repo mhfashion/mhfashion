@@ -37,10 +37,11 @@ function providerRequires() {
 }
 
 /**
- * Two settings are read from an `env` parameter instead of `process.env`, so the scan cannot see them:
- * `PAYMENTS_ALLOW_MOCK` (lib/payment-webhook.ts) and the guard's own names (lib/admin-api-guard.ts).
+ * One setting is read from an `env` parameter instead of `process.env`, so the scan cannot see it:
+ * `PAYMENTS_ALLOW_MOCK` (lib/payment-webhook.ts). The admin guard's Supabase names are read through
+ * `process.env` in `adminGuardOptionsFromProcess`, so the scan already sees those.
  */
-const READ_INDIRECTLY = ["PAYMENTS_ALLOW_MOCK", "ADMIN_API_TOKEN"];
+const READ_INDIRECTLY = ["PAYMENTS_ALLOW_MOCK"];
 
 /** Worker bindings are not environment variables; they live in wrangler.jsonc and are named there. */
 const BINDINGS = ["RATE_LIMIT_KV", "MH_FASHION_ASSETS", "MH_FASHION_PRIVATE", "ASSETS"];
@@ -78,9 +79,11 @@ test("the set the code reads is not accidentally empty", () => {
   }
 });
 
-test("the two settings that are read indirectly are documented where they are read", () => {
+test("the setting read indirectly is documented where it is read", () => {
   const paymentWebhook = readFileSync(path.join(ROOT, "apps", "web", "src", "lib", "payment-webhook.ts"), "utf8");
   assert.match(paymentWebhook, /PAYMENTS_ALLOW_MOCK/, "the switch must stay named in the source");
+  // Admin routes authorize a Supabase session role; the legacy static admin token was removed.
   const guard = readFileSync(path.join(ROOT, "apps", "web", "src", "lib", "admin-api-guard.ts"), "utf8");
-  assert.match(guard, /ADMIN_API_TOKEN/, "the guard's token must stay named in the source");
+  assert.doesNotMatch(guard, /ADMIN_API_TOKEN/, "the legacy static admin token path must stay gone");
+  assert.match(guard, /SUPABASE_SERVICE_ROLE_KEY/, "the guard reads the service-role key for the role lookup");
 });

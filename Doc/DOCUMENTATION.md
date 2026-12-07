@@ -16,6 +16,13 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-07 — Make `main` green: reconcile three stale test assertions
+- Three assertions had drifted from the code and failed on pristine `main`: `repo-layout` rejected the tracked `editor/` module, `env-example` still demanded `ADMIN_API_TOKEN` in `admin-api-guard.ts`, and `admin-takedown` still looked for an "Artwork file URL" input in `AdminProducts.tsx`.
+- `tests/repo-layout.test.cjs` now allows `editor/`; the `Plan/PLAN.md` "Repository layout and file rules" table and `AGENTS.md` record the module, its public boundary (`editor/src/index.ts`), and that the live `/create` editor still lives in `apps/web/src/components`.
+- Admin API authorization is Supabase-only since 2026-12-02, so `ADMIN_API_TOKEN` is removed from `apps/web/.env.example`; `tests/env-example.test.cjs` now asserts the guard reads `SUPABASE_SERVICE_ROLE_KEY` and never names `ADMIN_API_TOKEN`.
+- The product editor uploads artwork as an SVG file (stored in R2 under `designs/`), so `tests/admin-takedown.test.cjs` checks the "Choose artwork SVG" / "Replace artwork SVG" control and `data-artwork-url` instead of a URL input.
+- Validation: `node --test` over every `tests/*.test.cjs` file that does not need a server reports 1,041 tests, 1,040 pass, 0 fail, 1 skipped. Against a production build on port 3000, the five HTTP suites (`guide-http`, `search-http`, `search-suggest-http`, `security-headers`, `admin-api-guard`) pass 29/29. `npm run build --workspace=apps/web` succeeds. The browser-driven `.cjs` suites (`editor-touch`, `storefront-e2e`, `admin-drawer-a11y`, `storefront-a11y-sweep`) were not re-run because no runtime UI code changed.
+
 ### 2026-12-07 — Map SVG mockup placements onto the 3D GLB garment
 - The editor's 3D card no longer places artwork with fixed per-panel rectangles. `lib/glb-panel-mapping.ts` reads the loaded GLB mesh, turns the model so the arms run along X and the front faces +Z, measures the four SVG cutting panels (`front-body`, `back-body`, `left-sleeve`, `right-sleeve`) from the classified triangles, and projects each SVG placement box into the measured panel. The artwork texture is cropped to the same box, so a layer keeps its relative position, scale and rotation on the 3D shirt.
 - The decal is built at the ray hit on the actual mesh surface; front/back is chosen from the projected normal, and the back panel mirrors X for the viewer behind the shirt. The editor opens the 3D card at 0° (front).

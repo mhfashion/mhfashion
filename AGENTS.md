@@ -9,6 +9,10 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `Doc/` holds documents only (index: `Doc/README.md`); `SQL/` holds numbered `NNNN_name.sql` files only, applied by
   the owner in the Supabase SQL Editor; `Worker/` will hold exactly one file, `assets.ts` (`Plan/PLAN.md` §12.1).
   `tests/repo-layout.test.cjs` fails when any of this drifts. See `Plan/PLAN.md` "Repository layout and file rules".
+- `editor/` is the tracked standalone editor module (`src/`, `Plan/EDITOR_PLAN.md`, `Doc/EDITOR_DOCUMENTATION.md`) and
+  is an allowed root entry in `tests/repo-layout.test.cjs`. `apps/web` must reach it only through
+  `editor/src/index.ts`, never by importing its internals; the live `/create` editor still lives in
+  `apps/web/src/components`, so do not confuse the two.
 - The behaviour documentation of the editor is `Doc/EDITOR.md`. `Plan/PLAN.md` §6 is a short summary that points to
   Part II — do not add editor detail to §6. Old anchors (`#unified-editor-vision`, `#editor-implementation-plan`,
   `#editor-plan-from-audit`) stay in `PLAN.md` as empty placeholders so existing links resolve.
