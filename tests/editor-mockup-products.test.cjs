@@ -1,0 +1,81 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const { loadModule } = require("./helpers/load-ts-module.cjs");
+
+const root = path.join(__dirname, "..");
+const mockups = loadModule("apps/web/src/lib/editor-mockups.ts");
+const component = readFileSync(path.join(root, "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
+const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
+const phoneSvg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/phone-cover.svg"), "utf8");
+
+test("the phone cover has its own SVG mockup with front and back panels", () => {
+  assert.match(phoneSvg, /viewBox="0 0 3000 3500"/);
+  const phone = mockups.PHONE_MOCKUP;
+  assert.equal(phone.product, "Phone");
+  assert.equal(phone.svgUrl, "/editor/mockups/2d/phone-cover.svg");
+  assert.deepEqual(Object.keys(phone.panels).sort(), ["back-body", "front-body"]);
+  for (const id of ["front-body", "back-body"]) {
+    const panel = phone.panels[id];
+    assert.ok(panel, `${id} panel`);
+    assert.match(phoneSvg, new RegExp(`id="${id}"`));
+    assert.ok(phoneSvg.includes(panel.path), `${id} path comes from the SVG mockup`);
+    assert.equal(panel.artwork.x, panel.bounds.x, `${id} artwork starts at the panel's left edge`);
+    assert.equal(
+      panel.artwork.y + 1200 / 2,
+      panel.bounds.y + panel.bounds.height / 2,
+      `${id} artwork canvas is centred on the panel`,
+    );
+    assert.equal(panel.artwork.scaleX, 1);
+    assert.equal(panel.artwork.scaleY, 1);
+  }
+  assert.deepEqual(phone.panels["back-body"].bounds, { x: 1700, y: 700, width: 1000, height: 2100 });
+  assert.deepEqual(phone.panels["front-body"].bounds, { x: 300, y: 700, width: 1000, height: 2100 });
+});
+
+test("a full-canvas placement maps onto the phone back panel without distortion", () => {
+  const { mockupPlacementFrame } = loadModule("apps/web/src/lib/mockup-transform.ts");
+  const panel = mockups.PHONE_MOCKUP.panels["back-body"];
+  const frame = mockupPlacementFrame(
+    { bounds: { x: 0, y: 0, width: 1000, height: 1200 }, offsetX: 0, offsetY: 0, scale: { x: 1, y: 1 }, rotation: 0 },
+    panel.artwork,
+  );
+  assert.equal(frame.center.x, 2200);
+  assert.equal(frame.center.y, 1750);
+  assert.equal(frame.width, 1000);
+  assert.equal(frame.height, 1200);
+});
+
+test("the 3D phone model is built from the SVG paths instead of a GLB", () => {
+  const phone = mockups.PHONE_MOCKUP;
+  assert.equal(phone.modelUrl, undefined);
+  assert.match(component, /import \{ SVGLoader \} from "three\/examples\/jsm\/loaders\/SVGLoader\.js"/);
+  assert.match(component, /new THREE\.ExtrudeGeometry\(shapes/);
+  assert.match(component, /documentSvg\.getElementById\("back-body"\)/);
+  assert.match(component, /config\.panels\[placement\.panel\]/);
+  assert.match(component, /mockupPlacementFrame\(placement, panel\.artwork\)/);
+  assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} product=\{product\} onError=\{onModelError\} placements=\{placements\} \/>/);
+});
+
+test("the T-shirt keeps its authored GLB and four SVG panels", () => {
+  assert.match(component, /const TSHIRT_MOCKUP: EditorMockupDefinition = \{/);
+  assert.match(component, /svgUrl: EDITOR_TSHIRT_MOCKUP_SVG_URL/);
+  assert.match(component, /modelUrl: EDITOR_TSHIRT_MODEL_URL/);
+  assert.match(component, /modelFallback: EDITOR_TSHIRT_MODEL_FALLBACK/);
+  assert.match(component, /Phone: PHONE_MOCKUP/);
+  assert.match(component, /return EDITOR_MOCKUPS\[product\] \?\? TSHIRT_MOCKUP/);
+});
+
+test("the editor selects the mockup by product and drops panels the product does not have", () => {
+  assert.match(canvas, /const mockupConfig = editorMockupFor\(product\)/);
+  assert.match(canvas, /<EditorMockupPreview\s+mode="2d"\s+product=\{product\}/);
+  assert.match(canvas, /<EditorMockupPreview mode="3d" product=\{product\}/);
+  assert.match(canvas, /current\.filter\(\(placement\) => mockupConfig\.panels\[placement\.panel\]\)/);
+  assert.match(component, /const config = editorMockupFor\(product\)/);
+  assert.match(component, /aria-label=\{config\.label\}/);
+  assert.match(component, /href=\{config\.svgUrl\}/);
+  assert.match(component, /data-editor-mockup-product=\{product\}/);
+  assert.match(component, /config\.modelUrl \? \(/);
+});

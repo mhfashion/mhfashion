@@ -68,14 +68,14 @@ test("grid remains optional and the initial view contains only the print canvas"
 });
 test("the requested SVG mockup and its 3D projection support layer placements and full rotation", () => {
   assert.match(mockupPreview, /EDITOR_TSHIRT_MOCKUP_SVG_URL = "https:\/\/pub-0ad8fb6584684739bddd9da2801df422\.r2\.dev\/mockups\/t%20shirt%20patten\.svg"/);
-  assert.match(mockupPreview, /href=\{EDITOR_TSHIRT_MOCKUP_SVG_URL\}/);
+  assert.match(mockupPreview, /href=\{config\.svgUrl\}/);
   assert.match(source, /setMockup3DOpen\(true\)/);
   assert.match(mockupPreview, /data-editor-mockup-interactive="true"/);
   assert.match(mockupPreview, /aria-label="3D mockup rotation"[\s\S]*?min=\{0\}[\s\S]*?max=\{360\}/);
   assert.match(mockupPreview, /rotateY\(\$\{rotation\}deg\)/);
   assert.match(mockupPreview, /setRotation\(\(\(degrees % 360\) \+ 360\) % 360\)/);
   assert.match(mockupPreview, /<MockupSvgSurface placements=\{placements\}/);
-  assert.match(mockupPreview, /placements\.map\(\(placement\) =>/);
+  assert.match(mockupPreview, /placements\.filter\(\(placement\) => config\.panels\[placement\.panel\]\)\.map\(\(placement\) =>/);
   assert.match(source, /closest\("button, input, textarea, select, \[data-editor-mockup-interactive\]"\)/);
 });
 test("the print canvas remains independently draggable without legacy mockup nodes or connector wires", () => {

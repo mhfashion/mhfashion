@@ -4,7 +4,7 @@ import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw, Trash2, X } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
-import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
+import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, editorMockupFor, type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
 import { editorToolsBarClearance } from "@/lib/editor-viewport";
@@ -564,6 +564,10 @@ function ArtworkOverlay({
 }
 
 export default function EditorCanvas({ product }: { product: EditorProduct }) {
+  // The SVG mockup and its 3D model follow the product: a phone cover shows the phone-cover
+  // panels, not the T-shirt ones.
+  const mockupConfig = editorMockupFor(product);
+  const mockupPanelArtwork = (panel: MockupPanelId) => mockupConfig.panels[panel]?.artwork ?? MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -586,6 +590,17 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const [mockupArtworkPlacements, setMockupArtworkPlacements] = useState<MockupArtworkPlacement[]>([]);
   const [selectedMockupPlacementId, setSelectedMockupPlacementId] = useState<string | null>(null);
   const pendingMockupDraftRef = useRef<{ layers: EditorArtworkLayer[]; placements: DesignMockupPlacement[] } | null>(null);
+  const mockupProductRef = useRef(product);
+  // Switching product changes which panels exist; a sleeve placement cannot live on a phone cover.
+  useEffect(() => {
+    if (mockupProductRef.current === product) return;
+    mockupProductRef.current = product;
+    setMockupArtworkPlacements((current) => {
+      const next = current.filter((placement) => mockupConfig.panels[placement.panel]);
+      return next.length === current.length ? current : next;
+    });
+    setSelectedMockupPlacementId(null);
+  }, [mockupConfig.panels, product]);
   const [layersOpen, setLayersOpen] = useState(false);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [editSidebarOpen, setEditSidebarOpen] = useState(false);
@@ -1862,15 +1877,16 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     const svg = mockupNodeRef.current?.querySelector<SVGSVGElement>("[data-editor-mockup-svg]");
     const point = mockupPointAtPointer(clientX, clientY);
     if (!svg || !point) return null;
-    const panel = (Object.keys(MOCKUP_PANEL_BOUNDS) as MockupPanelId[]).find((panelId) => {
+    const panel = (Object.keys(mockupConfig.panels) as MockupPanelId[]).find((panelId) => {
       const path = svg.querySelector<SVGGeometryElement>(`[data-editor-mockup-panel-path="${panelId}"]`);
       return !!path?.isPointInFill(point);
     });
+    const panelDef = panel ? mockupConfig.panels[panel] : undefined;
     const layer = layers.find((item) => item.id === layerId);
     const artworkSvg = serializeArtworkLayerSvg(exportSvgRef.current, layerId, sourceOffset);
     const bounds = layer ? transformedMockupBounds(layer, sourceOffset) : null;
-    if (!panel || !artworkSvg || !bounds || bounds.width <= 0 || bounds.height <= 0) return null;
-    const transform = MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
+    if (!panel || !panelDef || !artworkSvg || !bounds || bounds.width <= 0 || bounds.height <= 0) return null;
+    const transform = panelDef.artwork;
     const centerX = transform.x + (bounds.x + bounds.width / 2) * transform.scaleX;
     const centerY = transform.y + (bounds.y + bounds.height / 2) * transform.scaleY;
     return {
@@ -1923,7 +1939,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = mockupPointAtPointer(event.clientX, event.clientY);
     if (!point) return;
-    const frame = mockupPlacementFrame(origin, MOCKUP_PANEL_ARTWORK_TRANSFORMS[origin.panel]);
+    const frame = mockupPlacementFrame(origin, mockupPanelArtwork(origin.panel));
     const rawMode = event.currentTarget.dataset.editorMockupTransformHit;
     const mode = rawMode === "resize" || rawMode === "rotate" ? rawMode : "move";
     const handle = event.currentTarget.dataset.editorMockupHandle as TransformHandle | undefined;
@@ -1983,7 +1999,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
           y: localAnchor.y + (localCenter.y - localAnchor.y) * appliedFactors.y,
         };
         const nextCenter = rotateTransformPoint(scaledCenter, selectionCenter, drag.origin.rotation);
-        const baseCenter = mockupPlacementFrame(drag.origin, MOCKUP_PANEL_ARTWORK_TRANSFORMS[drag.origin.panel]).baseCenter;
+        const baseCenter = mockupPlacementFrame(drag.origin, mockupPanelArtwork(drag.origin.panel)).baseCenter;
         const offset = clampMockupPlacementOffset({ x: nextCenter.x - baseCenter.x, y: nextCenter.y - baseCenter.y }, baseCenter);
         return {
           ...placement,
@@ -2000,7 +2016,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
         delta = snapEditorRotationDelta(delta, event.shiftKey, 15);
         return { ...placement, rotation: drag.origin.rotation + delta };
       }
-      const offset = clampMockupPlacementOffset({ x: drag.origin.offsetX + dx, y: drag.origin.offsetY + dy }, mockupPlacementFrame(drag.origin, MOCKUP_PANEL_ARTWORK_TRANSFORMS[drag.origin.panel]).baseCenter);
+      const offset = clampMockupPlacementOffset({ x: drag.origin.offsetX + dx, y: drag.origin.offsetY + dy }, mockupPlacementFrame(drag.origin, mockupPanelArtwork(drag.origin.panel)).baseCenter);
       return { ...placement, offsetX: offset.x, offsetY: offset.y };
     }));
   }
@@ -3581,6 +3597,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
               >
                 <EditorMockupPreview
                   mode="2d"
+                  product={product}
                   placements={mockupArtworkPlacements}
                   showGrid={showGrid}
                   selectedPlacementId={selectedMockupPlacementId}
@@ -3664,7 +3681,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
-                <EditorMockupPreview mode="3d" placements={mockupArtworkPlacements} />
+                <EditorMockupPreview mode="3d" product={product} placements={mockupArtworkPlacements} />
                 <button
                   type="button"
                   data-editor-mockup-close="3d"

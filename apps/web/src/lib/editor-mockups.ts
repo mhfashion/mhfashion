@@ -1,0 +1,69 @@
+import type { EditorProduct } from "@/lib/editor-product";
+
+/**
+ * The four panel ids the SVG mockup model exposes. Every product's mockup uses the same ids so a
+ * placement can move between products; a product simply omits the panels it does not have (a phone
+ * cover has no sleeves).
+ */
+export type MockupPanelId = "front-body" | "back-body" | "left-sleeve" | "right-sleeve";
+
+export type MockupPanelTransform = { x: number; y: number; scaleX: number; scaleY: number };
+export type MockupPanelBounds = { x: number; y: number; width: number; height: number };
+
+export type EditorMockupPanel = {
+  /** The SVG path from the product's SVG mockup. The 3D model is built from these paths. */
+  path: string;
+  /** Maps the 1000 x 1200 artwork canvas onto this panel. */
+  artwork: MockupPanelTransform;
+  /** The panel's own box in the 3000 x 3500 SVG canvas. */
+  bounds: MockupPanelBounds;
+};
+
+export type EditorMockupDefinition = {
+  product: EditorProduct;
+  /** Accessible name for the SVG mockup surface. */
+  label: string;
+  svgUrl: string;
+  svgFallback: string;
+  /** The SVG paths that make up the mockup, and therefore the 3D model. */
+  panels: Partial<Record<MockupPanelId, EditorMockupPanel>>;
+  /** An authored GLB, when one exists. Without it the panels are extruded into a 3D model. */
+  modelUrl?: string;
+  modelFallback?: string;
+  modelColor: string;
+  fitMargin: number;
+};
+
+export const PHONE_MOCKUP_SVG_URL = "/editor/mockups/2d/phone-cover.svg";
+export const PHONE_MOCKUP_SVG_FALLBACK = PHONE_MOCKUP_SVG_URL;
+
+// Both paths are rounded rectangles in the 3000 x 3500 SVG canvas: the screen side at x=300 and
+// the printable case back at x=1700. The camera cutout lives in the artwork, not the silhouette.
+export const PHONE_FRONT_PATH = "M300 850 Q300 700 450 700 H1150 Q1300 700 1300 850 V2650 Q1300 2800 1150 2800 H450 Q300 2800 300 2650 Z";
+export const PHONE_BACK_PATH = "M1700 850 Q1700 700 1850 700 H2550 Q2700 700 2700 850 V2650 Q2700 2800 2550 2800 H1850 Q1700 2800 1700 2650 Z";
+
+const PHONE_PANEL_BOUNDS = { x: 1700, y: 700, width: 1000, height: 2100 } as const;
+
+export const PHONE_MOCKUP: EditorMockupDefinition = {
+  product: "Phone",
+  label: "Phone cover SVG mockup",
+  svgUrl: PHONE_MOCKUP_SVG_URL,
+  svgFallback: PHONE_MOCKUP_SVG_FALLBACK,
+  panels: {
+    "front-body": {
+      path: PHONE_FRONT_PATH,
+      // The 1000 x 1200 artwork canvas sits centred on the 1000 x 2100 panel.
+      artwork: { x: 300, y: 1150, scaleX: 1, scaleY: 1 },
+      bounds: { x: 300, y: 700, width: 1000, height: 2100 },
+    },
+    "back-body": {
+      path: PHONE_BACK_PATH,
+      artwork: { x: PHONE_PANEL_BOUNDS.x, y: 1150, scaleX: 1, scaleY: 1 },
+      bounds: { ...PHONE_PANEL_BOUNDS },
+    },
+  },
+  modelColor: "#c9ced4",
+  // The phone is taller than the T-shirt; leaving the bottom clear keeps the in-card rotate icon
+  // off the case.
+  fitMargin: 0.95,
+};

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3000 3500" role="img" aria-label="Phone cover mockup">
+  <defs>
+    <linearGradient id="phone-case" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef1f4" />
+      <stop offset="0.55" stop-color="#d5dade" />
+      <stop offset="1" stop-color="#b7bec4" />
+    </linearGradient>
+    <linearGradient id="phone-screen" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#1b2228" />
+      <stop offset="0.6" stop-color="#0b0f12" />
+      <stop offset="1" stop-color="#161c21" />
+    </linearGradient>
+    <linearGradient id="phone-lens" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#39424a" />
+      <stop offset="0.5" stop-color="#10161b" />
+      <stop offset="1" stop-color="#2a3238" />
+    </linearGradient>
+  </defs>
+
+  <!-- Front view: the screen side of the cover -->
+  <path id="front-body" d="M300 850 Q300 700 450 700 H1150 Q1300 700 1300 850 V2650 Q1300 2800 1150 2800 H450 Q300 2800 300 2650 Z" fill="url(#phone-case)" stroke="#8d979e" stroke-width="8" />
+  <rect x="340" y="760" width="920" height="1980" rx="110" fill="url(#phone-screen)" stroke="#39424a" stroke-width="6" />
+  <rect x="650" y="782" width="300" height="54" rx="27" fill="#0b0f12" />
+  <circle cx="902" cy="809" r="14" fill="#2a3238" />
+  <rect x="620" y="2648" width="360" height="12" rx="6" fill="#59636b" />
+
+  <!-- Back view: the printable side of the cover -->
+  <path id="back-body" d="M1700 850 Q1700 700 1850 700 H2550 Q2700 700 2700 850 V2650 Q2700 2800 2550 2800 H1850 Q1700 2800 1700 2650 Z" fill="url(#phone-case)" stroke="#8d979e" stroke-width="8" />
+  <rect x="1782" y="792" width="360" height="360" rx="74" fill="#23282d" stroke="#4a545c" stroke-width="6" />
+  <circle cx="1872" cy="882" r="58" fill="url(#phone-lens)" stroke="#5c666e" stroke-width="5" />
+  <circle cx="1872" cy="1062" r="58" fill="url(#phone-lens)" stroke="#5c666e" stroke-width="5" />
+  <circle cx="2052" cy="882" r="58" fill="url(#phone-lens)" stroke="#5c666e" stroke-width="5" />
+  <circle cx="2052" cy="1062" r="26" fill="#e8ecef" stroke="#5c666e" stroke-width="4" />
+  <rect x="1706" y="1080" width="10" height="120" rx="5" fill="#9aa3aa" />
+  <rect x="1706" y="1250" width="10" height="200" rx="5" fill="#9aa3aa" />
+  <rect x="2684" y="1150" width="10" height="260" rx="5" fill="#9aa3aa" />
+</svg>

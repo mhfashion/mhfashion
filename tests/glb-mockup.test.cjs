@@ -104,7 +104,8 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{EDITOR_FIT_MARGIN\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{config\.modelUrl\} modelFallback=\{config\.modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} \/>/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} product=\{product\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(/);
   assert.match(component, /hitMesh/);
@@ -168,7 +169,7 @@ test("the 3D card rotates on one axis from an in-card icon, not a bottom slider"
   assert.doesNotMatch(component, /garment\.rotation\.x = THREE\.MathUtils\.degToRad/);
   assert.match(component, /garment\.rotation\.x = savedGarmentRotationX/);
   assert.match(component, /EDITOR_FIT_MARGIN = 0\.80/);
-  assert.match(component, /fitMargin=\{EDITOR_FIT_MARGIN\}/);
+  assert.match(component, /fitMargin=\{config\.fitMargin\}/);
   assert.doesNotMatch(component, />Rotate<\/span>/);
 });
 
@@ -196,7 +197,7 @@ test("SVG Mockup exposes Canvas-style handles and transforms only the selected p
     assert.ok(component.includes(`key: "${handle}"`), `missing ${handle} transform handle`);
   }
   assert.match(component, /mockupPlacementOuterTransform\(placement/);
-  assert.match(component, /placements\.map\(\(placement\) =>/);
+  assert.match(component, /placements\.filter\(\(placement\) => config\.panels\[placement\.panel\]\)\.map\(\(placement\) =>/);
   assert.match(canvas, /dataset\.editorMockupTransformHit/);
   assert.match(canvas, /getFreeTransformResizeFactors\(/);
   assert.match(canvas, /freeScale: event\.shiftKey/);
@@ -243,7 +244,7 @@ test("the SVG Print Area path data remains the source of truth for drop acceptan
     assert.ok(overlayD, `preview defines the print path for ${id}`);
     assert.equal(normalize(overlayD[1]), sourceD, `${id} preview path exactly matches the source SVG`);
   }
-  assert.match(component, /data-editor-mockup-panel-path=\{panel\} d=\{PANEL_PATHS\[panel\]\}/);
+  assert.match(component, /data-editor-mockup-panel-path=\{panel\} d=\{panelDef\.path\}/);
   const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
   assert.match(canvas, /path\?\.isPointInFill\(point\)/);
 });

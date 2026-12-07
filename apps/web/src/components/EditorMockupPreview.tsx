@@ -3,9 +3,13 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
+import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
+import type { EditorProduct } from "@/lib/editor-product";
+import { PHONE_MOCKUP, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId } from "@/lib/editor-mockups";
 import {
   artworkTextureDocument,
   buildGlbPanelRegions,
@@ -46,15 +50,46 @@ export const MOCKUP_PANEL_ARTWORK_TRANSFORMS = {
   "right-sleeve": { x: 1645, y: 330, scaleX: 1.15, scaleY: 0.58 },
 } as const;
 
+// Every product's 3D mockup is the combination of the SVG paths in its SVG mockup. The T-shirt has
+// an authored GLB that already assembles those four panels; a product without a GLB (the phone
+// cover) extrudes its own panel path into a 3D model at runtime.
+const TSHIRT_MOCKUP: EditorMockupDefinition = {
+  product: "T-Shirt",
+  label: "T-shirt SVG mockup",
+  svgUrl: EDITOR_TSHIRT_MOCKUP_SVG_URL,
+  svgFallback: EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK,
+  panels: Object.fromEntries(
+    (Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => [
+      panel,
+      { path: PANEL_PATHS[panel], artwork: MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel], bounds: MOCKUP_PANEL_BOUNDS[panel] },
+    ]),
+  ) as Record<MockupPanelId, EditorMockupPanel>,
+  modelUrl: EDITOR_TSHIRT_MODEL_URL,
+  modelFallback: EDITOR_TSHIRT_MODEL_FALLBACK,
+  modelColor: SVG_MOCKUP_COLOR,
+  fitMargin: EDITOR_FIT_MARGIN,
+};
+
+export const EDITOR_MOCKUPS: Record<EditorProduct, EditorMockupDefinition> = {
+  "T-Shirt": TSHIRT_MOCKUP,
+  Phone: PHONE_MOCKUP,
+};
+
+export function editorMockupFor(product: EditorProduct): EditorMockupDefinition {
+  return EDITOR_MOCKUPS[product] ?? TSHIRT_MOCKUP;
+}
+
 type RotationDrag = { pointerId: number; startX: number; startY: number; startRotation: number };
 type ShirtFace = "front" | "back";
-export type MockupPanelId = keyof typeof PANEL_PATHS;
+export type { MockupPanelId };
 export type MockupArtworkBounds = { x: number; y: number; width: number; height: number };
 export type MockupArtworkPlacement = DesignMockupPlacement & { artworkSvg: string };
 
 type PlacementPointerHandler = (event: ReactPointerEvent<SVGElement>) => void;
 
-function MockupSvgSurface({ placements, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { placements: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
+function MockupSvgSurface({ placements, product, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { placements: MockupArtworkPlacement[]; product: EditorProduct; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
+  const config = editorMockupFor(product);
+  const panels = Object.keys(config.panels) as MockupPanelId[];
   const svgRef = useRef<SVGSVGElement>(null);
   const [unitScale, setUnitScale] = useState(1);
   const [hoveredHandle, setHoveredHandle] = useState<string | null>(null);
@@ -97,10 +132,10 @@ function MockupSvgSurface({ placements, showGrid, selectedPlacementId, onPlaceme
     onLostPointerCapture: onPlacementPointerUp,
   };
   return (
-    <svg ref={svgRef} data-editor-mockup-svg="true" viewBox="0 0 3000 3500" role="img" aria-label="T-shirt SVG mockup" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+    <svg ref={svgRef} data-editor-mockup-svg="true" data-editor-mockup-product={product} viewBox="0 0 3000 3500" role="img" aria-label={config.label} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <image
-        href={EDITOR_TSHIRT_MOCKUP_SVG_URL}
-        onError={(event) => event.currentTarget.setAttribute("href", EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK)}
+        href={config.svgUrl}
+        onError={(event) => event.currentTarget.setAttribute("href", config.svgFallback)}
         x="0" y="0" width="3000" height="3500" preserveAspectRatio="xMidYMid meet"
       />
       <defs>
@@ -108,29 +143,30 @@ function MockupSvgSurface({ placements, showGrid, selectedPlacementId, onPlaceme
           <path d="M 300 0 L 0 0 0 350" fill="none" stroke="#3d84b8" strokeOpacity="0.48" strokeWidth="8" />
         </pattern>
       </defs>
-      {(Object.keys(PANEL_PATHS) as MockupPanelId[]).map((panel) => (
-        <g key={`panel-overlay-${panel}`}>
-          <path data-editor-mockup-panel-path={panel} d={PANEL_PATHS[panel]} fill="transparent" pointerEvents="none" />
-          {showGrid && <path d={PANEL_PATHS[panel]} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
-          {placements.filter((placement) => placement.panel === panel).map((placement) => {
-            return (
-              <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={mockupPlacementOuterTransform(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel])}>
-                <g transform={`translate(${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].x} ${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].y}) scale(${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].scaleX} ${MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel].scaleY})`} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />
+      {panels.map((panel) => {
+        const panelDef = config.panels[panel]!;
+        return (
+          <g key={`panel-overlay-${panel}`}>
+            <path data-editor-mockup-panel-path={panel} d={panelDef.path} fill="transparent" pointerEvents="none" />
+            {showGrid && <path d={panelDef.path} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
+            {placements.filter((placement) => placement.panel === panel).map((placement) => (
+              <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={mockupPlacementOuterTransform(placement, panelDef.artwork)}>
+                <g transform={`translate(${panelDef.artwork.x} ${panelDef.artwork.y}) scale(${panelDef.artwork.scaleX} ${panelDef.artwork.scaleY})`} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />
               </g>
-            );
-          })}
-        </g>
-      ))}
-      {placements.map((placement) => {
-        const frame = mockupPlacementFrame(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[placement.panel]);
+            ))}
+          </g>
+        );
+      })}
+      {placements.filter((placement) => config.panels[placement.panel]).map((placement) => {
+        const frame = mockupPlacementFrame(placement, config.panels[placement.panel]!.artwork);
         return (
           <g key={`placement-hit-${placement.id}`} transform={`translate(${frame.center.x} ${frame.center.y}) rotate(${frame.rotation})`}>
             <rect x={-frame.width / 2} y={-frame.height / 2} width={frame.width} height={frame.height} fill="#000000" fillOpacity="0.001" pointerEvents="all" data-editor-mockup-artwork-hit="true" data-editor-mockup-transform-hit="move" data-editor-mockup-placement-id={placement.id} aria-label="Select or move placed artwork" {...pointerProps} />
           </g>
         );
       })}
-      {placements.filter((placement) => placement.id === selectedPlacementId).map((placement) => {
-        const frame = mockupPlacementFrame(placement, MOCKUP_PANEL_ARTWORK_TRANSFORMS[placement.panel]);
+      {placements.filter((placement) => placement.id === selectedPlacementId && config.panels[placement.panel]).map((placement) => {
+        const frame = mockupPlacementFrame(placement, config.panels[placement.panel]!.artwork);
         const rotation = ((Math.round(frame.rotation) % 360) + 360) % 360;
         const handleHitRadiusPx = Math.min(15, Math.max(5, Math.min(frame.width, frame.height) * unitScale * 0.3));
         const handleHitRadius = handleHitRadiusPx / unitScale;
@@ -181,6 +217,35 @@ function TShirtFace({ face }: { face: ShirtFace }) {
       <path d="M178 438 L270 378 M822 438 L730 378" fill="none" stroke="#879198" strokeWidth="5" opacity=".8" />
       <path d={face === "front" ? FRONT_NECK_PATH : BACK_NECK_PATH} fill="none" stroke="#879198" strokeWidth="9" strokeLinecap="round" opacity=".85" />
       <path d="M130 292 L178 438 M870 292 L822 438" fill="none" stroke="#9aa3a9" strokeWidth="5" opacity=".6" />
+    </svg>
+  );
+}
+
+function PhoneFace({ face }: { face: ShirtFace }) {
+  const panel = PHONE_MOCKUP.panels[face === "front" ? "front-body" : "back-body"]!;
+  const gradientId = `editor-phone-case-${face}`;
+  const b = panel.bounds;
+  return (
+    <svg viewBox={`${b.x} ${b.y} ${b.width} ${b.height}`} role="img" aria-label={`${face === "front" ? "Front" : "Back"} phone cover`} className="h-full w-full">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#eef1f4" /><stop offset="0.55" stopColor="#d5dade" /><stop offset="1" stopColor="#b7bec4" />
+        </linearGradient>
+      </defs>
+      <path d={panel.path} fill={`url(#${gradientId})`} stroke="#7c8790" strokeWidth="7" strokeLinejoin="round" />
+      {face === "front" ? (
+        <>
+          <rect x={b.x + 40} y={b.y + 60} width={b.width - 80} height={b.height - 120} rx="110" fill="#11171b" stroke="#39424a" strokeWidth="6" />
+          <rect x={b.x + b.width / 2 - 150} y={b.y + 82} width="300" height="54" rx="27" fill="#0b0f12" />
+        </>
+      ) : (
+        <>
+          <rect x={b.x + 82} y={b.y + 92} width="360" height="360" rx="74" fill="#23282d" stroke="#4a545c" strokeWidth="6" />
+          <circle cx={b.x + 172} cy={b.y + 182} r="58" fill="#10161b" stroke="#5c666e" strokeWidth="5" />
+          <circle cx={b.x + 172} cy={b.y + 362} r="58" fill="#10161b" stroke="#5c666e" strokeWidth="5" />
+          <circle cx={b.x + 352} cy={b.y + 182} r="58" fill="#10161b" stroke="#5c666e" strokeWidth="5" />
+        </>
+      )}
     </svg>
   );
 }
@@ -252,7 +317,7 @@ function measurePanelBounds(): Record<MockupPanelId, Bounds2> {
   return bounds;
 }
 
-function GLBGarmentSurface({ rotation, fitMargin = 1.2, onError, placements, garmentColor = SVG_MOCKUP_COLOR }: { rotation: number; fitMargin?: number; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string }) {
+function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, placements, garmentColor = SVG_MOCKUP_COLOR }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ rotation });
   const placementsRef = useRef(placements);
@@ -495,10 +560,10 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, onError, placements, gar
       fitCameraToGarment();
     }, undefined, () => {
       if (disposed) return;
-      if (allowFallback) load(EDITOR_TSHIRT_MODEL_FALLBACK, false);
+      if (allowFallback) load(modelFallback, false);
       else onError();
     });
-    load(EDITOR_TSHIRT_MODEL_URL, true);
+    load(modelUrl, true);
 
     const resize = () => {
       if (!host) return;
@@ -544,13 +609,263 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, onError, placements, gar
       panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
-  }, [garmentColor, fitMargin, onError, rebuildArtworkDecals]);
+  }, [garmentColor, fitMargin, modelFallback, modelUrl, onError, rebuildArtworkDecals]);
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
   }, [placements, rebuildArtworkDecals]);
 
   return <div ref={hostRef} className="absolute inset-0" data-editor-glb-viewer="true" />;
+}
+
+/**
+ * A 3D mockup built from the product's own SVG paths: the panel outline is extruded into a body,
+ * and each placement is a textured plane on the face its panel belongs to. Products with an
+ * authored GLB use GLBGarmentSurface instead; this is the SVG-path path (the phone cover today).
+ */
+function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rotation: number; product: EditorProduct; onError: () => void; placements: MockupArtworkPlacement[] }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef({ rotation });
+  const placementsRef = useRef(placements);
+  const garmentRef = useRef<THREE.Group | null>(null);
+  const decalGroupRef = useRef<THREE.Group | null>(null);
+  const svgSpaceRef = useRef<{ scale: number; centerX: number; centerY: number; halfDepth: number } | null>(null);
+  useEffect(() => {
+    viewRef.current = { rotation };
+  }, [rotation]);
+  useEffect(() => {
+    placementsRef.current = placements;
+  }, [placements]);
+
+  const rebuildArtwork = useCallback((nextPlacements: MockupArtworkPlacement[]) => {
+    const garment = garmentRef.current;
+    const space = svgSpaceRef.current;
+    if (!garment || !space) return;
+    const previous = decalGroupRef.current;
+    if (previous) {
+      previous.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const material = object.material as THREE.Material & { map?: THREE.Texture | null };
+        material.map?.dispose();
+        material.dispose();
+      });
+      garment.remove(previous);
+    }
+    const decals = new THREE.Group();
+    decals.name = "svg-path-artwork";
+    decalGroupRef.current = decals;
+    garment.add(decals);
+    const config = editorMockupFor(product);
+    const textureLoader = new THREE.TextureLoader();
+    nextPlacements.forEach((placement) => {
+      const panel = config.panels[placement.panel];
+      if (!panel || !placement.artworkSvg) return;
+      const frame = mockupPlacementFrame(placement, panel.artwork);
+      const isFrontPanel = placement.panel === "front-body";
+      void (async () => {
+        const inlined = await inlineArtworkImages(placement.artworkSvg);
+        if (decalGroupRef.current !== decals) return;
+        const documentSvg = artworkTextureDocument(inlined, placement.bounds);
+        textureLoader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(documentSvg)}`, (texture) => {
+          if (decalGroupRef.current !== decals) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.needsUpdate = true;
+          const plane = new THREE.Mesh(
+            new THREE.PlaneGeometry(frame.width * space.scale, frame.height * space.scale),
+            new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+          );
+          plane.rotation.z = -(frame.rotation * Math.PI) / 180;
+          plane.renderOrder = 2;
+          const holder = new THREE.Group();
+          holder.position.set(
+            (frame.center.x - space.centerX) * space.scale,
+            -(frame.center.y - space.centerY) * space.scale,
+            (isFrontPanel ? -1 : 1) * (space.halfDepth + 0.002),
+          );
+          if (isFrontPanel) holder.rotation.y = Math.PI;
+          holder.add(plane);
+          decals.add(holder);
+        });
+      })();
+    });
+  }, [product]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let disposed = false;
+    const config = editorMockupFor(product);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#f7f8fa");
+    const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+    camera.position.set(0, 0, 3.2);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.appendChild(renderer.domElement);
+    renderer.domElement.setAttribute("aria-label", `Interactive 3D ${config.label.replace(" SVG mockup", "")}`);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88919a, 2.2));
+    const key = new THREE.DirectionalLight(0xffffff, 3.4);
+    key.position.set(2.5, 3.5, 4);
+    key.castShadow = true;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xdbe8ff, 1.4);
+    fill.position.set(-3, 1, 2);
+    scene.add(fill);
+
+    const garment = new THREE.Group();
+    garment.rotation.order = "YXZ";
+    scene.add(garment);
+    let sphere: THREE.Sphere | null = null;
+    const fitCameraToGarment = () => {
+      if (!sphere) return;
+      const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
+      const fitDistance = Math.max(
+        sphere.radius / Math.sin(verticalFov / 2),
+        sphere.radius / Math.sin(horizontalFov / 2),
+      ) * config.fitMargin;
+      camera.position.set(sphere.center.x, sphere.center.y, sphere.center.z + Math.max(fitDistance, 2.2));
+      camera.lookAt(sphere.center);
+    };
+    const resize = () => {
+      const width = host.clientWidth || 1;
+      const height = host.clientHeight || 1;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      fitCameraToGarment();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
+    const build = async () => {
+      let svgText = "";
+      try {
+        const response = await fetch(config.svgUrl);
+        if (!response.ok) throw new Error("mockup svg");
+        svgText = await response.text();
+      } catch {
+        try {
+          const response = await fetch(config.svgFallback);
+          if (!response.ok) throw new Error("mockup svg");
+          svgText = await response.text();
+        } catch {
+          onError();
+          return;
+        }
+      }
+      if (disposed) return;
+      // The panel paths are the source of the 3D body: take the printable back panel when the
+      // product has one, else the first panel, and extrude that outline.
+      const documentSvg = new DOMParser().parseFromString(svgText, "image/svg+xml");
+      const backPath = documentSvg.getElementById("back-body")?.getAttribute("d")
+        ?? config.panels["back-body"]?.path
+        ?? Object.values(config.panels)[0]?.path;
+      if (!backPath) {
+        onError();
+        return;
+      }
+      const data = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3000 3500"><path d="${backPath.replace(/"/g, "&quot;")}"/></svg>`);
+      const shapes = data.paths.flatMap((path) => SVGLoader.createShapes(path));
+      if (!shapes.length) {
+        onError();
+        return;
+      }
+      const depthSvg = 90;
+      const geometry = new THREE.ExtrudeGeometry(shapes, { depth: depthSvg, bevelEnabled: true, bevelThickness: 10, bevelSize: 10, bevelSegments: 3, curveSegments: 32 });
+      geometry.computeBoundingBox();
+      const rawBox = geometry.boundingBox!;
+      const rawCenter = rawBox.getCenter(new THREE.Vector3());
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      const scale = 1.35 / Math.max(rawSize.x, rawSize.y, 0.001);
+      geometry.applyMatrix4(new THREE.Matrix4().makeScale(scale, -scale, scale));
+      geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-rawCenter.x * scale, rawCenter.y * scale, -rawCenter.z * scale));
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: config.modelColor, roughness: 0.62, metalness: 0.04 }));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      garment.add(mesh);
+      if (product === "Phone") {
+        // A case has a raised camera module; keeping it makes the slab read as a phone.
+        const bumpWidth = 360 * scale;
+        const bumpDepth = 42 * scale;
+        const bumpZ = (depthSvg / 2) * scale + bumpDepth / 2;
+        const bump = new THREE.Mesh(
+          new RoundedBoxGeometry(bumpWidth, bumpWidth, bumpDepth, 4, 74 * scale),
+          new THREE.MeshStandardMaterial({ color: "#23282d", roughness: 0.5, metalness: 0.08 }),
+        );
+        bump.position.set((1962 - rawCenter.x) * scale, -(972 - rawCenter.y) * scale, bumpZ);
+        bump.castShadow = true;
+        garment.add(bump);
+        const lensMaterial = new THREE.MeshStandardMaterial({ color: "#10161b", roughness: 0.35, metalness: 0.2 });
+        for (const [lensX, lensY] of [[1872, 882], [1872, 1062], [2052, 882]] as const) {
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(58 * scale, 58 * scale, 10 * scale, 32), lensMaterial);
+          lens.rotation.x = Math.PI / 2;
+          lens.position.set((lensX - rawCenter.x) * scale, -(lensY - rawCenter.y) * scale, bumpZ + bumpDepth / 2 + 3 * scale);
+          garment.add(lens);
+        }
+        const flash = new THREE.Mesh(
+          new THREE.CylinderGeometry(26 * scale, 26 * scale, 8 * scale, 24),
+          new THREE.MeshStandardMaterial({ color: "#e8ecef", roughness: 0.3 }),
+        );
+        flash.rotation.x = Math.PI / 2;
+        flash.position.set((2052 - rawCenter.x) * scale, -(1062 - rawCenter.y) * scale, bumpZ + bumpDepth / 2 + 2 * scale);
+        garment.add(flash);
+      }
+      garmentRef.current = garment;
+      svgSpaceRef.current = { scale, centerX: rawCenter.x, centerY: rawCenter.y, halfDepth: (depthSvg / 2) * scale };
+      garment.updateMatrixWorld(true);
+      const fitted = new THREE.Box3().setFromObject(garment).getBoundingSphere(new THREE.Sphere());
+      sphere = fitted;
+      fitCameraToGarment();
+      rebuildArtwork(placementsRef.current);
+    };
+    void build();
+
+    let frame = 0;
+    const animate = () => {
+      if (disposed) return;
+      garment.rotation.y = THREE.MathUtils.degToRad(viewRef.current.rotation);
+      renderer.render(scene, camera);
+      frame = requestAnimationFrame(animate);
+    };
+    animate();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.remove();
+      garment.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => {
+          (material as THREE.Material & { map?: THREE.Texture | null }).map?.dispose();
+          material.dispose();
+        });
+      });
+      renderer.dispose();
+      garmentRef.current = null;
+      decalGroupRef.current = null;
+      svgSpaceRef.current = null;
+    };
+  }, [onError, product, rebuildArtwork]);
+
+  useEffect(() => {
+    rebuildArtwork(placements);
+  }, [placements, rebuildArtwork]);
+
+  return <div ref={hostRef} className="absolute inset-0" data-editor-svg-model-viewer="true" />;
 }
 
 /** Small in-card handle: circular yaw arrows. */
@@ -565,10 +880,15 @@ function EditorRotate3DIcon() {
   );
 }
 
-function ThreeDPreview({ rotation, onModelError, placements }: { rotation: number; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
+function ThreeDPreview({ rotation, product, onModelError, placements }: { rotation: number; product: EditorProduct; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
+  const config = editorMockupFor(product);
   return (
-    <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
-      <GLBGarmentSurface rotation={rotation} fitMargin={EDITOR_FIT_MARGIN} onError={onModelError} placements={placements} />
+    <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={Object.keys(config.panels).join(",")}>
+      {config.modelUrl ? (
+        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={config.modelUrl} modelFallback={config.modelFallback} onError={onModelError} placements={placements} garmentColor={config.modelColor} />
+      ) : (
+        <SvgPathGarmentSurface rotation={rotation} product={product} onError={onModelError} placements={placements} />
+      )}
     </div>
   );
 }
@@ -684,8 +1004,9 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
+export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
+  const config = editorMockupFor(product);
   const [rotation, setRotation] = useState(0);
   const [modelFailed, setModelFailed] = useState(false);
   const rotationDragRef = useRef<RotationDrag | null>(null);
@@ -713,24 +1034,24 @@ export default function EditorMockupPreview({ mode = "2d", placements = [], show
   return (
     <div data-editor-mockup-preview="true" className="w-full">
       <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] text-text-secondary">
-        <span>{show3D ? (modelFailed ? "3D Mockup · SVG fallback" : "3D Mockup · GLB garment") : "SVG Mockup"}</span>
+        <span>{show3D ? (modelFailed ? "3D Mockup · SVG fallback" : config.modelUrl ? "3D Mockup · GLB garment" : "3D Mockup · SVG model") : config.label}</span>
         {show3D && <span aria-live="polite">↔ {Math.round(rotation)}°</span>}
       </div>
       <div className="relative overflow-visible">
-        <div className={`relative ${show3D ? "aspect-[5/6]" : "aspect-square"} w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm`} data-editor-mockup-view={show3D ? "3d" : "svg"}>
+        <div className={`relative ${show3D ? "aspect-[5/6]" : "aspect-square"} w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm`} data-editor-mockup-view={show3D ? "3d" : "svg"} data-editor-mockup-product={product}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
-              <ThreeDPreview rotation={rotation} onModelError={handleModelError} placements={placements} />
+              <ThreeDPreview rotation={rotation} product={product} onModelError={handleModelError} placements={placements} />
             </div>
           ) : show3D ? (
             <div className="absolute inset-2 flex items-center justify-center [perspective:900px]" data-editor-mockup-interactive="true">
               <div className="relative h-[94%] w-[92%] [transform-style:preserve-3d]" style={{ transform: `rotateX(-7deg) rotateY(${rotation}deg)` }} data-editor-mockup-3d-surface="fallback" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
-                <div className="absolute inset-0 overflow-hidden rounded-[18%] border border-white/60 bg-[#c7cdd1] shadow-[0_28px_38px_rgba(38,48,57,0.3)] [backface-visibility:hidden] [transform:translateZ(10px)]"><TShirtFace face="front" /></div>
-                <div className="absolute inset-0 overflow-hidden rounded-[18%] border border-white/50 bg-[#b8c0c5] shadow-[0_28px_38px_rgba(38,48,57,0.22)] [backface-visibility:hidden] [transform:rotateY(180deg) translateZ(10px)]"><TShirtFace face="back" /></div>
+                <div className="absolute inset-0 overflow-hidden rounded-[18%] border border-white/60 bg-[#c7cdd1] shadow-[0_28px_38px_rgba(38,48,57,0.3)] [backface-visibility:hidden] [transform:translateZ(10px)]">{product === "Phone" ? <PhoneFace face="front" /> : <TShirtFace face="front" />}</div>
+                <div className="absolute inset-0 overflow-hidden rounded-[18%] border border-white/50 bg-[#b8c0c5] shadow-[0_28px_38px_rgba(38,48,57,0.22)] [backface-visibility:hidden] [transform:rotateY(180deg) translateZ(10px)]">{product === "Phone" ? <PhoneFace face="back" /> : <TShirtFace face="back" />}</div>
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} product={product} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} /></div>
           )}
           {show3D ? (
             <>

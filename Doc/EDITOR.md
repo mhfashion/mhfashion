@@ -271,6 +271,17 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   control. There is no up/down tilt. The front/back placements follow the turn. The card fits the
   garment with `EDITOR_FIT_MARGIN` 0.80 — 20% closer than the exact bounding-sphere fit — so it fills
   more of the frame while the shirt's silhouette stays inside at every yaw.
+- The mockup follows the Product box. `lib/editor-mockups.ts` maps each `EditorProduct` to an
+  `EditorMockupDefinition`: the SVG file, the panel paths, the artwork transforms and the panel
+  bounds. T-Shirt keeps `tshirtpatten.svg` and its authored GLB. Phone switches both cards to
+  `public/editor/mockups/2d/phone-cover.svg` — the screen view and the printable case back — and the
+  3D card builds its model by extruding the phone's own `back-body` path, because there is no phone
+  GLB. The camera module is modelled as a rounded bump with three lenses and a flash. Switching
+  product drops placements on panels the new product does not have (the T-shirt sleeves).
+- The 3D model is the SVG mockup's paths in three dimensions: for a product with an authored GLB the
+  model already assembles the panels; for a product without one, `SvgPathGarmentSurface` extrudes the
+  panel outline with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on
+  its panel's face.
 - The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
   `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
   `THREE.GLTFLoader: Couldn't load texture`.
