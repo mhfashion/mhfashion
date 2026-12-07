@@ -112,7 +112,7 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
     const observer = new ResizeObserver(updateScale);
     observer.observe(svg);
     return () => observer.disconnect();
-  }, []);
+  }, [view.width, view.height]);
   const handleBoxScale = 10 / unitScale / 12;
   const rotateHitRadiusPx = 17;
   const rotateHitRadius = rotateHitRadiusPx / unitScale;
@@ -366,9 +366,15 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
   const panelBoundsRef = useRef<Record<MockupPanelId, Bounds2> | null>(null);
   const modelSizeRef = useRef(new THREE.Vector3(1, 1, 1));
   const printAreasRef = useRef(printAreas);
-  viewRef.current = { rotation };
-  placementsRef.current = placements;
-  printAreasRef.current = printAreas;
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    viewRef.current = { rotation };
+    placementsRef.current = placements;
+    printAreasRef.current = printAreas;
+  }, [rotation, placements, printAreas]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   const rebuildArtworkDecals = useCallback((nextPlacements: MockupArtworkPlacement[]) => {
     const meshes = meshesRef.current;
@@ -585,7 +591,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
         });
       });
       if (!meshes.length) {
-        onError();
+        onErrorRef.current();
         return;
       }
       // The authored model may face any horizontal axis. Measure the garment
@@ -621,7 +627,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     }, undefined, () => {
       if (disposed) return;
       if (allowFallback) load(modelFallback, false);
-      else onError();
+      else onErrorRef.current();
     });
     load(modelUrl, true);
 
@@ -669,7 +675,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
-  }, [garmentColor, fitMargin, modelFallback, modelUrl, onError, rebuildArtworkDecals]);
+  }, [garmentColor, fitMargin, modelFallback, modelUrl, rebuildArtworkDecals]);
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
@@ -691,9 +697,13 @@ function SvgPathGarmentSurface({ rotation, config, onError, placements }: { rota
   const garmentRef = useRef<THREE.Group | null>(null);
   const decalGroupRef = useRef<THREE.Group | null>(null);
   const svgSpaceRef = useRef<{ scale: number; centerX: number; centerY: number; halfDepth: number } | null>(null);
+  const onErrorRef = useRef(onError);
   useEffect(() => {
     viewRef.current = { rotation };
   }, [rotation]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
   useEffect(() => {
     placementsRef.current = placements;
   }, [placements]);
@@ -825,7 +835,7 @@ function SvgPathGarmentSurface({ rotation, config, onError, placements }: { rota
           if (!response.ok) throw new Error("mockup svg");
           svgText = await response.text();
         } catch {
-          onError();
+          onErrorRef.current();
           return;
         }
       }
@@ -837,13 +847,13 @@ function SvgPathGarmentSurface({ rotation, config, onError, placements }: { rota
         ?? config.panels["back-body"]?.path
         ?? Object.values(config.panels)[0]?.path;
       if (!backPath) {
-        onError();
+        onErrorRef.current();
         return;
       }
       const data = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3000 3500"><path d="${backPath.replace(/"/g, "&quot;")}"/></svg>`);
       const shapes = data.paths.flatMap((path) => SVGLoader.createShapes(path));
       if (!shapes.length) {
-        onError();
+        onErrorRef.current();
         return;
       }
       const depthSvg = 90;
@@ -964,7 +974,7 @@ function SvgPathGarmentSurface({ rotation, config, onError, placements }: { rota
       decalGroupRef.current = null;
       svgSpaceRef.current = null;
     };
-  }, [onError, product, rebuildArtwork]);
+  }, [product, rebuildArtwork]);
 
   useEffect(() => {
     rebuildArtwork(placements);
@@ -1022,6 +1032,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
   const rotationDragRef = useRef<RotationDrag | null>(null);
+  const handleModelError = useCallback(() => setModelFailed(true), []);
   const sizeScale = PRODUCT_SIZE_SCALE[(garmentSize ?? "").toUpperCase()] ?? 1;
 
   function startRotationDrag(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1042,7 +1053,9 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   function endRotationDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (rotationDragRef.current?.pointerId === event.pointerId) rotationDragRef.current = null;
   }
-  const placements: MockupArtworkPlacement[] = [
+  // A new array on every render makes the surface tear down and reload every artwork texture,
+  // so a rotation drag would flash the print off and on.
+  const placements = useMemo<MockupArtworkPlacement[]>(() => [
     ...(artworkSvg ? [{
       id: "product-design-front",
       layerId: "product-design-front",
@@ -1065,12 +1078,12 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
       bounds: { x: 0, y: 0, width: 1000, height: 1200 },
       artworkSvg: backArtworkSvg,
     }] : []),
-  ];
+  ], [artworkSvg, backArtworkSvg]);
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
-        <GLBGarmentSurface rotation={rotation} onError={() => setModelFailed(true)} placements={placements} garmentColor={garmentColor} />
+        <GLBGarmentSurface rotation={rotation} onError={handleModelError} placements={placements} garmentColor={garmentColor} />
       </div>
       {showControls ? (
         <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
