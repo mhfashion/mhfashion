@@ -82,13 +82,47 @@ test("the four SVG cutting panels map to measured garment regions", () => {
   near(regions["back-body"].horizontal.to, 0.374, 0.01);
   assert.equal(regions["back-body"].normal, -1);
 
-  near(regions["left-sleeve"].horizontal.from, 0.670, 0.01);
-  near(regions["left-sleeve"].horizontal.to, 0.366, 0.01);
+  near(regions["left-sleeve"].horizontal.from, -0.662, 0.01);
+  near(regions["left-sleeve"].horizontal.to, -0.371, 0.01);
   near(regions["left-sleeve"].vertical.top, 0.509, 0.01);
   near(regions["left-sleeve"].vertical.bottom, -0.067, 0.01);
+  assert.ok(
+    regions["left-sleeve"].sleeve && regions["left-sleeve"].sleeve.samples.length >= 2,
+    "left sleeve carries a tube profile",
+  );
 
-  near(regions["right-sleeve"].horizontal.from, -0.662, 0.01);
-  near(regions["right-sleeve"].horizontal.to, -0.371, 0.01);
+  near(regions["right-sleeve"].horizontal.from, 0.366, 0.01);
+  near(regions["right-sleeve"].horizontal.to, 0.670, 0.01);
+  assert.ok(
+    regions["right-sleeve"].sleeve && regions["right-sleeve"].sleeve.samples.length >= 2,
+    "right sleeve carries a tube profile",
+  );
+});
+
+test("a sleeve placement lands on the tube surface instead of above it", () => {
+  const panel = MOCKUP_PANEL_BOUNDS["left-sleeve"];
+  const frame = {
+    center: { x: panel.x + panel.width * 0.35, y: panel.y + panel.height * 0.2 },
+    width: panel.width * 0.2,
+    height: panel.height * 0.2,
+    rotation: 0,
+  };
+  const projection = projectSvgPlacementToGlb(frame, panel, regions["left-sleeve"], model.size.z);
+  assert.ok(projection.surface, "sleeve projection carries a surface point");
+  assert.ok(projection.normalVector, "sleeve projection carries a normal");
+  // The SVG's left sleeve patch is the viewer's left sleeve at 0 degrees.
+  assert.ok(projection.x < 0, "left sleeve maps to the garment's -X side");
+  near(projection.surface.x, projection.x, 1e-6);
+  assert.ok(projection.surface.y <= regions["left-sleeve"].vertical.top + 1e-6);
+  assert.ok(projection.surface.y >= regions["left-sleeve"].vertical.bottom - 1e-6);
+  const cross = {
+    x: projection.basis.x.y * projection.basis.y.z - projection.basis.x.z * projection.basis.y.y,
+    y: projection.basis.x.z * projection.basis.y.x - projection.basis.x.x * projection.basis.y.z,
+    z: projection.basis.x.x * projection.basis.y.y - projection.basis.x.y * projection.basis.y.x,
+  };
+  near(cross.x, projection.basis.z.x, 1e-6);
+  near(cross.y, projection.basis.z.y, 1e-6);
+  near(cross.z, projection.basis.z.z, 1e-6);
 });
 
 test("a placement at the panel centre lands on the middle of the garment region", () => {

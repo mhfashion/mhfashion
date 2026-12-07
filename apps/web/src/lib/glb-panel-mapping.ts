@@ -58,6 +58,23 @@ export type GlbPanelRegion = {
   normal: 1 | -1;
   /** Decal projection half-depth, as a fraction of the model's depth. */
   depth: number;
+  /** Sleeves are tubes: their vertical axis wraps around the arm instead of running up the torso. */
+  sleeve?: GlbSleeveProfile;
+};
+
+export type SleeveProfileSample = {
+  /** Signed garment x at the sample. */
+  x: number;
+  /** Tube centre in the YZ plane. */
+  centerY: number;
+  centerZ: number;
+  /** Tube radius. */
+  radius: number;
+};
+
+export type GlbSleeveProfile = {
+  /** Samples sorted by signed x, so the placement's x can be interpolated directly. */
+  samples: SleeveProfileSample[];
 };
 
 export type GlbPanelRegions = Record<GlbPanelId, GlbPanelRegion>;
@@ -92,6 +109,10 @@ export type GlbPlacementProjection = {
   basis: { x: Vec3; y: Vec3; z: Vec3 };
   /** Outward surface direction (+1 front, -1 back). */
   normal: 1 | -1;
+  /** Exact surface point for a sleeve tube; the torso still finds z with a ray cast. */
+  surface?: Vec3;
+  /** Outward normal at `surface`; absent for the torso. */
+  normalVector?: Vec3;
 };
 
 const TORSO_DEPTH = 0.32;
@@ -269,6 +290,80 @@ function accumulatorBounds(accumulator: ProjectionAccumulator) {
   };
 }
 
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/**
+ * A sleeve is a tapered tube: the flat panel's vertical axis wraps around the
+ * arm, so a plain world-y projection puts artwork above the sleeve surface.
+ * Sample the tube's centre and radius along the arm so the decal can follow it.
+ */
+function buildSleeveProfile(
+  vertices: Vec3[],
+  inner: number,
+  outer: number,
+): GlbSleeveProfile | undefined {
+  const sign = Math.sign(inner) || 1;
+  const absInner = Math.min(Math.abs(inner), Math.abs(outer));
+  const absOuter = Math.max(Math.abs(inner), Math.abs(outer));
+  const span = absOuter - absInner;
+  if (span <= 1e-4 || vertices.length < 12) return undefined;
+  const samples: SleeveProfileSample[] = [];
+  const binCount = 8;
+  for (let bin = 0; bin < binCount; bin += 1) {
+    const start = absInner + span * (bin / binCount);
+    const end = absInner + span * ((bin + 1) / binCount);
+    const points = vertices.filter((vertex) => {
+      const distance = Math.abs(vertex.x);
+      return distance >= start && distance < end;
+    });
+    if (points.length < 3) continue;
+    const centerY = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+    const centerZ = points.reduce((sum, point) => sum + point.z, 0) / points.length;
+    const radius = median(
+      points.map((point) => Math.hypot(point.y - centerY, point.z - centerZ)),
+    );
+    if (radius > span * 0.9) continue;
+    samples.push({ x: sign * ((start + end) / 2), centerY, centerZ, radius });
+  }
+  if (samples.length < 2) return undefined;
+  const smoothed = samples.map((sample, index) => {
+    const window = samples.slice(Math.max(0, index - 1), Math.min(samples.length, index + 2));
+    return {
+      ...sample,
+      radius: window.reduce((sum, item) => sum + item.radius, 0) / window.length,
+    };
+  });
+  return { samples: smoothed.sort((a, b) => a.x - b.x) };
+}
+
+function sampleSleeveProfile(profile: GlbSleeveProfile, x: number): SleeveProfileSample {
+  const samples = profile.samples;
+  if (x <= samples[0].x) return samples[0];
+  const last = samples[samples.length - 1];
+  if (x >= last.x) return last;
+  for (let index = 1; index < samples.length; index += 1) {
+    const before = samples[index - 1];
+    const after = samples[index];
+    if (x <= after.x) {
+      const t = (x - before.x) / Math.max(after.x - before.x, 1e-6);
+      return {
+        x,
+        centerY: before.centerY + t * (after.centerY - before.centerY),
+        centerZ: before.centerZ + t * (after.centerZ - before.centerZ),
+        radius: before.radius + t * (after.radius - before.radius),
+      };
+    }
+  }
+  return last;
+}
+
 /**
  * Split the canonical mesh into the four cutting-panel surfaces. The torso is
  * everything inside the measured torso half-width; the sleeves are the rest.
@@ -280,6 +375,8 @@ export function buildGlbPanelRegions(model: CanonicalModel): GlbPanelRegions {
   const back: ProjectionAccumulator = { xs: [], ys: [] };
   const left: ProjectionAccumulator = { xs: [], ys: [] };
   const right: ProjectionAccumulator = { xs: [], ys: [] };
+  const leftSleeveVertices: Vec3[] = [];
+  const rightSleeveVertices: Vec3[] = [];
 
   for (let i = 0; i + 2 < indices.length; i += 3) {
     const triangle: [number, number, number] = [indices[i], indices[i + 1], indices[i + 2]];
@@ -293,10 +390,18 @@ export function buildGlbPanelRegions(model: CanonicalModel): GlbPanelRegions {
     if (Math.abs(cx) <= torsoLimit) {
       if (nz > 0.25) addTriangle(front, positions, triangle, (x) => x);
       else if (nz < -0.25) addTriangle(back, positions, triangle, (x) => -x);
-    } else if (cx > 0 && nz > 0.25) {
-      addTriangle(left, positions, triangle, (x) => x);
-    } else if (cx < 0 && nz > 0.25) {
-      addTriangle(right, positions, triangle, (x) => x);
+    } else {
+      const target = cx > 0 ? leftSleeveVertices : rightSleeveVertices;
+      for (const index of triangle) {
+        const offset = index * 3;
+        target.push({
+          x: positions[offset],
+          y: positions[offset + 1],
+          z: positions[offset + 2],
+        });
+      }
+      if (cx > 0 && nz > 0.25) addTriangle(left, positions, triangle, (x) => x);
+      else if (cx < 0 && nz > 0.25) addTriangle(right, positions, triangle, (x) => x);
     }
   }
 
@@ -304,6 +409,16 @@ export function buildGlbPanelRegions(model: CanonicalModel): GlbPanelRegions {
   const backBounds = accumulatorBounds(back);
   const leftBounds = accumulatorBounds(left);
   const rightBounds = accumulatorBounds(right);
+  const leftSleeve = buildSleeveProfile(
+    leftSleeveVertices,
+    leftBounds.minX,
+    leftBounds.maxX,
+  );
+  const rightSleeve = buildSleeveProfile(
+    rightSleeveVertices,
+    rightBounds.minX,
+    rightBounds.maxX,
+  );
   // The torso piece starts at the shoulder seam, not at the collar top: use the
   // sleeve cap's top as the torso's top edge so artwork does not drift upward.
   const hasLeft = left.xs.length > 0;
@@ -330,18 +445,24 @@ export function buildGlbPanelRegions(model: CanonicalModel): GlbPanelRegions {
       depth: TORSO_DEPTH,
     },
     "left-sleeve": {
-      horizontalAxis: "x",
-      horizontal: { from: leftBounds.maxX, to: leftBounds.minX },
-      vertical: { top: leftBounds.maxY, bottom: leftBounds.minY },
-      normal: 1,
-      depth: SLEEVE_DEPTH,
-    },
-    "right-sleeve": {
+      // The SVG's left sleeve patch sits on the viewer's left when the shirt is
+      // seen from the front, i.e. it is the garment's -X sleeve. Pairing the
+      // left patch with the right mesh side also keeps its upright texture on a
+      // right-handed basis; pairing it with +X mirrored the artwork.
       horizontalAxis: "x",
       horizontal: { from: rightBounds.minX, to: rightBounds.maxX },
       vertical: { top: rightBounds.maxY, bottom: rightBounds.minY },
       normal: 1,
       depth: SLEEVE_DEPTH,
+      sleeve: rightSleeve,
+    },
+    "right-sleeve": {
+      horizontalAxis: "x",
+      horizontal: { from: leftBounds.minX, to: leftBounds.maxX },
+      vertical: { top: leftBounds.maxY, bottom: leftBounds.minY },
+      normal: 1,
+      depth: SLEEVE_DEPTH,
+      sleeve: leftSleeve,
     },
   };
 }
@@ -361,13 +482,51 @@ export function projectSvgPlacementToGlb(
   const v = (frame.center.y - panelBounds.y) / Math.max(panelBounds.height, 1e-6);
   const horizontal = region.horizontal.from + u * (region.horizontal.to - region.horizontal.from);
   const x = region.horizontalAxis === "-x" ? -horizontal : horizontal;
-  const y = region.vertical.top + v * (region.vertical.bottom - region.vertical.top);
   const horizontalDirection = Math.sign(region.horizontal.to - region.horizontal.from) || 1;
   const localDirection = region.horizontalAxis === "-x" ? -horizontalDirection : horizontalDirection;
 
   // SVG rotation is clockwise on screen; a positive rotation is negative about
   // the outward surface normal (right-hand rule).
   const spin = -(frame.rotation * Math.PI) / 180;
+
+  if (region.sleeve && region.sleeve.samples.length >= 2) {
+    const sample = sampleSleeveProfile(region.sleeve, x);
+    // The flat sleeve panel's vertical axis wraps around the arm: v = 0 is the
+    // sleeve cap (top), v = 1 the underarm seam, so it sweeps the front half.
+    const theta = Math.PI / 2 - v * Math.PI;
+    const sin = Math.sin(theta);
+    const cos = Math.cos(theta);
+    const normal: Vec3 = { x: 0, y: sin, z: cos };
+    const basisX = normalize(rotateAroundAxis({ x: localDirection, y: 0, z: 0 }, normal, spin));
+    const basisY = normalize(cross(normal, basisX));
+    const surface = {
+      x,
+      y: sample.centerY + sample.radius * sin,
+      z: sample.centerZ + sample.radius * cos,
+    };
+    return {
+      x,
+      y: surface.y,
+      width: Math.max(
+        Math.abs(region.horizontal.to - region.horizontal.from) *
+          (frame.width / Math.max(panelBounds.width, 1e-6)),
+        1e-4,
+      ),
+      height: Math.max(
+        sample.radius *
+          (frame.height / Math.max(panelBounds.height, 1e-6)) *
+          Math.PI,
+        1e-4,
+      ),
+      depth: Math.max(sample.radius * 0.8, 1e-4),
+      basis: { x: basisX, y: basisY, z: normal },
+      normal: 1,
+      surface,
+      normalVector: normal,
+    };
+  }
+
+  const y = region.vertical.top + v * (region.vertical.bottom - region.vertical.top);
   const outside: Vec3 = { x: 0, y: 0, z: region.normal };
   const basisX = normalize(rotateAroundAxis({ x: localDirection, y: 0, z: 0 }, outside, spin));
   const basisY = normalize(rotateAroundAxis({ x: 0, y: 1, z: 0 }, outside, spin));

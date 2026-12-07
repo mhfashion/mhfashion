@@ -107,8 +107,8 @@ test("the original GLB garment remains the 3D surface and mirrors every placed l
   assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(/);
-  assert.match(component, /surfaceHit\.object as THREE\.Mesh/);
-  assert.match(component, /surfaceHit\.point/);
+  assert.match(component, /hitMesh/);
+  assert.match(component, /hitPoint/);
   assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
   assert.doesNotMatch(component, /svg-artwork-surface-/);
   assert.doesNotMatch(component, /new THREE\.PlaneGeometry\(projection\.size\.x/);
@@ -165,9 +165,10 @@ test("decal geometry is built in garment-local space before parent rotation is r
   assert.match(component, /garment\.updateMatrixWorld\(true\)/);
   assert.match(component, /new THREE\.Raycaster\(\)/);
   assert.match(component, /raycaster\.intersectObjects\(meshes, false\)/);
-  assert.match(component, /surfaceHit\.point/);
+  assert.match(component, /projection\.surface/);
+  assert.match(component, /hitPoint/);
   assert.match(component, /new DecalGeometry\(/);
-  assert.match(component, /surfaceHit\.object as THREE\.Mesh/);
+  assert.match(component, /hitMesh/);
   assert.match(component, /garment\.rotation\.y = savedGarmentRotationY/);
 });
 

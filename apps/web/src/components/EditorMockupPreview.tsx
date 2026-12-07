@@ -310,18 +310,45 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
         const savedGarmentRotationY = garment.rotation.y;
         garment.rotation.y = 0;
         garment.updateMatrixWorld(true);
-        // The projected x/y is where the 2D placement sits on the garment silhouette;
-        // the ray finds the actual surface depth under it so the decal is cut into the mesh.
+        // The torso is found by a ray cast along its outward normal. A sleeve is
+        // a tube: the projection carries the surface point and normal, because a
+        // ray from +Z passes above the sloped sleeve cap and misses the mesh.
         const isBack = projection.normal < 0;
         const raycaster = new THREE.Raycaster();
-        const rayOrigin = new THREE.Vector3(
-          projection.x,
-          projection.y,
-          isBack ? -modelSize.z : modelSize.z,
-        );
-        raycaster.set(rayOrigin, new THREE.Vector3(0, 0, isBack ? 1 : -1));
-        const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
-        if (!surfaceHit) {
+        let hitPoint: THREE.Vector3 | null = null;
+        let hitMesh: THREE.Mesh | null = null;
+        if (projection.surface && projection.normalVector) {
+          // Snap the computed tube point onto the real mesh along its outward
+          // normal, so the decal is cut into the surface rather than floating
+          // just off it, and use the mesh the ray actually hits.
+          const normal = projection.normalVector;
+          const rayOrigin = new THREE.Vector3(
+            projection.surface.x + normal.x * projection.depth,
+            projection.surface.y + normal.y * projection.depth,
+            projection.surface.z + normal.z * projection.depth,
+          );
+          raycaster.set(rayOrigin, new THREE.Vector3(-normal.x, -normal.y, -normal.z));
+          const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
+          hitPoint =
+            surfaceHit?.point ??
+            new THREE.Vector3(
+              projection.surface.x,
+              projection.surface.y,
+              projection.surface.z,
+            );
+          hitMesh = (surfaceHit?.object as THREE.Mesh | undefined) ?? (meshes[0] as THREE.Mesh);
+        } else {
+          const rayOrigin = new THREE.Vector3(
+            projection.x,
+            projection.y,
+            isBack ? -modelSize.z : modelSize.z,
+          );
+          raycaster.set(rayOrigin, new THREE.Vector3(0, 0, isBack ? 1 : -1));
+          const surfaceHit = raycaster.intersectObjects(meshes, false)[0];
+          hitPoint = surfaceHit?.point ?? null;
+          hitMesh = (surfaceHit?.object as THREE.Mesh | undefined) ?? null;
+        }
+        if (!hitPoint || !hitMesh) {
           garment.rotation.y = savedGarmentRotationY;
           garment.updateMatrixWorld(true);
           texture.dispose();
@@ -336,8 +363,8 @@ function GLBGarmentSurface({ rotation, onError, placements, garmentColor = SVG_M
           ),
         );
         const decalGeometry = new DecalGeometry(
-          surfaceHit.object as THREE.Mesh,
-          surfaceHit.point,
+          hitMesh,
+          hitPoint,
           orientation,
           new THREE.Vector3(projection.width, projection.height, projection.depth),
         );
