@@ -37,7 +37,7 @@ height, so the editor never sits under it.
 
 | Tool | What it does |
 |---|---|
-| Move | selects a layer or group and drags it; arrow keys nudge the selection |
+| Move | selects a layer or group and drags it; drag on empty canvas to box-select several layers (Shift/Ctrl/Cmd adds, Ctrl/Cmd+A selects all); arrow keys nudge the selection |
 | Hand | drags the view |
 | Pencil | freehand line drawing at the pen width |
 | Pen | click to place anchors, drag to pull a Bézier handle, Enter finishes, Escape discards |

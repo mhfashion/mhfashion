@@ -415,11 +415,12 @@ test("clicking a layer on the artwork selects it, on or off the canvas", () => {
   assert.match(source, /function pickLayerAt\(event: React\.PointerEvent<Element>\) \{/);
   assert.match(source, /const hitId = hitTestLayerAt\(\{ x: point\.x \* 1000, y: point\.y \* 1200 \}\);/);
   assert.match(source, /function pickLayerAt[\s\S]*?selectLayer\(hitId, "artwork", event\.shiftKey\)[\s\S]*?beginLayerDrag\(event, ids\);/);
-  assert.match(source, /function startCanvasArtworkPress\(event: React\.PointerEvent<SVGElement>\) \{\s*if \(pickLayerAt\(event\)\) return;\s*startCanvasArtworkMove\(event\);/);
+  assert.match(source, /function startCanvasArtworkPress\(event: React\.PointerEvent<Element>\) \{\s*if \(pickLayerAt\(event\)\) return;\s*if \(activeTool !== "move"\) return;\s*const point = toCanvasPointUnclamped/);
+  assert.match(source, /marqueeRef\.current = \{[\s\S]*?setMarqueeBounds\(\{ x: start\.x, y: start\.y, width: 0, height: 0 \}\)/);
   // The canvas surface and the Move-tool pasteboard both go through the pick.
   assert.match(source, /onPointerDown=\{onMovePick\}/);
   assert.match(source, /onMovePick=\{startCanvasArtworkPress\}/);
-  assert.match(source, /activeTool === "move"[\s\S]{0,320}?\? \(event\) => \{ if \(pickLayerAt\(event\)\) return; \}/);
+  assert.match(source, /onPointerDown=\{activeTool === "move"[\s\S]{0,200}?\? startCanvasArtworkPress/);
   // A layer parked outside the print area stays pickable, so the surface grows to the layers.
   assert.match(source, /const artworkPickSurface = useMemo\(\(\) => \{/);
   assert.match(source, /boundsForLayerIds\(layers\.filter\(\(layer\) => layer\.visible\)\.map\(\(layer\) => layer\.id\)\)/);
@@ -450,7 +451,7 @@ test("every tool paints outside the print canvas, not just inside it", () => {
   assert.match(source, /CANVAS_OUTSIDE_TOOLS\.includes\(activeTool\)/);
   // Move reuses the same surface to pick a layer parked off the canvas, so the handlers are
   // chosen per tool instead of hard-coded.
-  assert.match(source, /onPointerMove=\{activeTool === "move" \? moveCanvasArtwork : moveArtworkStroke\}/);
+  assert.match(source, /onPointerMove=\{activeTool === "move" \? \(event\) => \{ moveCanvasArtwork\(event\); moveMarquee\(event\); \} : moveArtworkStroke\}/);
   assert.match(source, /onPointerDown=\{activeTool === "move"[\s\S]*?: startArtworkStroke\}/);
   // The surface reaches the whole visible area, not a fixed 96px ring: it is measured from the
   // viewport whenever the layout moves, so a stroke or a text box can start anywhere the user

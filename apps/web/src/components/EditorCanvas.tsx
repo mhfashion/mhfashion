@@ -294,6 +294,9 @@ function ArtworkOverlay({
   editingTextLayer,
   selectedLayerIds,
   selectionBounds,
+  marqueeBounds,
+  onMarqueeMove,
+  onMarqueeEnd,
   drawingStroke = false,
   transformControlsHidden = false,
   layerScales,
@@ -326,6 +329,10 @@ function ArtworkOverlay({
   editingTextLayer?: EditorArtworkLayer | null;
   selectedLayerIds: string[];
   selectionBounds: CanvasBounds | null;
+  /** The live box-selection rectangle while the Move tool drags on empty canvas. */
+  marqueeBounds?: CanvasBounds | null;
+  onMarqueeMove: (event: React.PointerEvent<SVGElement>) => void;
+  onMarqueeEnd: (event: React.PointerEvent<SVGElement>) => void;
   /** Hide the Free Transform box while a freehand stroke is being drawn. */
   drawingStroke?: boolean;
   /** Hide the Free Transform box entirely (e.g. while the inline text editor is open). */
@@ -425,7 +432,7 @@ function ArtworkOverlay({
     { key: "bottom-right", x: (selectionBounds?.x ?? 0) + (selectionBounds?.width ?? 0), y: (selectionBounds?.y ?? 0) + (selectionBounds?.height ?? 0), cursor: "cursor-nwse-resize", angle: 45 },
   ];
   return (
-    <svg ref={svgRef} aria-label="Design artwork" viewBox="0 0 1000 1200" preserveAspectRatio="xMidYMid meet" onPointerMove={(event) => { onMove(event); onResize(event); onRotate(event); }} onPointerUp={(event) => { onMoveEnd(event); onResizeEnd(event); onRotateEnd(event); }} onPointerCancel={(event) => { onMoveEnd(event); onResizeEnd(event); onRotateEnd(event); }} onLostPointerCapture={(event) => { onMoveEnd(event); onResizeEnd(event); onRotateEnd(event); }} className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible">
+    <svg ref={svgRef} aria-label="Design artwork" viewBox="0 0 1000 1200" preserveAspectRatio="xMidYMid meet" onPointerMove={(event) => { onMove(event); onResize(event); onRotate(event); onMarqueeMove(event); }} onPointerUp={(event) => { onMoveEnd(event); onResizeEnd(event); onRotateEnd(event); onMarqueeEnd(event); }} onPointerCancel={(event) => { onMoveEnd(event); onResizeEnd(event); onRotateEnd(event); onMarqueeEnd(event); }} onLostPointerCapture={(event) => { onMoveEnd(event); onResizeEnd(event); onRotateEnd(event); onMarqueeEnd(event); }} className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible">
       <g transform={`translate(${500 + transform.x} ${600 + transform.y}) translate(-500 -600)`}>
         <EditorArtworkLayers
           layers={layers}
@@ -526,6 +533,9 @@ function ArtworkOverlay({
         <g pointerEvents="none" data-editor-hover-outline="true" transform={`rotate(${hoveredRotation} ${hoveredBounds.x + hoveredBounds.width / 2} ${hoveredBounds.y + hoveredBounds.height / 2})`}>
           <rect x={hoveredBounds.x} y={hoveredBounds.y} width={hoveredBounds.width} height={hoveredBounds.height} fill="none" stroke="#9cc7ff" strokeWidth={1.25} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" />
         </g>
+      )}
+      {marqueeBounds && (
+        <rect x={marqueeBounds.x} y={marqueeBounds.y} width={marqueeBounds.width} height={marqueeBounds.height} fill="#4c9dff" fillOpacity="0.12" stroke="#4c9dff" strokeWidth={1.25} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" pointerEvents="none" data-editor-marquee="true" />
       )}
       {selectedLayerIds.length > 0 && selectionBounds && !editingText && !drawingStroke && !transformControlsHidden && (
         <g pointerEvents="none" data-editor-transform-controls="true" transform={`rotate(${transformRotation} ${selectionBounds.x + selectionBounds.width / 2} ${selectionBounds.y + selectionBounds.height / 2})`}>
@@ -641,6 +651,8 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   // draws an outline; it never changes the selection.
   const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>(["layer-1"]);
+  const [marqueeBounds, setMarqueeBounds] = useState<CanvasBounds | null>(null);
+  const marqueeRef = useRef<{ start: Point; additive: boolean; pointerId: number } | null>(null);
   const [layers, setLayers] = useState<EditorArtworkLayer[]>(() => [createEditorArtworkLayer("layer-1", "Layer 1")]);
   // A hosted font is fetched only when a text layer asks for it, here and in the Adjustment box.
   const textFontFamilies = useMemo(
@@ -1284,10 +1296,20 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   useEffect(() => {
     historyKeyHandlerRef.current = (event) => {
       const action = editorHistoryShortcut(event);
-      if (!action) return;
-      event.preventDefault();
-      if (action === "undo") undoCanvasAction();
-      else redoCanvasAction();
+      if (action) {
+        event.preventDefault();
+        if (action === "undo") undoCanvasAction();
+        else redoCanvasAction();
+        return;
+      }
+      // Ctrl/Cmd+A selects every visible, unlocked layer, the keyboard twin of dragging the
+      // Move tool's box around the whole canvas.
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "a") {
+        const target = event.target;
+        if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+        event.preventDefault();
+        selectLayersByMarquee(layers.filter((layer) => layer.visible && !layer.locked).map((layer) => layer.id), false);
+      }
     };
   });
   useEffect(() => {
@@ -1790,10 +1812,77 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     return true;
   }
 
-  /** The canvas surface: pick the layer under the pointer, else drag the current selection. */
-  function startCanvasArtworkPress(event: React.PointerEvent<SVGElement>) {
+  /** The canvas surface: pick the layer under the pointer, else start a box selection. */
+  function startCanvasArtworkPress(event: React.PointerEvent<Element>) {
     if (pickLayerAt(event)) return;
-    startCanvasArtworkMove(event);
+    if (activeTool !== "move") return;
+    const point = toCanvasPointUnclamped(event.clientX, event.clientY);
+    const start = { x: point.x * 1000, y: point.y * 1200 };
+    marqueeRef.current = {
+      start,
+      additive: event.shiftKey || event.metaKey || event.ctrlKey,
+      pointerId: event.pointerId,
+    };
+    setMarqueeBounds({ x: start.x, y: start.y, width: 0, height: 0 });
+    const target = event.currentTarget instanceof SVGElement
+      ? event.currentTarget.ownerSVGElement ?? event.currentTarget
+      : event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function moveMarquee(event: React.PointerEvent<Element>) {
+    const marquee = marqueeRef.current;
+    if (!marquee || marquee.pointerId !== event.pointerId) return;
+    const point = toCanvasPointUnclamped(event.clientX, event.clientY);
+    const current = { x: point.x * 1000, y: point.y * 1200 };
+    setMarqueeBounds({
+      x: Math.min(marquee.start.x, current.x),
+      y: Math.min(marquee.start.y, current.y),
+      width: Math.abs(current.x - marquee.start.x),
+      height: Math.abs(current.y - marquee.start.y),
+    });
+  }
+
+  function endMarquee(event: React.PointerEvent<Element>) {
+    const marquee = marqueeRef.current;
+    if (!marquee || marquee.pointerId !== event.pointerId) return;
+    marqueeRef.current = null;
+    const point = toCanvasPointUnclamped(event.clientX, event.clientY);
+    const current = { x: point.x * 1000, y: point.y * 1200 };
+    const box = {
+      x: Math.min(marquee.start.x, current.x),
+      y: Math.min(marquee.start.y, current.y),
+      width: Math.abs(current.x - marquee.start.x),
+      height: Math.abs(current.y - marquee.start.y),
+    };
+    setMarqueeBounds(null);
+    // A tap on empty canvas is a deselect, not a zero-size box.
+    if (box.width < 4 && box.height < 4) {
+      if (!marquee.additive) selectLayersByMarquee([], false);
+      return;
+    }
+    const hitIds = layers
+      .filter((layer) => layer.visible && !layer.locked)
+      .filter((layer) => {
+        const bounds = boundsForLayerIds([layer.id]);
+        return !!bounds
+          && bounds.x < box.x + box.width
+          && bounds.x + bounds.width > box.x
+          && bounds.y < box.y + box.height
+          && bounds.y + bounds.height > box.y;
+      })
+      .map((layer) => layer.id);
+    const ids = resolveLinkedLayerIds(hitIds).filter((id) => {
+      const layer = layers.find((item) => item.id === id);
+      return !!layer && layer.visible && !layer.locked;
+    });
+    if (!ids.length && !marquee.additive) {
+      selectLayersByMarquee([], false);
+      return;
+    }
+    selectLayersByMarquee(ids, marquee.additive);
   }
 
   /**
@@ -2889,6 +2978,22 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     if (target === "mask") setActiveTool("brush");
   }
 
+  /**
+   * The Move tool's box selection. A plain drag replaces the selection, Shift/Ctrl/Cmd adds to
+   * it, and a click on empty canvas clears it. Linked layers are selected as one group.
+   */
+  function selectLayersByMarquee(ids: string[], additive: boolean) {
+    const next = additive ? Array.from(new Set([...selectedLayerIds, ...ids])) : ids;
+    setSelectedLayerIds(next);
+    setSelectedLayerId(next[0] ?? null);
+    setSelectedTarget("artwork");
+    setEditingTextLayerId(null);
+    setEditingPenPathLayerId(null);
+    setEditingPenPathIndex(null);
+    setSelectedPenAnchorIndex(null);
+    setSelectedMockupPlacementId(null);
+  }
+
   function claimLayerId() {
     return `layer-${nextLayerIdRef.current++}`;
   }
@@ -3325,15 +3430,13 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                     aria-label="Artwork pasteboard"
                     data-editor-pasteboard="true"
                     onPointerDown={activeTool === "move"
-                      // Move: pick the layer under the pointer so one parked off the canvas can
-                      // be selected and dragged back. A press on empty pasteboard falls through
-                      // to the node drag below.
-                      ? (event) => { if (pickLayerAt(event)) return; }
+                      // Move: pick a parked layer, else start a box selection on the pasteboard.
+                      ? startCanvasArtworkPress
                       : startArtworkStroke}
-                    onPointerMove={activeTool === "move" ? moveCanvasArtwork : moveArtworkStroke}
-                    onPointerUp={activeTool === "move" ? endCanvasArtworkMove : endArtworkStroke}
-                    onPointerCancel={activeTool === "move" ? endCanvasArtworkMove : endArtworkStroke}
-                    onLostPointerCapture={activeTool === "move" ? endCanvasArtworkMove : endArtworkStroke}
+                    onPointerMove={activeTool === "move" ? (event) => { moveCanvasArtwork(event); moveMarquee(event); } : moveArtworkStroke}
+                    onPointerUp={activeTool === "move" ? (event) => { endCanvasArtworkMove(event); endMarquee(event); } : endArtworkStroke}
+                    onPointerCancel={activeTool === "move" ? (event) => { endCanvasArtworkMove(event); endMarquee(event); } : endArtworkStroke}
+                    onLostPointerCapture={activeTool === "move" ? (event) => { endCanvasArtworkMove(event); endMarquee(event); } : endArtworkStroke}
                     onPointerLeave={() => setEraserCursor(null)}
                     onDoubleClick={() => activeTool === "pen" && finishPenPath(false)}
                     // Drawing needs the gesture; Move must not swallow the phone's vertical
@@ -3395,6 +3498,9 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                   editingTextLayer={editingTextLayer}
                   selectedLayerIds={selectedLayerIds}
                   selectionBounds={selectionBounds}
+                  marqueeBounds={marqueeBounds}
+                  onMarqueeMove={moveMarquee}
+                  onMarqueeEnd={endMarquee}
                   drawingStroke={isDrawingStroke}
                   transformControlsHidden={activeTool === "text"}
                   layerScales={canvasLayerScales}

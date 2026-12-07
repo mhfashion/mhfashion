@@ -1500,6 +1500,10 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `SQL/0008_product_options_public_read.sql` grants anon SELECT on `product_attribute_types`; `0004` missed
   it, so the storefront could not read the join table.
 
+## Move tool box selection
+- A Move-tool press on **empty canvas** (or empty pasteboard) starts a marquee (`[data-editor-marquee]`), not a drag of the old selection. It selects every visible, unlocked layer whose transformed bounds intersect the box; Shift/Ctrl/Cmd adds to the selection, a tap clears it, and `Ctrl/Cmd+A` selects every visible unlocked layer. Linked layers are selected as a group. Dragging the combined transform box still moves the whole selection.
+- The selection box is the union of the selected layers (`boundsForLayerIds`), so one drag moves them all. Press inside the box to drag; press empty canvas to start a new box.
+
 ## Layer picking (canvas and pasteboard)
 - A press picks the layer under the pointer, then drags it: `hitTestLayerAt` maps the point back through each layer's own move/scale/rotate (top-first, visible only), and `pickLayerAt` selects then calls `beginLayerDrag`.
 - The transform box is a **solid** `rect` over the selected layer's whole area, so it also intercepts presses. `startSelectionBoxPress` hit-tests on that press too: a hit on a layer that is not already selected re-picks it, anything else drags the current selection. Without this, any layer sitting under the box could only be selected from the Layers panel.
