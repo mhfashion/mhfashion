@@ -522,6 +522,14 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
             material.color.set(garmentColor);
             material.roughness = Math.max(material.roughness, 0.72);
             material.metalness = Math.min(material.metalness, 0.04);
+            // The GLB's base-colour map is a mid-grey fabric scan. Multiplying it by the garment
+            // colour turned the shirt dark red while the 2D mockup shows the flat source colour,
+            // and the artwork's transparent background picked up that dark shade. Keep the normal
+            // and roughness maps for the folds and drop the colour map so both surfaces match.
+            if (material.map) {
+              material.map.dispose();
+              material.map = null;
+            }
           }
         });
       });

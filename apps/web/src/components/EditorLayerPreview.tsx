@@ -343,18 +343,24 @@ export default function EditorLayerPreview({
               <stop offset="100%" stopColor="#000" stopOpacity={vignette.amount} />
             </radialGradient>
           </defs>
-          <image
-            href={image.src}
-            x={image.x}
-            y={image.y}
-            width={image.width}
-            height={image.height}
-            preserveAspectRatio="xMidYMid meet"
-            style={{ filter: `url(#${imageFilterId}) ${imageFilterCss}`.trim() }}
-            data-editor-image-background-removed={image.backgroundRemoved ? "true" : "false"}
-            data-editor-image-upscaled={image.upscaled ? "true" : "false"}
-            data-editor-image-content="true"
-          />
+          {/* The tone/colour filter is an SVG filter attribute on a wrapper, not a CSS
+              `filter` style on the image: an SVG loaded as an image (the 3D decal texture)
+              ignores the CSS property but applies the attribute, so the decal keeps the
+              same exposure/colour grade as the canvas and the SVG mockup. */}
+          <g filter={`url(#${imageFilterId})`}>
+            <image
+              href={image.src}
+              x={image.x}
+              y={image.y}
+              width={image.width}
+              height={image.height}
+              preserveAspectRatio="xMidYMid meet"
+              style={imageFilterCss ? { filter: imageFilterCss } : undefined}
+              data-editor-image-background-removed={image.backgroundRemoved ? "true" : "false"}
+              data-editor-image-upscaled={image.upscaled ? "true" : "false"}
+              data-editor-image-content="true"
+            />
+          </g>
           {splitToneStrength > 0 && <rect x={image.x} y={image.y} width={image.width} height={image.height} fill={`url(#${imageGradientId})`} pointerEvents="none" data-editor-image-split-tone="true" />}
           {vignette.amount > 0 && <rect x={image.x} y={image.y} width={image.width} height={image.height} fill={`url(#${vignetteId})`} pointerEvents="none" data-editor-image-vignette="true" />}
           {grain.amount > 0 && <rect x={image.x} y={image.y} width={image.width} height={image.height} filter={`url(#${imageGrainId})`} opacity={grain.amount * 0.4} pointerEvents="none" data-editor-image-grain="true" />}

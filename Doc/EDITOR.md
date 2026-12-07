@@ -291,6 +291,11 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   flipped with a 180 degree rotation about X, not a negative scale, so the body's caps stay
   correctly wound and the far side cannot show through. The product's `caseGradient` is baked
   into vertex colours, and the camera bump and lenses stay lit.
+- The GLB's base-colour map is a mid-grey fabric scan; it is dropped so the shirt keeps the flat
+  `SVG_MOCKUP_COLOR` of the 2D mockup (the normal and roughness maps keep the folds). A photo layer's
+  tone/colour filter is an SVG `filter` attribute on a wrapper `<g>` around the `<image>`, because an
+  SVG loaded as an image (the decal texture) ignores the CSS `filter` property but applies the
+  attribute.
 - The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
   `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
   `THREE.GLTFLoader: Couldn't load texture`.
