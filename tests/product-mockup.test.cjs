@@ -186,7 +186,9 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(editorPreview, /showControls = true/);
   assert.match(editorPreview, /showRotationControl \? \(/);
   assert.match(editorPreview, /aria-label="Product 3D mockup rotation"/);
+  assert.match(editorPreview, /aria-label="Product 3D mockup tilt"/);
   assert.match(editorPreview, /data-product-3d-rotation-icon/);
+  assert.doesNotMatch(editorPreview, /w-\[132px\]/, "the product card uses an in-card icon, not a slider bar");
   assert.match(editorPreview, /M16 10 21 13\.1 16 16\.2 11 13\.1 16 10Z/);
   assert.equal(/<RotateCw/.test(editorPreview), false, "the product control uses the 3D rotation symbol, not a generic rotate glyph");
   const sampleDesign = readFileSync(path.join(__dirname, "..", "apps/web/public/editor/mockups/designs/lost-in-space-sample.svg"), "utf8");

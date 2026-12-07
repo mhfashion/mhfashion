@@ -25,6 +25,8 @@ export const EDITOR_TSHIRT_MODEL_FALLBACK = "/editor/mockups/3d/tshirt-oversized
 const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleeve"] as const;
 /** How far the 3D card may tilt up or down before the garment turns over. */
 const PITCH_LIMIT = 75;
+/** The editor card fills more of its frame than the product page, which already scales its canvas. */
+const EDITOR_FIT_MARGIN = 1.08;
 // The supplied cutting SVG uses this colour for all four source panels (.st0).
 const SVG_MOCKUP_COLOR = "#ED1E24";
 const TORSO_PATH = "M270 118 L350 76 Q500 205 650 76 L730 118 L730 1090 L270 1090Z";
@@ -251,7 +253,7 @@ function measurePanelBounds(): Record<MockupPanelId, Bounds2> {
   return bounds;
 }
 
-function GLBGarmentSurface({ rotation, pitch = 0, onError, placements, garmentColor = SVG_MOCKUP_COLOR }: { rotation: number; pitch?: number; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string }) {
+function GLBGarmentSurface({ rotation, pitch = 0, fitMargin = 1.2, onError, placements, garmentColor = SVG_MOCKUP_COLOR }: { rotation: number; pitch?: number; fitMargin?: number; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ rotation, pitch });
   const placementsRef = useRef(placements);
@@ -422,7 +424,7 @@ function GLBGarmentSurface({ rotation, pitch = 0, onError, placements, garmentCo
       const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
       const verticalDistance = garmentSphere.radius / Math.sin(verticalFov / 2);
       const horizontalDistance = garmentSphere.radius / Math.sin(horizontalFov / 2);
-      const fitDistance = Math.max(verticalDistance, horizontalDistance) * 1.2;
+      const fitDistance = Math.max(verticalDistance, horizontalDistance) * fitMargin;
       camera.position.set(
         garmentSphere.center.x,
         garmentSphere.center.y,
@@ -537,7 +539,7 @@ function GLBGarmentSurface({ rotation, pitch = 0, onError, placements, garmentCo
       panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
-  }, [garmentColor, onError, rebuildArtworkDecals]);
+  }, [garmentColor, fitMargin, onError, rebuildArtworkDecals]);
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
@@ -562,7 +564,7 @@ function EditorRotate3DIcon() {
 function ThreeDPreview({ rotation, pitch, onModelError, placements }: { rotation: number; pitch: number; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={SOURCE_PANEL_IDS.join(",")}>
-      <GLBGarmentSurface rotation={rotation} pitch={pitch} onError={onModelError} placements={placements} />
+      <GLBGarmentSurface rotation={rotation} pitch={pitch} fitMargin={EDITOR_FIT_MARGIN} onError={onModelError} placements={placements} />
     </div>
   );
 }
@@ -589,9 +591,32 @@ function ProductRotation3DIcon() {
 
 export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1 }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number }) {
   const [rotation, setRotation] = useState(18);
+  const [pitch, setPitch] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
+  const rotationDragRef = useRef<RotationDrag | null>(null);
   const sizeScale = PRODUCT_SIZE_SCALE[(garmentSize ?? "").toUpperCase()] ?? 1;
+
+  function startRotationDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    rotationDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startRotation: rotation, startPitch: pitch };
+  }
+  function moveRotationDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = rotationDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const degrees = drag.startRotation + (event.clientX - drag.startX) * 1.2;
+    setRotation(((degrees % 360) + 360) % 360);
+    const tilt = drag.startPitch - (event.clientY - drag.startY) * 1.2;
+    setPitch(Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, tilt)));
+  }
+  function endRotationDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (rotationDragRef.current?.pointerId === event.pointerId) rotationDragRef.current = null;
+  }
   const placements: MockupArtworkPlacement[] = [
     ...(artworkSvg ? [{
       id: "product-design-front",
@@ -620,7 +645,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
-        <GLBGarmentSurface rotation={rotation} onError={() => setModelFailed(true)} placements={placements} garmentColor={garmentColor} />
+        <GLBGarmentSurface rotation={rotation} pitch={pitch} onError={() => setModelFailed(true)} placements={placements} garmentColor={garmentColor} />
       </div>
       {showControls ? (
         <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
@@ -635,11 +660,25 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
         </div>
       ) : null}
       {showRotationControl ? (
-        <label className="absolute bottom-3 left-1/2 z-10 flex w-[132px] -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 text-[9px] text-text-secondary shadow-md backdrop-blur" title="Rotate the 3D mockup">
-          <ProductRotation3DIcon />
-          <input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
-          <span className="w-6 text-right tabular-nums">{Math.round(rotation)}°</span>
-        </label>
+        <>
+          <div
+            className="absolute bottom-3 left-1/2 z-10 flex h-9 w-9 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-white/95 text-text-primary shadow-md ring-1 ring-border/70 backdrop-blur active:cursor-grabbing [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+            onPointerDown={startRotationDrag}
+            onPointerMove={moveRotationDrag}
+            onPointerUp={endRotationDrag}
+            onPointerCancel={endRotationDrag}
+            onLostPointerCapture={endRotationDrag}
+            aria-hidden="true"
+            data-product-3d-rotation-icon="true"
+            title="Drag to rotate left/right and up/down"
+          >
+            <ProductRotation3DIcon />
+          </div>
+          <div className="sr-only">
+            <label>Product 3D mockup rotation<input aria-label="Product 3D mockup rotation" type="range" min={0} max={360} step={1} value={rotation} onChange={(event) => setRotation(Number(event.target.value))} /></label>
+            <label>Product 3D mockup tilt<input aria-label="Product 3D mockup tilt" type="range" min={-PITCH_LIMIT} max={PITCH_LIMIT} step={1} value={pitch} onChange={(event) => setPitch(Number(event.target.value))} /></label>
+          </div>
+        </>
       ) : null}
     </div>
   );
@@ -699,7 +738,7 @@ export default function EditorMockupPreview({ mode = "2d", placements = [], show
           {show3D ? (
             <>
               <div
-                className="absolute bottom-2 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-white/90 text-text-secondary shadow-md backdrop-blur active:cursor-grabbing [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                className="absolute bottom-2 left-1/2 z-10 flex h-9 w-9 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-white/95 text-text-primary shadow-md ring-1 ring-border/70 backdrop-blur active:cursor-grabbing [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                 onPointerDown={startRotationDrag}
                 onPointerMove={moveRotationDrag}
                 onPointerUp={endRotationDrag}
