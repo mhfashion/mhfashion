@@ -168,9 +168,15 @@ export default function ProductMockupPreview({
   const { src, advance, imgRef } = useFallbackImage(candidates);
   const status = useProduct3DMockup ? "3d" : !src ? "empty" : src === imageUrl ? "catalog" : "mockup";
   const label = selectionLabel({ color, fit, sleeve });
-  const productArtworkSvg = design?.kind === "svg"
-    ? `<image href="${escapeXmlAttribute(design.url)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" />`
-    : undefined;
+  // Keep the string stable: a new reference on every render would reload the 3D artwork texture
+  // on each rotation or zoom frame.
+  const designUrl = design?.kind === "svg" ? design.url : undefined;
+  const productArtworkSvg = useMemo(
+    () => designUrl
+      ? `<image href="${escapeXmlAttribute(designUrl)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" />`
+      : undefined,
+    [designUrl],
+  );
   const [sampleArtwork, setSampleArtwork] = useState<{ front: string; back: string } | null>(null);
 
   useEffect(() => {

@@ -32,54 +32,17 @@ export type EditorMockupDefinition = {
   viewBox?: { x: number; y: number; width: number; height: number };
   /** Printable areas read from the SVG mockup's print layers. */
   printAreas?: readonly SvgMockupPrintArea[];
-  /** An authored GLB, when one exists. Without it the panels are extruded into a 3D model. */
-  modelUrl?: string;
-  modelFallback?: string;
+  /**
+   * The panel the 3D model shows at 0 degrees. The other body panel sits on the far side and
+   * comes into view at 180 degrees. Defaults to `front-body`.
+   */
+  defaultPanel?: MockupPanelId;
+  /** The colour the extruded body is painted; a product's SVG mockup supplies it. */
   modelColor: string;
   /** The source mockup's case gradient, baked into an SVG-extruded body. */
   caseGradient?: readonly { at: number; color: string }[];
   fitMargin: number;
 };
-
-/** Where one artwork placement sits on the SVG-extruded 3D body, in model units. */
-export type SvgPanelModelPlacement = {
-  position: { x: number; y: number; z: number };
-  width: number;
-  height: number;
-  /** The placement's own rotation in degrees, about the panel centre. */
-  rotation: number;
-  /** Y rotation of the textured plane: PI for the front face, 0 for the back face. */
-  facing: number;
-};
-
-/**
- * Map a placement onto the extruded body. Both front and back panels are the same silhouette in
- * the source SVG, so each is measured from its **own** box centre rather than the model centre.
- * The front face is mirrored in X: a viewer at -Z sees the model's -X on their right.
- */
-export function svgPanelModelPlacement(
-  panel: MockupPanelId,
-  frame: { center: { x: number; y: number }; width: number; height: number; rotation: number },
-  panelBounds: MockupPanelBounds,
-  scale: number,
-  halfDepth: number,
-  surfaceGap = 0.002,
-): SvgPanelModelPlacement {
-  const panelCenterX = panelBounds.x + panelBounds.width / 2;
-  const panelCenterY = panelBounds.y + panelBounds.height / 2;
-  const front = panel === "front-body";
-  return {
-    position: {
-      x: (front ? -1 : 1) * (frame.center.x - panelCenterX) * scale,
-      y: -(frame.center.y - panelCenterY) * scale,
-      z: (front ? -1 : 1) * (halfDepth + surfaceGap),
-    },
-    width: frame.width * scale,
-    height: frame.height * scale,
-    rotation: frame.rotation,
-    facing: front ? Math.PI : 0,
-  };
-}
 
 function rectPathFromBounds(bounds: MockupPanelBounds): string {
   return `M ${bounds.x} ${bounds.y} H ${bounds.x + bounds.width} V ${bounds.y + bounds.height} H ${bounds.x} Z`;
@@ -128,6 +91,8 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
     printAreaFromArtwork("back", { x: 1700, y: 1150, scaleX: 1, scaleY: 1 }, "print-area-back"),
   ],
   modelColor: "#dfe4e8",
+  // The phone's printable case is the back panel, so 0 degrees shows it (as the old model did).
+  defaultPanel: "back-body",
   // The phone case's own gradient, so the extruded body keeps the SVG mockup's colour.
   caseGradient: [
     { at: 0, color: "#eef1f4" },
@@ -139,12 +104,16 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
   fitMargin: 0.95,
 };
 
-/** The print area a placement on `panel` belongs to, if the mockup has one. */
+/**
+ * The print area a placement on `panel` belongs to, if the mockup has one. A print area is part
+ * of a body panel; a sleeve keeps its own artwork box, so its placements use the sleeve transform.
+ */
 export function mockupPrintAreaFor(
   config: Pick<EditorMockupDefinition, "printAreas">,
   panel: MockupPanelId,
 ): SvgMockupPrintArea | null {
   if (!config.printAreas?.length) return null;
+  if (panel !== "front-body" && panel !== "back-body") return null;
   const side = panel === "back-body" ? "back" : "front";
   return config.printAreas.find((area) => area.side === side) ?? null;
 }
