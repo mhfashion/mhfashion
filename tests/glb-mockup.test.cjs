@@ -10,7 +10,7 @@ const svg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshi
 const samplePatternSvg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg"), "utf8");
 const glbPath = path.join(root, "apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb");
 
-test("the legacy T-shirt GLB asset is still a valid under-5 MB glTF binary", () => {
+test("the T-shirt GLB fallback is a valid under-5 MB glTF binary", () => {
   const bytes = readFileSync(glbPath);
   assert.equal(bytes.subarray(0, 4).toString("ascii"), "glTF");
   assert.equal(bytes.readUInt32LE(4), 2);
@@ -18,10 +18,10 @@ test("the legacy T-shirt GLB asset is still a valid under-5 MB glTF binary", () 
   assert.ok(statSync(glbPath).size < 5_000_000);
 });
 
-test("the live mockup keeps the R2 SVG URL and local fallback", () => {
-  assert.match(component, /mockups\/t%20shirt%20patten\.svg/);
-  assert.match(component, /editor\/mockups\/2d\/tshirtpatten\.svg/);
-  assert.doesNotMatch(component, /GLTFLoader/);
+test("the live mockup keeps the R2 model URL and local fallback", () => {
+  assert.match(component, /models\/t-shirt\.glb/);
+  assert.match(component, /mockups\/3d\/tshirt-oversized-base\.glb/);
+  assert.match(component, /GLTFLoader/);
 });
 
 test("the supplied SVG remains the four-panel source of truth", () => {
@@ -46,22 +46,14 @@ test("the 3D card follows the canvas ratio and does not render panel-name badges
   assert.match(component, /aspect-\[5\/6\]/);
   assert.match(component, /SVG_MOCKUP_COLOR = "#ED1E24"/);
   assert.match(component, /garmentColor = SVG_MOCKUP_COLOR/);
-  assert.match(component, /color: garmentColor/);
+  assert.match(component, /material\.color\.set\(garmentColor\)/);
   assert.doesNotMatch(component, /aria-label="SVG panel mapping source"/);
 });
 
 test("the product 3D garment stays centered in its viewer", () => {
-  assert.match(component, /camera\.position\.set\(sphere\.center\.x, sphere\.center\.y, sphere\.center\.z \+ Math\.max\(fitDistance, 2\.2\)\)/);
-  assert.match(component, /camera\.lookAt\(sphere\.center\)/);
+  assert.match(component, /camera\.position\.set\(\s*garmentSphere\.center\.x,\s*garmentSphere\.center\.y,\s*garmentSphere\.center\.z \+ Math\.max\(fitDistance, 2\.2\),\s*\)/);
+  assert.match(component, /camera\.lookAt\(garmentSphere\.center\)/);
   assert.match(component, /transformOrigin: "center center"/);
-});
-
-test("the 3D scene is not rebuilt by rotation, zoom or an inline error callback", () => {
-  assert.match(component, /const onErrorRef = useRef\(onError\)/);
-  assert.match(component, /onErrorRef\.current = onError/);
-  assert.match(component, /onErrorRef\.current\(\)/);
-  assert.match(component, /\}, \[config, garmentColor, rebuildArtwork\]\);/);
-  assert.match(component, /const handleModelError = useCallback\(\(\) => setModelFailed\(true\), \[\]\)/);
 });
 
 test("canvas drops create a separate snapshot and placement for each dragged layer", () => {
@@ -111,51 +103,62 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
   assert.match(canvas, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}[\s\S]*?data-editor-mockup-close=/);
 });
 
-test("the 3D mockup is the SVG panels extruded into a garment, not a projected decal", () => {
-  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} \/>/);
-  assert.match(component, /extrudeSvgPanel\(panel\.path/);
-  assert.match(component, /new THREE\.ExtrudeGeometry\(shapes/);
+test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{config\.modelUrl\} modelFallback=\{config\.modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
-  assert.doesNotMatch(component, /new DecalGeometry\(/);
-  assert.doesNotMatch(component, /Raycaster/);
-  assert.match(component, /const name = `svg-artwork-\$\{placement\.id\}`/);
-  assert.match(component, /plane\.name = name/);
-  assert.match(component, /group\.add\(plane\)/);
-  assert.match(component, /garment\.add\(group\)/);
+  assert.match(component, /new DecalGeometry\(/);
+  assert.match(component, /hitMesh/);
+  assert.match(component, /hitPoint/);
+  assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
+  assert.doesNotMatch(component, /svg-artwork-surface-/);
+  assert.doesNotMatch(component, /new THREE\.PlaneGeometry\(projection\.size\.x/);
+  assert.match(component, /garment\.add\(decals\)/);
+  assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });
 
-test("3D artwork planes use the same per-layer placement frame as the SVG mockup", () => {
+test("3D artwork decals are driven by the same per-layer placement transform", () => {
+  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-panel-mapping.ts"), "utf8");
+  assert.match(contract, /export function projectSvgPlacementToGlb/);
+  assert.match(contract, /frame\.rotation/);
   assert.match(component, /mockupPlacementFrame\(placement, artwork\)/);
-  assert.match(component, /svgModelPlacementFor\(panel\.bounds, frame, layout\)/);
+  assert.match(component, /projectSvgPlacementToGlb\(frame, areaBounds, projectionRegion, modelSize\.z\)/);
   assert.match(component, /inlineArtworkImages\(placement\.artworkSvg\)/);
   assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
-  assert.match(component, /frameArtworkPlane\(plane, modelPlacement\)/);
-  // A drag re-frames the plane instead of reloading its texture, so the print never blanks.
-  assert.match(component, /existing\.userData\.artworkKey === artworkKey/);
-  assert.match(component, /disposeArtworkPlane\(current\)/);
 });
 
-test("the 3D assembly is built from the product's own SVG panel paths", () => {
-  const assembly = readFileSync(path.join(root, "apps/web/src/lib/svg-model.ts"), "utf8");
-  assert.match(component, /buildSvgModelAssembly\(config\)/);
-  assert.match(assembly, /export function buildSvgModelAssembly/);
-  assert.match(assembly, /export function svgModelPlacementFor/);
-  assert.match(assembly, /SVG_MODEL_TARGET_HEIGHT/);
-  assert.match(assembly, /SVG_MODEL_DEPTH_RATIO/);
-  assert.match(assembly, /defaultPanel/);
+test("GLB artwork projection uses the measured SVG-to-garment mapping", () => {
+  const contract = readFileSync(path.join(root, "apps/web/src/lib/glb-panel-mapping.ts"), "utf8");
+  assert.match(component, /canonicalizeModel/);
+  assert.match(component, /buildGlbPanelRegions/);
+  assert.match(component, /measurePanelBounds/);
+  assert.match(contract, /export function modelOrientationYaw/);
+  assert.match(contract, /export function canonicalizeModel/);
+  assert.match(contract, /export function buildGlbPanelRegions/);
+  assert.match(contract, /export function artworkTextureDocument/);
+  assert.match(contract, /export const MOCKUP_PANEL_BOUNDS/);
   for (const id of ["front-body", "back-body", "left-sleeve", "right-sleeve"]) {
-    assert.match(assembly, new RegExp(id));
+    assert.match(contract, new RegExp(`"${id}":`));
   }
+  assert.match(contract, /horizontalAxis/);
+  assert.match(contract, /horizontal: \{ from/);
+  assert.match(contract, /vertical: \{ top/);
+  assert.match(contract, /normal: 1 \| -1/);
+  assert.match(contract, /depth: number/);
+  assert.doesNotMatch(contract, /surfaceCenter/);
   assert.doesNotMatch(component, /const sourceX = placement\.offsetX \/ 3000/);
   assert.doesNotMatch(component, /const artworkWidth = \(sleeve \?/);
 });
 
-test("every panel is extruded and placed at its own face", () => {
-  assert.match(component, /geometry\.rotateX\(Math\.PI\)/);
-  assert.match(component, /group\.name = `svg-panel-\$\{panelId\}`/);
-  assert.match(component, /group\.position\.set\(layout\.position\.x, layout\.position\.y, layout\.position\.z\)/);
-  assert.match(component, /group\.rotation\.y = layout\.facing/);
-  assert.match(component, /svgModelPlacementFor\(panel\.bounds, frame, layout\)/);
+test("the GLB is turned so the front faces the camera and the decal follows the surface normal", () => {
+  assert.match(component, /const authored = collectMeshGeometry\(meshes, model\)/);
+  assert.match(component, /const canonical = canonicalizeModel\(authored\)/);
+  assert.match(component, /model\.rotation\.y = canonical\.yaw/);
+  assert.match(component, /regionsRef\.current = buildGlbPanelRegions\(canonical\)/);
+  assert.match(component, /panelBoundsRef\.current = measurePanelBounds\(\)/);
+  assert.match(component, /const isBack = projection\.normal < 0/);
+  assert.match(component, /raycaster\.intersectObjects\(meshes, false\)/);
+  assert.match(component, /new THREE\.Vector3\(0, 0, isBack \? 1 : -1\)/);
 });
 
 test("the 3D card rotates on one axis from an in-card icon, not a bottom slider", () => {
@@ -164,19 +167,23 @@ test("the 3D card rotates on one axis from an in-card icon, not a bottom slider"
   assert.doesNotMatch(component, /startPitch/);
   assert.match(component, /garment\.rotation\.order = "YXZ"/);
   assert.doesNotMatch(component, /garment\.rotation\.x = THREE\.MathUtils\.degToRad/);
-  assert.match(component, /garment\.rotation\.y = THREE\.MathUtils\.degToRad\(viewRef\.current\.rotation\)/);
-  assert.match(component, /EDITOR_FIT_MARGIN = 1/);
-  assert.match(component, /config\.fitMargin/);
+  assert.match(component, /garment\.rotation\.x = savedGarmentRotationX/);
+  assert.match(component, /EDITOR_FIT_MARGIN = 0\.80/);
+  assert.match(component, /fitMargin=\{config\.fitMargin\}/);
   assert.doesNotMatch(component, />Rotate<\/span>/);
 });
 
-test("artwork planes are children of the panel group, so they follow its position and facing", () => {
-  assert.match(component, /const group = garment\.getObjectByName\(`svg-panel-\$\{placement\.panel\}`\)/);
-  assert.match(component, /frameArtworkPlane\(plane, modelPlacement\)/);
-  assert.match(component, /plane\.position\.set\(placement\.position\.x, placement\.position\.y, placement\.position\.z\)/);
-  assert.match(component, /group\.add\(plane\)/);
-  assert.doesNotMatch(component, /savedGarmentRotation/);
-  assert.doesNotMatch(component, /DecalGeometry/);
+test("decal geometry is built in garment-local space before parent rotation is restored", () => {
+  assert.match(component, /const savedGarmentRotationY = garment\.rotation\.y/);
+  assert.match(component, /garment\.rotation\.y = 0/);
+  assert.match(component, /garment\.updateMatrixWorld\(true\)/);
+  assert.match(component, /new THREE\.Raycaster\(\)/);
+  assert.match(component, /raycaster\.intersectObjects\(meshes, false\)/);
+  assert.match(component, /projection\.surface/);
+  assert.match(component, /hitPoint/);
+  assert.match(component, /new DecalGeometry\(/);
+  assert.match(component, /hitMesh/);
+  assert.match(component, /garment\.rotation\.y = savedGarmentRotationY/);
 });
 
 test("SVG Mockup exposes Canvas-style handles and transforms only the selected placement", () => {

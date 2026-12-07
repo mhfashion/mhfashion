@@ -54,6 +54,36 @@ test("the phone case gradient is taken from the SVG mockup", () => {
   assert.match(component, /config\.caseGradient/);
 });
 
+test("front and back panels map to the same extruded body from their own centres", () => {
+  const { svgPanelModelPlacement } = mockups;
+  const front = mockups.PHONE_MOCKUP.panels["front-body"];
+  const back = mockups.PHONE_MOCKUP.panels["back-body"];
+  const frameFor = (panel) => ({
+    center: { x: panel.bounds.x + panel.bounds.width / 2, y: panel.bounds.y + panel.bounds.height / 2 },
+    width: 1000,
+    height: 1200,
+    rotation: 0,
+  });
+  const frontPlacement = svgPanelModelPlacement("front-body", frameFor(front), front.bounds, 0.001, 0.03);
+  const backPlacement = svgPanelModelPlacement("back-body", frameFor(back), back.bounds, 0.001, 0.03);
+  assert.equal(Math.abs(frontPlacement.position.x), 0);
+  assert.equal(Math.abs(backPlacement.position.x), 0);
+  assert.equal(Math.abs(frontPlacement.position.y), 0);
+  assert.equal(Math.abs(backPlacement.position.y), 0);
+  assert.ok(frontPlacement.position.z < 0, "front face sits at -Z");
+  assert.ok(backPlacement.position.z > 0, "back face sits at +Z");
+  assert.equal(frontPlacement.facing, Math.PI);
+  assert.equal(backPlacement.facing, 0);
+  assert.equal(frontPlacement.width, 1);
+  assert.equal(frontPlacement.height, 1.2);
+
+  // The front is viewed from -Z, so the panel's right edge must land on model -X (screen right).
+  const rightEdge = { ...frameFor(front), center: { x: front.bounds.x + front.bounds.width, y: frameFor(front).center.y } };
+  assert.ok(svgPanelModelPlacement("front-body", rightEdge, front.bounds, 0.001, 0.03).position.x < 0);
+  const backRightEdge = { ...frameFor(back), center: { x: back.bounds.x + back.bounds.width, y: frameFor(back).center.y } };
+  assert.ok(svgPanelModelPlacement("back-body", backRightEdge, back.bounds, 0.001, 0.03).position.x > 0);
+});
+
 test("the artwork texture is rasterised sharply but capped", () => {
   const { artworkTextureDocument } = loadModule("apps/web/src/lib/glb-panel-mapping.ts");
   const big = artworkTextureDocument("<g/>", { x: 0, y: 0, width: 1000, height: 1200 });
@@ -68,18 +98,21 @@ test("the artwork texture is rasterised sharply but capped", () => {
 
 test("the 3D phone model is built from the SVG paths instead of a GLB", () => {
   const phone = mockups.PHONE_MOCKUP;
+  assert.equal(phone.modelUrl, undefined);
   assert.match(component, /import \{ SVGLoader \} from "three\/examples\/jsm\/loaders\/SVGLoader\.js"/);
   assert.match(component, /new THREE\.ExtrudeGeometry\(shapes/);
+  assert.match(component, /documentSvg\.getElementById\("back-body"\)/);
   assert.match(component, /config\.panels\[placement\.panel\]/);
-  assert.match(component, /mockupPlacementFrame\(placement, artwork\)/);
+  assert.match(component, /mockupPlacementFrame\(placement, panel\.artwork\)/);
   assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
-  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} \/>/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
 });
 
-test("the T-shirt uses the same SVG panel assembly as every product", () => {
+test("the T-shirt keeps its authored GLB and four SVG panels", () => {
   assert.match(component, /const TSHIRT_MOCKUP: EditorMockupDefinition = \{/);
   assert.match(component, /svgUrl: EDITOR_TSHIRT_MOCKUP_SVG_URL/);
-  assert.match(component, /defaultPanel: "front-body"/);
+  assert.match(component, /modelUrl: EDITOR_TSHIRT_MODEL_URL/);
+  assert.match(component, /modelFallback: EDITOR_TSHIRT_MODEL_FALLBACK/);
   assert.match(component, /Phone: PHONE_MOCKUP/);
   assert.match(component, /return EDITOR_MOCKUPS\[product\] \?\? TSHIRT_MOCKUP/);
 });
@@ -93,5 +126,5 @@ test("the editor selects the mockup by product and drops panels the product does
   assert.match(component, /aria-label=\{config\.label\}/);
   assert.match(component, /href=\{config\.svgUrl\}/);
   assert.match(component, /data-editor-mockup-product=\{product\}/);
-  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\}/);
+  assert.match(component, /config\.modelUrl \? \(/);
 });

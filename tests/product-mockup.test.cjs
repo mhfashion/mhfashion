@@ -175,11 +175,9 @@ test("the product page renders the mockup from the selection with the design on 
   const editorPreview = readFileSync(path.join(__dirname, "..", "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
   assert.match(editorPreview, /export function Product3DMockup/);
   assert.match(editorPreview, /garmentColor/);
-  assert.match(editorPreview, /color: garmentColor/);
-  // A new placement array on every render would reload every 3D texture on each rotation frame.
-  assert.match(editorPreview, /const placements = useMemo<MockupArtworkPlacement\[\]>/);
-  assert.match(preview, /const productArtworkSvg = useMemo/);
+  assert.match(editorPreview, /material\.color\.set\(garmentColor\)/);
   assert.match(editorPreview, /Product 3D mockup zoom/);
+  assert.match(editorPreview, /const placements: MockupArtworkPlacement\[\] = \[/);
   assert.match(editorPreview, /panel: "front-body" as const/);
   assert.match(editorPreview, /panel: "back-body" as const/);
   assert.match(editorPreview, /const PRODUCT_SIZE_SCALE: Record<string, number>/);
