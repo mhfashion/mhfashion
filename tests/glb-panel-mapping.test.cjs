@@ -198,8 +198,9 @@ test("a placement's size follows its box and its rotation turns the decal basis"
 test("the decal texture is cropped to the placement box", () => {
   const document = artworkTextureDocument("<g><rect width=\"10\" height=\"10\"/></g>", { x: 120, y: 240, width: 400, height: 200 });
   assert.match(document, /viewBox="120 240 400 200"/);
-  assert.match(document, /width="1024"/);
-  assert.match(document, /height="512"/);
+  // 3 px per artwork unit, so a 400 x 200 crop rasterises at 1200 x 600.
+  assert.match(document, /width="1200"/);
+  assert.match(document, /height="600"/);
   assert.match(document, /<g><rect width="10" height="10"\/><\/g>/);
 });
 

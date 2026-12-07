@@ -282,6 +282,15 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   model already assembles the panels; for a product without one, `SvgPathGarmentSurface` extrudes the
   panel outline with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on
   its panel's face.
+- The 3D artwork matches the SVG placement in colour, sharpness and position. The texture is
+  rasterised at 3 px per artwork unit (2048 px cap), tagged sRGB and drawn with an unlit material,
+  so the colour is the same as the SVG and is not shaded. The flat phone face turns mipmaps off so
+  text stays crisp. Each panel is measured from its own centre: a front placement sits at -Z and is
+  mirrored in X (a viewer at -Z sees model -X on their right), a back placement sits at +Z; the
+  plane depth uses the measured geometry half-depth, not the extrusion depth. SVG's downward Y is
+  flipped with a 180 degree rotation about X, not a negative scale, so the body's caps stay
+  correctly wound and the far side cannot show through. The product's `caseGradient` is baked
+  into vertex colours, and the camera bump and lenses stay lit.
 - The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
   `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
   `THREE.GLTFLoader: Couldn't load texture`.

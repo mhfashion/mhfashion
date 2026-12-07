@@ -31,8 +31,50 @@ export type EditorMockupDefinition = {
   modelUrl?: string;
   modelFallback?: string;
   modelColor: string;
+  /** The source mockup's case gradient, baked into an SVG-extruded body. */
+  caseGradient?: readonly { at: number; color: string }[];
   fitMargin: number;
 };
+
+/** Where one artwork placement sits on the SVG-extruded 3D body, in model units. */
+export type SvgPanelModelPlacement = {
+  position: { x: number; y: number; z: number };
+  width: number;
+  height: number;
+  /** The placement's own rotation in degrees, about the panel centre. */
+  rotation: number;
+  /** Y rotation of the textured plane: PI for the front face, 0 for the back face. */
+  facing: number;
+};
+
+/**
+ * Map a placement onto the extruded body. Both front and back panels are the same silhouette in
+ * the source SVG, so each is measured from its **own** box centre rather than the model centre.
+ * The front face is mirrored in X: a viewer at -Z sees the model's -X on their right.
+ */
+export function svgPanelModelPlacement(
+  panel: MockupPanelId,
+  frame: { center: { x: number; y: number }; width: number; height: number; rotation: number },
+  panelBounds: MockupPanelBounds,
+  scale: number,
+  halfDepth: number,
+  surfaceGap = 0.002,
+): SvgPanelModelPlacement {
+  const panelCenterX = panelBounds.x + panelBounds.width / 2;
+  const panelCenterY = panelBounds.y + panelBounds.height / 2;
+  const front = panel === "front-body";
+  return {
+    position: {
+      x: (front ? -1 : 1) * (frame.center.x - panelCenterX) * scale,
+      y: -(frame.center.y - panelCenterY) * scale,
+      z: (front ? -1 : 1) * (halfDepth + surfaceGap),
+    },
+    width: frame.width * scale,
+    height: frame.height * scale,
+    rotation: frame.rotation,
+    facing: front ? Math.PI : 0,
+  };
+}
 
 export const PHONE_MOCKUP_SVG_URL = "/editor/mockups/2d/phone-cover.svg";
 export const PHONE_MOCKUP_SVG_FALLBACK = PHONE_MOCKUP_SVG_URL;
@@ -62,7 +104,13 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
       bounds: { ...PHONE_PANEL_BOUNDS },
     },
   },
-  modelColor: "#c9ced4",
+  modelColor: "#dfe4e8",
+  // The phone case's own gradient, so the extruded body keeps the SVG mockup's colour.
+  caseGradient: [
+    { at: 0, color: "#eef1f4" },
+    { at: 0.55, color: "#d5dade" },
+    { at: 1, color: "#b7bec4" },
+  ],
   // The phone is taller than the T-shirt; leaving the bottom clear keeps the in-card rotate icon
   // off the case.
   fitMargin: 0.95,

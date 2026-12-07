@@ -552,8 +552,11 @@ export function projectSvgPlacementToGlb(
 }
 
 /** Crop the serialized artwork to the placement bounds before it becomes a decal texture. */
-export function artworkTextureDocument(artworkSvg: string, bounds: Bounds2, maxPixels = 1024): string {
-  const scale = maxPixels / Math.max(bounds.width, bounds.height, 1e-6);
+export function artworkTextureDocument(artworkSvg: string, bounds: Bounds2, maxPixels = 2048): string {
+  // Three pixels per artwork unit keeps text and vector edges crisp at the card's size; the cap
+  // keeps a full-canvas placement inside GPU memory. A tiny crop stays small instead of being
+  // blown up to the cap, which would waste a texture per placement.
+  const scale = Math.min(maxPixels / Math.max(bounds.width, bounds.height, 1e-6), 3);
   const width = Math.max(1, Math.round(bounds.width * scale));
   const height = Math.max(1, Math.round(bounds.height * scale));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}">${artworkSvg}</svg>`;

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
 import type { EditorProduct } from "@/lib/editor-product";
-import { PHONE_MOCKUP, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId } from "@/lib/editor-mockups";
+import { PHONE_MOCKUP, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId } from "@/lib/editor-mockups";
 import {
   artworkTextureDocument,
   buildGlbPanelRegions,
@@ -376,6 +376,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
             return;
           }
           texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = 8;
           texture.needsUpdate = true;
           // DecalGeometry emits vertices in the mesh's current world space. The decal group is
           // intentionally a child of `garment`, so build it while that parent is unrotated; otherwise
@@ -662,7 +663,6 @@ function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rot
       const panel = config.panels[placement.panel];
       if (!panel || !placement.artworkSvg) return;
       const frame = mockupPlacementFrame(placement, panel.artwork);
-      const isFrontPanel = placement.panel === "front-body";
       void (async () => {
         const inlined = await inlineArtworkImages(placement.artworkSvg);
         if (decalGroupRef.current !== decals) return;
@@ -673,20 +673,27 @@ function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rot
             return;
           }
           texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = 8;
+          // The case face is flat and head-on: mipmaps only soften the downscaled text here.
+          texture.generateMipmaps = false;
+          texture.minFilter = THREE.LinearFilter;
           texture.needsUpdate = true;
+          const modelPlacement = svgPanelModelPlacement(
+            placement.panel,
+            frame,
+            panel.bounds,
+            space.scale,
+            space.halfDepth,
+          );
           const plane = new THREE.Mesh(
-            new THREE.PlaneGeometry(frame.width * space.scale, frame.height * space.scale),
+            new THREE.PlaneGeometry(modelPlacement.width, modelPlacement.height),
             new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
           );
-          plane.rotation.z = -(frame.rotation * Math.PI) / 180;
+          plane.rotation.z = -(modelPlacement.rotation * Math.PI) / 180;
           plane.renderOrder = 2;
           const holder = new THREE.Group();
-          holder.position.set(
-            (frame.center.x - space.centerX) * space.scale,
-            -(frame.center.y - space.centerY) * space.scale,
-            (isFrontPanel ? -1 : 1) * (space.halfDepth + 0.002),
-          );
-          if (isFrontPanel) holder.rotation.y = Math.PI;
+          holder.position.set(modelPlacement.position.x, modelPlacement.position.y, modelPlacement.position.z);
+          holder.rotation.y = modelPlacement.facing;
           holder.add(plane);
           decals.add(holder);
         });
@@ -712,12 +719,12 @@ function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rot
     host.appendChild(renderer.domElement);
     renderer.domElement.setAttribute("aria-label", `Interactive 3D ${config.label.replace(" SVG mockup", "")}`);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x88919a, 2.2));
-    const key = new THREE.DirectionalLight(0xffffff, 3.4);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88919a, 3.0));
+    const key = new THREE.DirectionalLight(0xffffff, 4.8);
     key.position.set(2.5, 3.5, 4);
     key.castShadow = true;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xdbe8ff, 1.4);
+    const fill = new THREE.DirectionalLight(0xdbe8ff, 2.0);
     fill.position.set(-3, 1, 2);
     scene.add(fill);
 
@@ -783,14 +790,51 @@ function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rot
       }
       const depthSvg = 90;
       const geometry = new THREE.ExtrudeGeometry(shapes, { depth: depthSvg, bevelEnabled: true, bevelThickness: 10, bevelSize: 10, bevelSegments: 3, curveSegments: 32 });
+      // SVG's Y axis points down. A 180 degree rotation about X flips Y into place and keeps the
+      // triangle winding positive; a negative Y scale would reverse it, culling the near cap and
+      // letting artwork from the far side show through the body.
+      geometry.rotateX(Math.PI);
       geometry.computeBoundingBox();
       const rawBox = geometry.boundingBox!;
       const rawCenter = rawBox.getCenter(new THREE.Vector3());
       const rawSize = rawBox.getSize(new THREE.Vector3());
       const scale = 1.35 / Math.max(rawSize.x, rawSize.y, 0.001);
-      geometry.applyMatrix4(new THREE.Matrix4().makeScale(scale, -scale, scale));
-      geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-rawCenter.x * scale, rawCenter.y * scale, -rawCenter.z * scale));
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: config.modelColor, roughness: 0.62, metalness: 0.04 }));
+      geometry.scale(scale, scale, scale);
+      geometry.translate(-rawCenter.x * scale, -rawCenter.y * scale, -rawCenter.z * scale);
+      // The source case is a flat gradient (#eef1f4 -> #d5dade -> #b7bec4). Bake that gradient into
+      // vertex colours so the 3D case keeps the SVG mockup's colour instead of drifting with the
+      // lighting; the camera bump and lenses stay lit so the model still reads as 3D.
+      geometry.computeBoundingBox();
+      const positions = geometry.getAttribute("position");
+      const vertexColours = new Float32Array(positions.count * 3);
+      const bounds = geometry.boundingBox!;
+      const spanX = Math.max(bounds.max.x - bounds.min.x, 1e-6);
+      const spanY = Math.max(bounds.max.y - bounds.min.y, 1e-6);
+      const caseStops = (config.caseGradient?.length
+        ? config.caseGradient
+        : [{ at: 0, color: "#eef1f4" }, { at: 1, color: "#b7bec4" }]
+      ).map((stop) => ({
+        at: stop.at,
+        rgb: [
+          parseInt(stop.color.slice(1, 3), 16) / 255,
+          parseInt(stop.color.slice(3, 5), 16) / 255,
+          parseInt(stop.color.slice(5, 7), 16) / 255,
+        ],
+      }));
+      const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      for (let index = 0; index < positions.count; index += 1) {
+        const t = Math.min(1, Math.max(0, ((positions.getX(index) - bounds.min.x) / spanX + (positions.getY(index) - bounds.min.y) / spanY) / 2));
+        const upper = caseStops.find((stop) => stop.at >= t) ?? caseStops[caseStops.length - 1];
+        const lower = [...caseStops].reverse().find((stop) => stop.at <= t) ?? caseStops[0];
+        const span = upper.at - lower.at || 1;
+        const mix = (t - lower.at) / span;
+        for (let channel = 0; channel < 3; channel += 1) {
+          const value = lower.rgb[channel] + (upper.rgb[channel] - lower.rgb[channel]) * mix;
+          vertexColours[index * 3 + channel] = toLinear(value);
+        }
+      }
+      geometry.setAttribute("color", new THREE.BufferAttribute(vertexColours, 3));
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true }));
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       garment.add(mesh);
@@ -798,19 +842,20 @@ function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rot
         // A case has a raised camera module; keeping it makes the slab read as a phone.
         const bumpWidth = 360 * scale;
         const bumpDepth = 42 * scale;
-        const bumpZ = (depthSvg / 2) * scale + bumpDepth / 2;
+        const bumpZ = (rawSize.z / 2) * scale + bumpDepth / 2;
         const bump = new THREE.Mesh(
           new RoundedBoxGeometry(bumpWidth, bumpWidth, bumpDepth, 4, 74 * scale),
           new THREE.MeshStandardMaterial({ color: "#23282d", roughness: 0.5, metalness: 0.08 }),
         );
-        bump.position.set((1962 - rawCenter.x) * scale, -(972 - rawCenter.y) * scale, bumpZ);
+        // The geometry was rotated 180 degrees about X, so SVG y maps to -y in model space.
+        bump.position.set((1962 - rawCenter.x) * scale, (-972 - rawCenter.y) * scale, bumpZ);
         bump.castShadow = true;
         garment.add(bump);
         const lensMaterial = new THREE.MeshStandardMaterial({ color: "#10161b", roughness: 0.35, metalness: 0.2 });
         for (const [lensX, lensY] of [[1872, 882], [1872, 1062], [2052, 882]] as const) {
           const lens = new THREE.Mesh(new THREE.CylinderGeometry(58 * scale, 58 * scale, 10 * scale, 32), lensMaterial);
           lens.rotation.x = Math.PI / 2;
-          lens.position.set((lensX - rawCenter.x) * scale, -(lensY - rawCenter.y) * scale, bumpZ + bumpDepth / 2 + 3 * scale);
+          lens.position.set((lensX - rawCenter.x) * scale, (-lensY - rawCenter.y) * scale, bumpZ + bumpDepth / 2 + 3 * scale);
           garment.add(lens);
         }
         const flash = new THREE.Mesh(
@@ -818,11 +863,13 @@ function SvgPathGarmentSurface({ rotation, product, onError, placements }: { rot
           new THREE.MeshStandardMaterial({ color: "#e8ecef", roughness: 0.3 }),
         );
         flash.rotation.x = Math.PI / 2;
-        flash.position.set((2052 - rawCenter.x) * scale, -(1062 - rawCenter.y) * scale, bumpZ + bumpDepth / 2 + 2 * scale);
+        flash.position.set((2052 - rawCenter.x) * scale, (-1062 - rawCenter.y) * scale, bumpZ + bumpDepth / 2 + 2 * scale);
         garment.add(flash);
       }
       garmentRef.current = garment;
-      svgSpaceRef.current = { scale, centerX: rawCenter.x, centerY: rawCenter.y, halfDepth: (depthSvg / 2) * scale };
+      // Use the measured z extent, not the extrusion depth: the bevel adds to it, and a plane
+      // parked at depth/2 would sit inside the bevel and be hidden by the case.
+      svgSpaceRef.current = { scale, centerX: rawCenter.x, centerY: rawCenter.y, halfDepth: (rawSize.z / 2) * scale };
       garment.updateMatrixWorld(true);
       const fitted = new THREE.Box3().setFromObject(garment).getBoundingSphere(new THREE.Sphere());
       sphere = fitted;
