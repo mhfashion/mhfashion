@@ -1,18 +1,43 @@
 import type { Product } from "@/lib/types";
 
+const typeOf = (product: Product) => (product.productType ?? "").trim().toLowerCase() || "other";
+
 /**
  * A shelf is a row of five cards, but a young catalogue can be short of one kind (only one product
  * flagged new, say). Fill the row with the next candidates instead of leaving it half empty — the
  * preferred items keep their place and no product appears twice.
+ *
+ * The row must also not become a wall of T-shirts: when the catalogue holds a phone cover, a bag or a
+ * cup, the row makes room for one of each kind by dropping its last repeat (owner, 2026-12-08).
  */
 export function fillShelf(primary: Product[], extra: Product[], limit = 5): Product[] {
+  const ordered: Product[] = [];
   const seen = new Set<string>();
-  const shelf: Product[] = [];
   for (const product of [...primary, ...extra]) {
-    if (shelf.length >= limit) break;
     if (!product?.id || seen.has(product.id)) continue;
     seen.add(product.id);
-    shelf.push(product);
+    ordered.push(product);
   }
-  return shelf;
+
+  const shelf = ordered.slice(0, limit);
+  for (const type of [...new Set(ordered.map(typeOf))]) {
+    if (shelf.some((product) => typeOf(product) === type)) continue;
+    const candidate = ordered.find((product) => typeOf(product) === type);
+    if (!candidate) continue;
+    let drop = -1;
+    for (let index = shelf.length - 1; index >= 0; index -= 1) {
+      const product = shelf[index];
+      if (shelf.filter((other) => typeOf(other) === typeOf(product)).length > 1) {
+        drop = index;
+        break;
+      }
+    }
+    if (drop < 0) {
+      if (shelf.length >= limit) continue;
+    } else {
+      shelf.splice(drop, 1);
+    }
+    shelf.push(candidate);
+  }
+  return shelf.slice(0, limit);
 }

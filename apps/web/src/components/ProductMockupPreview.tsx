@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Maximize2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Maximize2, RotateCcw, RotateCw, X } from "lucide-react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import EditorDesignExport from "@/components/EditorDesignExport";
 import { productNameArtworkFragment } from "@/components/ProductArtwork";
@@ -212,6 +212,29 @@ export default function ProductMockupPreview({
   const backArtwork = undefined;
 
   const [lightbox, setLightbox] = useState(false);
+  // The enlarged 3D garment opens at the card's 18 degrees and the lightbox owns the yaw from there, so the
+  // drag handle, the two arrows and the readout all speak about the same number.
+  const [lightboxYaw, setLightboxYaw] = useState(18);
+  const yawDragRef = useRef<{ pointerId: number; startX: number; startYaw: number } | null>(null);
+  const rotateBy = (delta: number) => setLightboxYaw((value) => ((value + delta) % 360 + 360) % 360);
+  function startYawDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    yawDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startYaw: lightboxYaw };
+  }
+  function moveYawDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    const drag = yawDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const degrees = drag.startYaw + (event.clientX - drag.startX) * 1.2;
+    setLightboxYaw(((degrees % 360) + 360) % 360);
+  }
+  function endYawDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    if (yawDragRef.current?.pointerId === event.pointerId) yawDragRef.current = null;
+  }
   // Escape, the focus and the hand-back to the zoom button all come from the shared modal hook.
   const lightboxRef = useModalFocus(lightbox, () => setLightbox(false));
 
@@ -304,7 +327,7 @@ export default function ProductMockupPreview({
                   title="Show the 3D mockup"
                   data-product-3d-switch
                   onClick={() => setShow3d(true)}
-                  className="absolute bottom-3 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full bg-white/95 text-text-primary shadow-md ring-1 ring-border/70 backdrop-blur [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                  className="absolute bottom-3 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full bg-white/95 text-[#11171b] shadow-md ring-1 ring-border/70 backdrop-blur [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                 >
                   <ProductRotation3DIcon marker={false} />
                 </button>
@@ -333,20 +356,73 @@ export default function ProductMockupPreview({
             type="button"
             aria-label="Close enlarged image"
             onClick={() => setLightbox(false)}
-            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-text-primary"
+            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#11171b]"
           >
             <X size={16} />
           </button>
           <div className="relative aspect-square w-full max-w-[min(92vw,640px)]">
             {show3dView ? (
-              <Product3DMockup
-                garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
-                garmentSize={size ?? undefined}
-                showControls={false}
-                scaleMultiplier={1}
-                artworkSvg={frontArtwork}
-                backArtworkSvg={backArtwork}
-              />
+              <>
+                <Product3DMockup
+                  garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                  garmentSize={size ?? undefined}
+                  showControls={false}
+                  scaleMultiplier={1}
+                  rotation={lightboxYaw}
+                  onRotationChange={setLightboxYaw}
+                  artworkSvg={frontArtwork}
+                  backArtworkSvg={backArtwork}
+                />
+                <div
+                  data-product-lightbox-rotator
+                  onClick={(event) => event.stopPropagation()}
+                  className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 p-3"
+                >
+                  <button
+                    type="button"
+                    aria-label="Rotate 3D mockup left"
+                    data-product-lightbox-rotate="left"
+                    onClick={() => rotateBy(-30)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#11171b] shadow-md ring-1 ring-border/70 backdrop-blur [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                  >
+                    <RotateCcw size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Drag to rotate the 3D mockup"
+                    aria-description="Drag left or right, or use the arrow keys."
+                    data-product-lightbox-rotate-icon
+                    title="Drag to rotate"
+                    onPointerDown={startYawDrag}
+                    onPointerMove={moveYawDrag}
+                    onPointerUp={endYawDrag}
+                    onPointerCancel={endYawDrag}
+                    onLostPointerCapture={endYawDrag}
+                    onKeyDown={(event) => {
+                      if (event.key === "ArrowLeft") { event.preventDefault(); rotateBy(-15); }
+                      if (event.key === "ArrowRight") { event.preventDefault(); rotateBy(15); }
+                    }}
+                    className="flex h-11 w-11 cursor-grab touch-none items-center justify-center rounded-full bg-white/95 text-[#11171b] shadow-md ring-1 ring-border/70 backdrop-blur active:cursor-grabbing"
+                  >
+                    <ProductRotation3DIcon />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Rotate 3D mockup right"
+                    data-product-lightbox-rotate="right"
+                    onClick={() => rotateBy(30)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#11171b] shadow-md ring-1 ring-border/70 backdrop-blur [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                  >
+                    <RotateCw size={16} />
+                  </button>
+                  <span
+                    data-product-lightbox-rotation-value
+                    className="rounded-full bg-black/60 px-2 py-1 text-[10px] font-bold tabular-nums text-white"
+                  >
+                    {Math.round(lightboxYaw)}°
+                  </span>
+                </div>
+              </>
             ) : src ? <Artwork src={src} design={design} alt={label ? `${name} — ${label}` : name} /> : null}
           </div>
         </div>

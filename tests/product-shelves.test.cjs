@@ -29,6 +29,37 @@ test("a full shelf is not padded, and junk entries are skipped", () => {
   assert.deepEqual(guarded.map((item) => item.id), ["a", "b"]);
 });
 
+test("a row of one product type makes room for the other kinds in the catalogue", () => {
+  const tee = (id) => ({ id, name: id, slug: id, productType: "T-Shirt" });
+  const shelf = fillShelf(
+    [tee("t1"), tee("t2"), tee("t3"), tee("t4"), tee("t5")],
+    [tee("t6"), { id: "c1", name: "Skull Case", slug: "skull-case", productType: "Phone Cover" }],
+    5,
+  );
+  assert.equal(shelf.length, 5);
+  assert.ok(shelf.some((item) => item.productType === "Phone Cover"), "the row is still all T-shirts");
+  assert.equal(shelf.at(-1).id, "c1", "the other kind lands in the last slot");
+});
+
+test("every kind gets one slot while the row still fills up", () => {
+  const shelf = fillShelf(
+    [{ id: "a", name: "a", slug: "a", productType: "T-Shirt" }],
+    [
+      { id: "b", name: "b", slug: "b", productType: "Bag" },
+      { id: "c", name: "c", slug: "c", productType: "Cup" },
+      { id: "d", name: "d", slug: "d", productType: "T-Shirt" },
+    ],
+    3,
+  );
+  assert.deepEqual(shelf.map((item) => item.productType), ["T-Shirt", "Bag", "Cup"]);
+});
+
+test("a catalogue of one kind is left alone", () => {
+  const tee = (id) => ({ id, name: id, slug: id, productType: "T-Shirt" });
+  const shelf = fillShelf([tee("t1"), tee("t2")], [tee("t3"), tee("t4")], 3);
+  assert.deepEqual(shelf.map((item) => item.id), ["t1", "t2", "t3"]);
+});
+
 test("the home page fills both shelves instead of leaving a row half empty", () => {
   const page = readFileSync(path.join(__dirname, "..", "apps/web/src/app/page.tsx"), "utf8");
   assert.match(page, /const popular = fillShelf\(bestSellers, \[\.\.\.newArrivals, \.\.\.catalogue\]\)/);

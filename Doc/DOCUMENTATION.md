@@ -3497,3 +3497,13 @@ The home page also gained the **More Products** list the owner asked for twice: 
 not show, one per row (picture, name, price, Buy). Measured at 1366x900 and 390x844: 7 rows, no horizontal
 overflow, no card outside its box on `/mh-fashion`, `/products`, `/popular`, `/new`, `/wishlist` and `/search`.
 Suite 1141 tests, 1140 pass, 1 skipped.
+
+## 2026-12-08 — Shelves mix the catalogue
+
+`fillShelf` now spreads product types: a row made of best sellers (all T-shirts) drops its last repeat to take
+one phone cover, one bag and one cup from the catalogue, so Popular Products and New Arrivals are no longer a
+wall of tees (owner: "T-Shirt တစ်မျိုးတည်း မထားပါနဲ့"). The one-per-row "More Products" list keeps the rest of
+the catalogue, one product per row. Verified with a catalogue of tees + Phone Cover + Bag + Cup: both shelves
+showed Butterfly Effect, Nyein Linen Set, Skull Case, Tote Bag, Morning Cup, and the list carried the remaining
+tees. The product page's enlarged 3D view also gained a rotate control (drag handle, two arrows, degree readout,
+arrow keys) that actually turns the garment — 18° → 78° with two taps, 294° after a 120 px drag.

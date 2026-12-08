@@ -1063,7 +1063,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 ## Home shelves fill a full row (`lib/product-shelves.ts`)
 - `fillShelf(primary, extra, limit)` keeps the shelf's own picks first and tops the row up from the next
   candidates, de-duplicated by id. The home page calls it twice — Popular from `getBestSellers`, New Arrivals
-  from `getNewArrivals`, each topped up from the other list and `getAllProducts(12)`.
+  from `getNewArrivals`, each topped up from the other list and `getAllProducts(60)`.
+- A shelf also **spreads product types**: when the catalogue holds a phone cover, a bag or a cup, the row drops
+  its last repeat of an over-represented type and takes one of the missing kind (owner, 2026-12-08 — "Popular
+  Products and New Arrivals should not be T-shirts only"). The type is `productType`, lower-cased, `other` when
+  absent; a one-type catalogue is left exactly as it was.
 - Why: a young catalogue can hold one `is_new` row, and the old `newArrivals.length ? newArrivals : products`
   fallback showed a **single card** in a five-column row. Do not go back to that ternary.
 - The badges are BEST SELLER / TRENDING / POPULAR by position, so a filled row makes no false "new" claim.

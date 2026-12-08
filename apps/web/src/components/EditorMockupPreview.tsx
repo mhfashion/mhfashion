@@ -1375,8 +1375,13 @@ export function ProductRotation3DIcon({ marker = true }: { marker?: boolean } = 
   );
 }
 
-export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1, fitMargin = 1.2, initialRotation = 18, onReady, capture = false }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number; /** Camera distance: below 1 fills more of the frame. */ fitMargin?: number; /** Yaw the garment opens at; 0 is head-on, which a product card wants. */ initialRotation?: number; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean }) {
-  const [rotation, setRotation] = useState(initialRotation);
+export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1, fitMargin = 1.2, initialRotation = 18, rotation: controlledRotation, onRotationChange, onReady, capture = false }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number; /** Camera distance: below 1 fills more of the frame. */ fitMargin?: number; /** Yaw the garment opens at; 0 is head-on, which a product card wants. */ initialRotation?: number; /** Controlled yaw, for a parent that owns the rotation bar. */ rotation?: number; onRotationChange?: (degrees: number) => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean }) {
+  const [ownRotation, setOwnRotation] = useState(initialRotation);
+  const rotation = controlledRotation ?? ownRotation;
+  const setRotation = (degrees: number) => {
+    if (controlledRotation === undefined) setOwnRotation(degrees);
+    onRotationChange?.(degrees);
+  };
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
   const rotationDragRef = useRef<RotationDrag | null>(null);
