@@ -17,6 +17,10 @@
       "title": "Admin Dashboard Preview"
     },
     {
+      "path": "/admin/attribute-library",
+      "title": "Admin Attribute Library"
+    },
+    {
       "path": "/admin/attributes",
       "title": "Admin Attributes"
     },
@@ -43,6 +47,10 @@
     {
       "path": "/admin/posts",
       "title": "Admin Posts"
+    },
+    {
+      "path": "/admin/product-types",
+      "title": "Admin Product Types"
     },
     {
       "path": "/admin/products",

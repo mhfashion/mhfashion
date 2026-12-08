@@ -264,3 +264,28 @@ The fourth run failed with `42601: syntax error at or near "values"` at `values 
 `product_option_groups`'s `RETURNS TABLE`: `VALUES` is a reserved word, so it cannot name a column, and the two
 `as values` aliases in the union branches were the same fault. The output column is now `option_values` in both
 branches, and `tests/product-catalog.test.cjs` fails if an unquoted `values` identifier comes back.
+
+## 13. Phase 2 — the first two screens, and the storefront reads the engine
+
+**Screens.** `/admin/product-types` (`AdminProductTypes.tsx`) lists, creates, edits and archives product
+types: name, stable code, display order, pricing mode and the eleven capability switches. `/admin/attribute-library`
+(`AdminAttributeLibrary.tsx`) lists the shared library, adds an attribute (label, derived key, input type,
+required), adds values to it, pauses/enables an attribute, and archives with the usage counts on screen
+first — an attribute that still prices a variant is refused unless the admin confirms the counts it was
+shown.
+
+Both screens call the API through `lib/catalog-client.ts`, which sends the signed-in staff member's Supabase
+access token; a 401 is reported as "Sign in with a staff Supabase account", never as a silent no-op. They
+deliberately do **not** read `useAdminDemoData`: the engine tables are the source of truth.
+
+**New routes.** `GET|DELETE /api/admin/attributes/usage?id=` returns `attribute_usage()` and performs the
+archive (`force=1` when the counts were confirmed). Both routes authorize before they read anything,
+rate limit, and answer `no-store`.
+
+**Storefront.** `getProductOptionGroups()` now calls `product_option_groups(product_id)` first and maps the
+rows with `optionGroupsFromEngine()` (`lib/product-options.ts`), which keeps each attribute's own key — a
+phone cover priced on Brand / Model / Case Type shows those boxes with no code change. The 0001 tables are
+still read when the function is absent, so a database that has not run `0016` keeps working.
+
+**Still to build** (next phases): product → attribute assignment on the product screen, the compatibility
+matrix, the variant generator and inventory, and the checkout's server-side variant re-validation.

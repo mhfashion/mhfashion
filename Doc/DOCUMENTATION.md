@@ -3606,3 +3606,14 @@ currency is a draft price, and `variantIsSellable`, `readinessReport` and `publi
 all require both before a variant can be sold. `Doc/PRODUCT-ENGINE.md` §10 records the implementation map
 and §11 what this phase added; the remaining screens (product types, attribute library, compatibility
 matrix, variants, inventory) and the storefront switch-over are the next phases.
+
+### 2026-12-08 — product types and the attribute library screens, and the storefront reads the engine
+
+`/admin/product-types` manages the product types as rows (name, code, display order, pricing mode, eleven
+capabilities) and `/admin/attribute-library` manages the shared attributes and their values, with the usage
+counts shown before an archive and a refusal when an attribute still prices a variant. Both call the
+catalogue API with the signed-in staff member's Supabase token (`lib/catalog-client.ts`) instead of the
+browser demo store, and `GET|DELETE /api/admin/attributes/usage` answers the counts and performs the
+archive. `getProductOptionGroups()` now reads `product_option_groups()` and maps it with
+`optionGroupsFromEngine()`, keeping each attribute's own key, so the storefront shows a product's real
+attributes; the 0001 tables remain the fallback when `0016` has not run.

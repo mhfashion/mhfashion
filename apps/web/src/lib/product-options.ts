@@ -107,6 +107,35 @@ export function optionSelectionLabel(groups: readonly ProductOptionGroup[], sele
     .join(" · ");
 }
 
+/** One row of `product_option_groups(product_id)` from the engine (SQL/0016). */
+export type EngineOptionRow = {
+  attribute_key?: string | null;
+  label?: string | null;
+  option_values?: { value?: string | null }[] | null;
+};
+
+/**
+ * The engine's option rows as page groups. The key is the attribute's own key, so a product priced on
+ * Brand / Model / Case Type shows those boxes without a code change; a row with no key falls back to the
+ * name mapping the shop already used.
+ */
+export function optionGroupsFromEngine(rows: readonly EngineOptionRow[] | null | undefined): ProductOptionGroup[] {
+  if (!rows?.length) return [];
+  return normalizeProductOptionGroups(
+    rows.map((row) => {
+      const label = (row.label ?? "").trim();
+      const key = (row.attribute_key ?? "").trim() || optionKeyForAttributeName(label);
+      return {
+        key,
+        label: label || key,
+        options: (row.option_values ?? [])
+          .map((entry) => (entry?.value ?? "").trim())
+          .filter(Boolean),
+      };
+    }),
+  );
+}
+
 /**
  * The cart and the page key size, color, material, fit, sleeve and gsm by name; an attribute the admin
  * named differently ("Fabric Type", "MH Cuttings") still becomes that key so the page has one vocabulary.

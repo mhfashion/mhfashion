@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { ProductOptionGroup } from "./product-options";
-import { optionKeyForAttributeName } from "./product-options";
+import { optionGroupsFromEngine, optionKeyForAttributeName, type EngineOptionRow } from "./product-options";
 import { rankSearchResults } from "./search-rank";
 import { likePattern, normalizeSearchQuery, normalizeSearchText } from "./search-text";
 import type { Product } from "./types";
@@ -85,6 +85,15 @@ function toProduct(row: ProductRow, ranges: Map<string, PriceRangeRow>): Product
 export async function getProductOptionGroups(productId: string): Promise<ProductOptionGroup[] | null> {
   const supabase = getServerSupabase();
   if (!supabase || !productId) return null;
+
+  // The engine first: one call answers the product's attributes, their offered values and the legacy
+  // rows, so a migrated catalogue and an un-migrated one both work (SQL/0016).
+  const engine = await supabase.rpc("product_option_groups", { p_product_id: productId });
+  if (!engine.error) {
+    const groups = optionGroupsFromEngine(engine.data as EngineOptionRow[] | null);
+    if (groups.length) return groups;
+    return null;
+  }
 
   const { data: links, error: linkError } = await supabase
     .from("product_attribute_types")

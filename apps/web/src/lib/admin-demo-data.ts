@@ -35,12 +35,14 @@ export type AdminModuleId =
   | "dashboard"
   | "orders"
   | "products"
+  | "product-types"
   | "photos"
   | "posts"
   | "ads"
   | "pricing"
   | "price-table"
   | "attributes"
+  | "attribute-library"
   | "settlements"
   | "loyalty"
   | "customers"
@@ -774,11 +776,13 @@ export const ADMIN_MODULES: { id: AdminModuleId; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "orders", label: "Orders" },
   { id: "products", label: "Products" },
+  { id: "product-types", label: "Product Types" },
   { id: "photos", label: "Photos" },
   { id: "posts", label: "Posts" },
   { id: "ads", label: "Ads" },
   { id: "pricing", label: "Price Table" },
   { id: "attributes", label: "Attributes" },
+  { id: "attribute-library", label: "Attribute Library" },
   { id: "settlements", label: "Settlements" },
   { id: "loyalty", label: "Loyalty" },
   { id: "customers", label: "Customers" },

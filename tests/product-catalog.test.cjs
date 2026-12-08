@@ -125,6 +125,21 @@ test("a compatibility draft is validated before it reaches the database", () => 
   );
 });
 
+test("engine option rows become page groups with their own keys", () => {
+  const options = loadModule("apps/web/src/lib/product-options.ts");
+  const groups = options.optionGroupsFromEngine([
+    { attribute_key: "brand", label: "Brand", option_values: [{ value: "Apple" }, { value: "Samsung" }] },
+    { attribute_key: "case-type", label: "Case Type", option_values: [{ value: "Slim" }, { value: "Slim" }, { value: " " }] },
+    { attribute_key: null, label: "Fabric Type", option_values: [{ value: "CVC" }] },
+    { attribute_key: "empty", label: "Empty", option_values: [] },
+  ]);
+  assert.deepEqual(groups.map((group) => group.key), ["brand", "case-type", "material"]);
+  assert.deepEqual(groups[1].options, ["Slim"], "duplicates and blanks are dropped");
+  assert.equal(groups[2].key, "material", "a row without a key falls back to the name mapping");
+  assert.equal(options.optionGroupsFromEngine(null).length, 0);
+  assert.equal(options.optionGroupsFromEngine([]).length, 0);
+});
+
 test("the reconciliation migration maps the legacy tables into the engine model", () => {
   assert.match(sql, /insert into public\.attributes \(key, label, sort_order\)/, "attribute_types become attributes");
   assert.match(sql, /update public\.attribute_values av\s+set attribute_id = a\.id/, "legacy values get attribute_id");

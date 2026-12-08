@@ -398,7 +398,20 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `publish_product_configuration()` all require both, so admin validation, publish and the storefront agree
   even though `set_variant_price()` accepts one.
 - Tests: `tests/product-catalog.test.cjs` (validators, cycle detector, migration guarantees, route guard
-  order).
+  order, the engine option mapper) and `tests/product-catalog-ui.test.cjs` (routes, nav/module/icon parity,
+  API client, storefront engine read).
+- **The engine screens are `/admin/product-types` and `/admin/attribute-library`** (`AdminProductTypes`,
+  `AdminAttributeLibrary`). They read and write Supabase through `lib/catalog-client.ts`, which sends the
+  Supabase session token; they never touch `useAdminDemoData`. The older `/admin/attributes` screen stays
+  the browser-store chain editor, so do not merge the two: `attributes` is the demo cascade, `attribute-library`
+  is the database library.
+- `optionGroupsFromEngine()` in `lib/product-options.ts` maps `product_option_groups()` rows to page groups
+  and keeps the attribute's own key, so a non-T-shirt attribute (Brand, Model, Case Type) needs no code.
+  `getProductOptionGroups()` asks the engine first and falls back to the 0001 tables only when the function
+  is missing.
+- `ADMIN_NAV`, `ADMIN_MODULES`, `NAV_ICONS` and `public/manus-routes.json` all carry the two new entries;
+  the manifest is **sorted by path**, so `attribute-library` precedes `attributes` and `product-types`
+  precedes `products` in `tests/guide-http.test.cjs` too.
 
 ## Attribute Management (`apps/web/src/lib/admin-attributes.ts`, `components/admin/AdminAttributes.tsx`)
 - `data.attributeChain` is the canonical §4.1 vocabulary (order, label, options, enabled). It is **not** the editor's chain: `lib/editor-attributes.ts` stays static until the editor is reopened (owner directive 1), and the screen says so.
