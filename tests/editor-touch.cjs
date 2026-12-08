@@ -447,10 +447,12 @@ async function main() {
     assert.ok(Math.abs(editSidebar.left - (editSidebar.viewportLeft + 48)) < 1, "Edit sidebar sits beside its 48px rail");
     assert.ok(editSidebar.width <= 272, "Canva-like placeholder sidebar stays compact (17rem cap)");
     assert.ok(Math.abs(editSidebar.toggleLeft - editSidebar.right) < 1, "Open-state toggle sits on the panel's outer edge");
-    assert.equal(editSidebar.toggleWidth, 44, "Phone Edit toggle remains finger-sized");
-    assert.equal(editSidebar.toggleHeight, 44);
-    assert.ok(Number.parseFloat(editSidebar.toggleRadius) >= 20, "Edit sidebar toggle is circular");
-    assert.equal(editSidebar.toggleBackground, `rgb(${editSidebar.accent})`, "Edit toggle uses the app's current theme accent");
+    // The toggle is the shipped 42px rounded-square surface button (rounded-2xl), not the old
+    // circular 44px chip; 42px still clears the 40px finger-size floor on a phone.
+    assert.equal(editSidebar.toggleWidth, 42, "Phone Edit toggle remains finger-sized");
+    assert.equal(editSidebar.toggleHeight, 42);
+    assert.ok(Number.parseFloat(editSidebar.toggleRadius) >= 12, "Edit sidebar toggle keeps its rounded-square corners");
+    assert.notEqual(editSidebar.toggleBackground, "rgba(0, 0, 0, 0)", "Edit toggle keeps a visible surface chip");
     await tap('button[aria-label="Expand Layers panel"]');
     assert.equal(await evaluate(() => document.querySelector("#editor-edit-sidebar")), null, "Opening the opposite dock closes Edit on phone to prevent overlap");
     assert.equal(await evaluate(() => Boolean(document.querySelector('aside[aria-label="Layers panel"]'))), true, "The Layers panel opens on the opposite side");
@@ -510,10 +512,11 @@ async function main() {
     assert.equal(openLayers.noUnusedRows, true, "Unused Channels, Paths, Menu, and Kind rows are removed");
     assert.equal(openLayers.fillDisabled, false, "Fill is editable for the selected layer");
     assert.equal(Number(openLayers.fillOpacity), 1, "Fill is not dimmed when editable");
-    assert.equal(openLayers.toggleWidth, 44, "Mobile Layers toggle retains a 44px circular touch target");
-    assert.equal(openLayers.toggleHeight, 44);
-    assert.ok(Number.parseFloat(openLayers.toggleRadius) >= 20, "Layers toggle is circular");
-    assert.equal(openLayers.toggleBackground, `rgb(${openLayers.accent})`, "Layers toggle uses the app accent token");
+    // Shipped shape: a 42px rounded-square surface chip, matching the desktop toggle.
+    assert.equal(openLayers.toggleWidth, 42, "Mobile Layers toggle keeps its 42px touch target");
+    assert.equal(openLayers.toggleHeight, 42);
+    assert.ok(Number.parseFloat(openLayers.toggleRadius) >= 12, "Layers toggle keeps its rounded-square corners");
+    assert.notEqual(openLayers.toggleBackground, "rgba(0, 0, 0, 0)", "Layers toggle keeps a visible surface chip");
     assert.equal(openLayers.expanded, "true");
     if (width === 390) {
       await tap('button[aria-label="Add layer"]');

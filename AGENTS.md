@@ -131,7 +131,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   source image could not be decoded."), and a real PNG must add an image layer.
 - The last section types a 130-code-point Burmese word and reads the painted `tspan`s (one `<text>` per
   renderer, one `tspan` per painted line), so it fails if a line ever starts with a combining mark.
-- `tests/editor-touch.cjs` runs to the end and passes on a server built from current `main`; the phone **Edit sidebar** section used to throw on a `null` `getBoundingClientRect` and no longer does.
+- `tests/editor-touch.cjs` is a developer tool, not part of CI (`node --test tests/*.test.cjs`). Its
+  Edit-sidebar and Layers-toggle assertions now match the shipped 42 px rounded-square surface chips, but its
+  **mockup section is stale**: it taps `Add Front Mockup` / `Add Back Mockup` and reads `section[aria-label="Front
+  Mockup"]`, which the single-mockup UI replaced (`Add Mockup`, `section[aria-label="SVG mockup preview"]`). The
+  run stops there; everything before it passes.
 - Production-UI checks can be driven headlessly with Chromium + CDP:
   `chromium --headless=new --no-sandbox --remote-debugging-port=9222 about:blank`,
   then connect to `http://127.0.0.1:9222/json` over the Node 22 `WebSocket`.
@@ -241,7 +245,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 
 ## Editor Header Bar 2 layout
 - Eight field boxes on one 1440 row (Product, Print Method, Fabric Type, Knit Structure, MH Cuttings, GSM, Color, Size) plus price, Save and Buy. The field label is stacked **above** its pill (`flex-col`), not inline: inline labels made each field ~154px and pushed Save/Buy off-screen.
-- `FIELD_BOX_SHAPE` is `w-[7rem] h-7` (`h-11` on coarse pointers) with `pl-1.5 pr-5` on the trigger so "Combed Cotton" clears the absolutely-positioned chevron. Measured at 1440: bar scrollWidth == clientWidth (no scroll), all values fully readable.
+- `FIELD_BOX_SHAPE` is **`h-6 w-[5.75rem]` with `text-[8px]`** (owner, 2026-12-08: every box the same and
+  smaller), `pl-1 pr-4` on the trigger with a 10px chevron at `right-1.5`, and `h-11 w-[7rem] text-[9px]` on a
+  coarse pointer. Field labels are `text-[9px] leading-none` with a `gap-px` stack. Measured at 1280 / 1366 /
+  1440: all ten boxes are 92 × 24 px, nothing truncates ("Combed Cotton", "Single Jersey"), the bar does not
+  scroll and the page has no horizontal overflow.
 - The bar hides its scrollbar (`[scrollbar-width:none]`) and the price/Save/Buy group is `sm:sticky right-0` with `bg-bg`, so it stays reachable when the bar does scroll on tablets. Below `sm` the group is in flow — pinning it on a 390px viewport left only ~105px for the fields.
 - Verify with CDP by reading `[data-editor-box]` labels/values and comparing `scrollWidth`/`clientWidth`; the cascade check is Print Method → Sublimation, which must turn Fabric Type into "Polyester" and Knit Structure into "Interlock".
 

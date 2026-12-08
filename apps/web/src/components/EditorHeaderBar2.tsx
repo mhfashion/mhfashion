@@ -24,33 +24,35 @@ const FUTURE_PRODUCTS = ["Hoodie", "Cup", "Kids", "Bag"] as const;
 
 // One shared shape for every Header Bar 2 control so the Product, Print Method,
 // Fabric Type, Knit Structure, MH Cuttings, GSM, Color, Size, Save and Buy boxes
-// read as one uniform, compact set. The box is wide enough for "Combed Cotton";
-// a longer value truncates in the trigger and shows in full in the dropdown.
+// read as one uniform, compact set. The owner wants the bar small (2026-12-08), so
+// every box is the same 92 x 24 px on a desktop and grows to a 44 px tap target on
+// a coarse pointer. The box still fits "Combed Cotton"; a longer value truncates in
+// the trigger and shows in full in the dropdown.
 const FIELD_BOX_SHAPE =
-  "relative h-7 w-[7rem] shrink-0 overflow-hidden rounded-full border text-[9px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent [@media(pointer:coarse)]:h-11";
+  "relative h-6 w-[5.75rem] shrink-0 overflow-hidden rounded-full border text-[8px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[7rem] [@media(pointer:coarse)]:text-[9px]";
 const FIELD_BOX = `${FIELD_BOX_SHAPE} border-accent bg-accent text-accent-foreground`;
 // The chevron is pinned to the right edge so its position is identical on every
 // field box; the content stays centred in the remaining space.
-const TRIGGER_BOX = `${FIELD_BOX} inline-flex items-center justify-center pl-1.5 pr-5 disabled:cursor-not-allowed disabled:opacity-100`;
+const TRIGGER_BOX = `${FIELD_BOX} inline-flex items-center justify-center pl-1 pr-4 disabled:cursor-not-allowed disabled:opacity-100`;
 // The Color trigger keeps only a green outline (no green fill), so the selected
 // colour reads clearly instead of blending into the box.
-const OUTLINE_TRIGGER_BOX = `${FIELD_BOX_SHAPE} border-accent bg-transparent text-accent inline-flex items-center justify-center pl-1.5 pr-5 disabled:cursor-not-allowed disabled:opacity-100`;
+const OUTLINE_TRIGGER_BOX = `${FIELD_BOX_SHAPE} border-accent bg-transparent text-accent inline-flex items-center justify-center pl-1 pr-4 disabled:cursor-not-allowed disabled:opacity-100`;
 const ACTION_BOX = `${FIELD_BOX} inline-flex items-center justify-center px-1 disabled:cursor-default disabled:opacity-100`;
 // Every dropdown opens a compact green panel the same width as its box, so the
 // opened menu lines up with the control above it instead of a wide overlay.
 const MENU_BOX =
   "fixed z-[100] flex flex-col gap-1 rounded-2xl border border-accent bg-accent p-1 text-accent-foreground shadow-xl";
 const MENU_OPTION =
-  "flex h-7 w-full items-center justify-between gap-1 rounded-full px-2 text-left text-[9px] font-semibold text-accent-foreground outline-none transition-colors hover:bg-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-accent-foreground disabled:opacity-40 [@media(pointer:coarse)]:h-11";
+  "flex h-6 w-full items-center justify-between gap-1 rounded-full px-2 text-left text-[9px] font-semibold text-accent-foreground outline-none transition-colors hover:bg-accent-foreground/10 focus-visible:ring-2 focus-visible:ring-accent-foreground disabled:opacity-40 [@media(pointer:coarse)]:h-11";
 // The selected colour reads as a box (rounded square), not a dot.
-const COLOR_SWATCH = "h-5 w-5 shrink-0 rounded-md border border-border";
+const COLOR_SWATCH = "h-4 w-4 shrink-0 rounded-md border border-border";
 // The trigger swatch is wider than the option swatches so the current colour
 // stands out in the outlined box.
-const COLOR_TRIGGER_SWATCH = "h-[18px] w-10 shrink-0 rounded-md border border-border";
+const COLOR_TRIGGER_SWATCH = "h-3.5 w-8 shrink-0 rounded-md border border-border";
 
 function FieldLabel({ children }: { children: string }) {
   return (
-    <span data-editor-field-label className="hidden shrink-0 text-[10px] font-medium text-text-secondary sm:inline">
+    <span data-editor-field-label className="hidden shrink-0 text-[9px] font-medium leading-none text-text-secondary sm:inline">
       {children}
     </span>
   );
@@ -156,7 +158,7 @@ function BoxDropdown({
   };
 
   return (
-    <div className="flex shrink-0 flex-col items-start gap-0.5">
+    <div className="flex shrink-0 flex-col items-start gap-px">
       <FieldLabel>{label}</FieldLabel>
       <button
         ref={triggerRef}
@@ -173,7 +175,7 @@ function BoxDropdown({
       >
         {triggerContent}
         <ChevronDown
-          size={12}
+          size={10}
           aria-hidden="true"
           className={`absolute right-1.5 top-1/2 -translate-y-1/2 transition-transform ${open ? "rotate-180" : ""}`}
         />

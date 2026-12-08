@@ -1060,7 +1060,10 @@ test("Editor Header Bar 2 uses one uniform box shape, one rounded dropdown, and 
   assert.match(attributesLib, /value: "black", label: "Black", hex: "#111111"/);
   assert.match(attributesLib, /value: "sand", label: "Sand"/, "Sand is a real garment colour the price book sells");
   // Every box (fields and actions) shares one compact shape definition.
-  assert.match(headerBar2, /const FIELD_BOX_SHAPE =[\s\S]*?w-\[7rem\][\s\S]*?rounded-full[\s\S]*?text-\[9px\]/);
+  // The owner asked for one small, uniform set (2026-12-08): 92 x 24 px at 8px text, with a 44 px
+  // tap target and a wider box on a coarse pointer.
+  assert.match(headerBar2, /const FIELD_BOX_SHAPE =[\s\S]*?h-6 w-\[5\.75rem\][\s\S]*?rounded-full[\s\S]*?text-\[8px\]/);
+  assert.match(headerBar2, /\[@media\(pointer:coarse\)\]:h-11/);
   assert.match(headerBar2, /const FIELD_BOX = `\$\{FIELD_BOX_SHAPE\}[\s\S]*?border-accent bg-accent[\s\S]*?text-accent-foreground/);
   assert.match(headerBar2, /const TRIGGER_BOX = `\$\{FIELD_BOX\}/);
   assert.match(headerBar2, /const ACTION_BOX = `\$\{FIELD_BOX\}/);
@@ -1106,14 +1109,14 @@ test("Editor Header Bar 2 uses one uniform box shape, one rounded dropdown, and 
   // The chevron is pinned to the right edge on every field box.
   assert.match(headerBar2, /absolute right-1\.5 top-1\/2 -translate-y-1\/2/);
   // The colour swatch reads as a rounded square box, not a small dot.
-  assert.match(headerBar2, /const COLOR_SWATCH = "h-5 w-5 shrink-0 rounded-md border border-border"/);
-  assert.match(headerBar2, /const COLOR_TRIGGER_SWATCH = "h-\[18px\] w-10 shrink-0 rounded-md border border-border"/);
+  assert.match(headerBar2, /const COLOR_SWATCH = "h-4 w-4 shrink-0 rounded-md border border-border"/);
+  assert.match(headerBar2, /const COLOR_TRIGGER_SWATCH = "h-3\.5 w-8 shrink-0 rounded-md border border-border"/);
   assert.match(headerBar2, /role="listbox"[\s\S]*?className=\{MENU_BOX\}/);
   assert.match(headerBar2, /role="option"[\s\S]*?aria-selected=\{value === option\.value\}/);
   assert.match(headerBar2, /createPortal/);
   // The label sits above its box (stacked), so eight attribute boxes still fit one 1440 row.
-  assert.match(headerBar2, /hidden shrink-0 text-\[10px\] font-medium text-text-secondary sm:inline/);
-  assert.match(headerBar2, /flex shrink-0 flex-col items-start gap-0\.5/);
+  assert.match(headerBar2, /hidden shrink-0 text-\[9px\] font-medium leading-none text-text-secondary sm:inline/);
+  assert.match(headerBar2, /flex shrink-0 flex-col items-start gap-px/);
   assert.match(headerBar2, /aria-label="Save" data-editor-box="Save" disabled/);
   assert.match(headerBar2, /aria-label="Buy"[\s\S]*?data-editor-box="Buy"[\s\S]*?disabled/);
   // Price is computed from the product's selections and shown left of Save.
