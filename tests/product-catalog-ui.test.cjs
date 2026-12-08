@@ -6,46 +6,20 @@ const path = require("node:path");
 const read = (relativePath) => readFileSync(path.join(__dirname, "..", relativePath), "utf8");
 const root = path.join(__dirname, "..");
 const client = read("apps/web/src/lib/catalog-client.ts");
-const typesScreen = read("apps/web/src/components/admin/AdminProductTypes.tsx");
-const libraryScreen = read("apps/web/src/components/admin/AdminAttributeLibrary.tsx");
-const configScreen = read("apps/web/src/components/admin/AdminProductConfig.tsx");
 const configRoute = read("apps/web/src/app/api/admin/product-config/route.ts");
 const nav = read("apps/web/src/lib/admin-nav.ts");
-const demoData = read("apps/web/src/lib/admin-demo-data.ts");
-const shell = read("apps/web/src/components/admin/AdminShell.tsx");
 const products = read("apps/web/src/lib/products.ts");
-const routes = JSON.parse(read("apps/web/public/manus-routes.json"));
 
-test("both engine screens exist and are registered", () => {
-  assert.ok(existsSync(path.join(root, "apps/web/src/app/admin/product-types/page.tsx")));
-  assert.ok(existsSync(path.join(root, "apps/web/src/app/admin/attribute-library/page.tsx")));
-  assert.match(nav, /id: "product-types", label: "Product Types", href: "\/admin\/product-types"/);
-  assert.match(nav, /id: "attribute-library", label: "Attribute Library", href: "\/admin\/attribute-library"/);
-  const paths = routes.routes.map((entry) => entry.path);
-  assert.ok(paths.includes("/admin/product-types"));
-  assert.ok(paths.includes("/admin/attribute-library"));
-});
-
-test("every nav id has a module row and an icon", () => {
-  const navIds = [...nav.matchAll(/id: "([a-z-]+)"/g)].map((match) => match[1]);
-  const moduleIds = [...demoData.matchAll(/\{ id: "([a-z-]+)", label: "[^"]+" \}/g)].map((match) => match[1]);
-  for (const id of ["product-types", "attribute-library"]) {
-    assert.ok(navIds.includes(id), `${id} is in ADMIN_NAV`);
-    assert.ok(moduleIds.includes(id), `${id} is in ADMIN_MODULES`);
-    assert.match(shell, new RegExp(`"${id}": [A-Za-z0-9]+`), `${id} has an icon`);
+test("the engine keeps one admin screen and the old screens forward to it", () => {
+  for (const gone of ["AdminProductTypes.tsx", "AdminAttributeLibrary.tsx", "AdminProductConfig.tsx"]) {
+    assert.equal(existsSync(path.join(root, "apps/web/src/components/admin", gone)), false, `${gone} is gone`);
   }
-});
-
-test("the screens talk to the catalogue API, never to the demo store", () => {
-  for (const [name, source] of [["product types", typesScreen], ["attribute library", libraryScreen]]) {
-    assert.match(source, /@\/lib\/catalog-client/, `${name} uses the API client`);
-    assert.doesNotMatch(source, /useAdminDemoData|updateAdminData/, `${name} does not write the browser store`);
-    assert.match(source, /AdminShell/, `${name} renders inside the admin shell`);
+  for (const route of ["product-types", "product-config", "attributes", "attribute-library", "price-table"]) {
+    const page = read(`apps/web/src/app/admin/${route}/page.tsx`);
+    assert.match(page, /redirect\("\/admin\/pricing"\)/, `/${route} forwards to the one screen`);
   }
-  assert.match(typesScreen, /data-product-type-row/, "the type rows are addressable");
-  assert.match(typesScreen, /data-product-type-capability=/, "capabilities are toggles");
-  assert.match(libraryScreen, /data-attribute-value=/, "values are addressable");
-  assert.match(libraryScreen, /attribute_usage|loadAttributeUsage/, "the archive shows what it touches");
+  assert.match(nav, /id: "pricing", label: "Options & Prices"/, "the sidebar lists one pricing screen");
+  assert.doesNotMatch(nav, /product-types|product-config|attribute-library/, "no second options entry");
 });
 
 test("the client sends the staff session and never a service key", () => {
@@ -65,19 +39,6 @@ test("the storefront reads the engine's option groups with a legacy fallback", (
   assert.ok(engineCall > -1 && engineCall < legacyCall, "the engine is asked first");
 });
 
-test("the configuration screen assigns attributes and saves compatibility rules", () => {
-  assert.ok(existsSync(path.join(root, "apps/web/src/app/admin/product-config/page.tsx")));
-  assert.ok(routes.routes.some((entry) => entry.path === "/admin/product-config"), "the route is in the manifest");
-  assert.match(configScreen, /loadProductConfig|loadAdminProducts/, "it reads the database product list");
-  assert.match(configScreen, /saveAssignments/, "the assignment is saved through the API");
-  assert.match(configScreen, /saveRule/, "the rule is saved through the API");
-  assert.doesNotMatch(configScreen, /useAdminDemoData/, "it never reads the browser demo store");
-  for (const marker of ["data-config-attribute=", "data-config-mode=", "data-config-save", "data-config-rule-save", "data-config-value=", "data-config-generate", "data-config-publish", "data-config-variant="]) {
-    assert.ok(configScreen.includes(marker), `${marker} is addressable`);
-  }
-  assert.match(configScreen, /mode === "restrict"|"restrict"/, "the rule mode is explained");
-});
-
 test("the configuration route authorizes before it reads a body", () => {
   for (const method of ["GET", "PUT", "POST"]) {
     const start = configRoute.indexOf(`export async function ${method}(`);
@@ -92,8 +53,6 @@ test("the configuration route authorizes before it reads a body", () => {
 });
 
 test("variants are generated and published through the same guarded route", () => {
-  assert.match(configScreen, /generateVariants/, "the screen generates variants");
-  assert.match(configScreen, /publishConfiguration/, "the screen publishes the configuration");
   assert.match(configRoute, /action === "generate"/, "the route branches on the action");
   assert.match(configRoute, /publishProductConfiguration/, "publishing goes through the repository wrapper");
   assert.match(read("apps/web/src/lib/product-catalog.ts"), /rpc\("publish_product_configuration"/, "which calls the database function");

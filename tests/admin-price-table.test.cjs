@@ -187,26 +187,16 @@ test("a new size inherits the product price and a removed size loses its row", (
   assert.equal(removed.productPrices.some((row) => row.productId === tee.id), false, "deleting a product deletes its prices");
 });
 
-test("the screen draws one sheet per product instead of category columns", () => {
-  const screen = read("apps/web/src/components/admin/AdminPriceTable.tsx");
-  assert.match(screen, /mobile \? "data-price-sheet-mobile" : "data-price-sheet"/, "a card per product");
-  assert.match(screen, /data-price-box-spec=\{box\.key\}/, "each box carries its own spec block");
-  assert.match(screen, /mobile \? "data-price-cell-mobile" : "data-price-cell"/, "one input per size");
-  assert.match(screen, /productSpec/, "the spec comes from the library");
-  assert.match(screen, /mobile \? "data-price-box-mobile" : "data-price-box"/, "each spec gets its own box");
-  assert.match(screen, /boxMembers/, "a save writes every product made to the spec");
-  assert.match(screen, /saveProductSheet/, "saves go through the pricing store");
-  assert.doesNotMatch(screen, /PRICE_TABLE_CATEGORIES|priceTableCell/, "the category matrix is gone");
-  assert.doesNotMatch(screen, /data-shop-category-prices/, "no shop-category mapping card");
-
+test("posting reads the sheet instead of typing a price", () => {
   const products = read("apps/web/src/components/admin/AdminProducts.tsx");
   assert.match(products, /PriceFromTable prices=\{templatePrices\(data, draft\)\}/, "posting reads the price sheet");
   assert.match(products, /draftWithTablePrice\(draft, data\)/, "the saved price comes from the sheet");
   assert.doesNotMatch(products, /type="number"[^>]*price/i, "posting has no price input");
 });
 
-test("the route and the sidebar entry are in place", () => {
-  assert.ok(read("apps/web/src/app/admin/price-table/page.tsx"));
-  const shell = read("apps/web/src/components/admin/AdminShell.tsx");
-  assert.match(shell, /price-table/, "the sidebar links to the screen");
+test("one screen owns pricing, and the old routes forward to it", () => {
+  assert.match(read("apps/web/src/app/admin/price-table/page.tsx"), /redirect\("\/admin\/pricing"\)/);
+  const nav = read("apps/web/src/lib/admin-nav.ts");
+  assert.match(nav, /\{ id: "pricing", label: "Options & Prices", href: "\/admin\/pricing" \}/);
+  assert.doesNotMatch(nav, /price-table|product-config|attribute-library/, "the sidebar keeps one pricing entry");
 });

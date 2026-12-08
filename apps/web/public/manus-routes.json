@@ -17,14 +17,6 @@
       "title": "Admin Dashboard Preview"
     },
     {
-      "path": "/admin/attribute-library",
-      "title": "Admin Attribute Library"
-    },
-    {
-      "path": "/admin/attributes",
-      "title": "Admin Attributes"
-    },
-    {
       "path": "/admin/customers",
       "title": "Admin Customers"
     },
@@ -49,12 +41,9 @@
       "title": "Admin Posts"
     },
     {
-      "path": "/admin/product-config",
-      "title": "Admin Product Configuration"
-    },
-    {
-      "path": "/admin/product-types",
-      "title": "Admin Product Types"
+      "path": "/admin/pricing",
+      "file": "apps/web/src/app/admin/pricing/page.tsx",
+      "description": "Options & Prices: one product's options, combinations and prices."
     },
     {
       "path": "/admin/products",

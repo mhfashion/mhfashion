@@ -1,7 +1,7 @@
-import AdminPricingManagement from "@/components/admin/AdminPricingManagement";
+import AdminOptionsPricing from "@/components/admin/AdminOptionsPricing";
 
-export const metadata = { title: "Pricing · MH Fashion Admin" };
+export const metadata = { title: "Options & Prices · MH Fashion Admin" };
 
 export default function AdminPricingPage() {
-  return <AdminPricingManagement />;
+  return <AdminOptionsPricing />;
 }

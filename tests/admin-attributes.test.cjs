@@ -123,38 +123,29 @@ test("the chain drives new post drafts and the pricing grid labels", () => {
   assert.deepEqual(order, ["print", "size", "material", "fit", "color"], "column order follows the chain");
 });
 
-test("Attribute Management is registered, routed and linked from Pricing", () => {
-  assert.ok(admin.ADMIN_MODULES.some((module) => module.id === "attributes" && module.label === "Attributes"));
-  // The shell's sidebar and the storefront menu share one list.
-  const shell = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminShell.tsx"), "utf8");
+test("one screen owns the chain, and the old attribute routes forward to it", () => {
   const nav = readFileSync(path.join(__dirname, "..", "apps/web/src/lib/admin-nav.ts"), "utf8");
-  assert.match(shell, /ADMIN_NAV\.map\(\(entry\) => \(/);
-  assert.match(nav, /id: "attributes", label: "Attributes", href: "\/admin\/attributes"/);
-  assert.ok(existsSync(path.join(__dirname, "..", "apps/web/src/app/admin/attributes/page.tsx")));
-  const pricing = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminPricing.tsx"), "utf8");
-  assert.match(pricing, /href="\/admin\/attributes"/);
-  assert.match(pricing, /Open Attribute Management/);
+  assert.doesNotMatch(nav, /id: "attributes"|id: "attribute-library"/, "the sidebar keeps no separate attribute entry");
+  for (const route of ["attributes", "attribute-library"]) {
+    const page = readFileSync(path.join(__dirname, "..", `apps/web/src/app/admin/${route}/page.tsx`), "utf8");
+    assert.match(page, /redirect\("\/admin\/pricing"\)/, `/${route} forwards to the one screen`);
+  }
 });
 
-test("the Attributes screen edits the cascade as data and states the editor boundary", () => {
-  const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminAttributes.tsx"), "utf8");
+test("the one screen edits the chain as data and refuses to break priced rows", () => {
+  const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminOptionsPricing.tsx"), "utf8");
   for (const marker of [
-    "data-attribute-label",
-    "data-attribute-options",
-    'aria-label="Attribute label"',
-    'aria-label="New option"',
-    "Reset to built-in",
-    "Cascade rules",
-    "data-cascade-pair",
-    'aria-label="Reset cascade rules"',
-    "Existing posts keep the options they were published with.",
-    "keeps the built-in list (owner directive 1)",
+    "data-option-row",
+    "data-option-add",
+    "applyChainPatch",
+    "setProductAttributes",
+    "productPricingAttributes",
+    "variantRows",
+    "saveVariantChanges",
   ]) {
-    assert.ok(source.includes(marker), `AdminAttributes is missing ${marker}`);
+    assert.ok(source.includes(marker), `the screen is missing ${marker}`);
   }
-  assert.match(source, /Change those prices first/);
-  // The rules come from the store, so the screen holds no hardcoded cascade words.
-  assert.doesNotMatch(source, /"Sublimation"|"Polyester"/);
-  assert.match(source, /cascadeOptions\(rules/);
-  assert.match(source, /setCascadeAllowed\(store/);
+  // A refused edit is shown, never silently dropped.
+  assert.match(source, /result\.issues/);
+  assert.match(source, /setIssues/);
 });

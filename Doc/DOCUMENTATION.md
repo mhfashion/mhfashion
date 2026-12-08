@@ -3662,3 +3662,26 @@ first visit creates it (name, email, password — hashed, never stored as typed)
 Verified in Chromium on the production build: `/admin/login` → create the account → `/admin` renders
 `[data-admin-dashboard]` with 26 orders and Ks 1,164,000 revenue, and `/admin/orders` still loads after a
 navigation.
+
+### 2026-12-08 — five option/pricing modules became one screen
+
+The owner reported the workspace as too complicated: Product Types, Product Config, Attributes, Attribute
+Library and Price Table all edited the same thing from five directions. They are now **one** screen,
+`/admin/pricing` → "Options & Prices" (`components/admin/AdminOptionsPricing.tsx`), with three answers:
+
+1. **Which product** — one select over the catalogue.
+2. **What it sells** — one row per attribute of that product's preset (a Cap shows Size and Cap Style; the
+   other 23 chain attributes are behind "Show 23 more options"). Ticking an option sells it, an inline field
+   adds a value, and a refused edit (an option that still prices rows) is shown, not dropped.
+3. **What each combination costs** — one row per `variantRows` combination with Ks, USD and stock, saved in
+   one go through the version-checked `saveVariantChanges`.
+
+The sidebar lost five entries; `ADMIN_NAV` and `ADMIN_MODULES` now carry `products` and `pricing` only for
+this area. Every old route (`/admin/product-types`, `/admin/product-config`, `/admin/attributes`,
+`/admin/attribute-library`, `/admin/price-table`, `/admin/pricing/combinations`) redirects to
+`/admin/pricing`, so bookmarks keep working, and the engine's API routes stay (the storefront and checkout
+read them).
+
+Verified in Chromium on the production build: the Cap row shows Size + Cap Style, the table lists Six
+panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
+`priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.

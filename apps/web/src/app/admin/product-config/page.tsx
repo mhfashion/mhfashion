@@ -1,7 +1,6 @@
-import AdminProductConfig from "@/components/admin/AdminProductConfig";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Product Configuration · MH Fashion Admin" };
-
-export default function AdminProductConfigPage() {
-  return <AdminProductConfig />;
+// One screen owns this now: options, values, combinations and prices all live on /admin/pricing.
+export default function AdminRedirect() {
+  redirect("/admin/pricing");
 }

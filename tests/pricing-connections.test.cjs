@@ -262,14 +262,11 @@ test("the seed prices every category's own specification, on its own sizes", () 
   assert.deepEqual(cupKeys, ["cupType", "capacity", "size"]);
 });
 
-test("the Pricing screen offers the category preset and Attribute Management names the packs", () => {
-  const pricingScreen = read("apps/web/src/components/admin/AdminPricingManagement.tsx");
-  assert.match(pricingScreen, /data-pricing-preset=\{specPresetForProduct\(product\)\}/, "one click ticks the category's specification");
-  assert.match(pricingScreen, /SPEC_PRESETS\[specPresetForProduct\(product\)\]/);
-
-  const attributesScreen = read("apps/web/src/components/admin/AdminAttributes.tsx");
-  assert.match(attributesScreen, /attributePackLabel\(attribute\.key\)/, "the chain is grouped by product type");
-  assert.match(attributesScreen, /data-attribute-pack=\{pack\}/);
+test("the one screen offers the category preset and groups the chain by pack", () => {
+  const screen = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
+  assert.match(screen, /pricingAttributes\(data\)/, "the option rows come from the chain");
+  assert.match(screen, /setProductAttributes\(current, product\.id/, "ticking an option writes the product's attribute keys");
+  assert.match(screen, /productPricingAttributes\(data, product\)/, "the table columns follow the product's own specification");
 
   const products = read("apps/web/src/components/admin/AdminProducts.tsx");
   assert.match(products, /"Kids T-Shirt"[\s\S]{0,80}"Cup"/, "a product can be made a kids' tee or a cup");

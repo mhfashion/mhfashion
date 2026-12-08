@@ -35,15 +35,10 @@ export type AdminModuleId =
   | "dashboard"
   | "orders"
   | "products"
-  | "product-types"
-  | "product-config"
   | "photos"
   | "posts"
   | "ads"
   | "pricing"
-  | "price-table"
-  | "attributes"
-  | "attribute-library"
   | "settlements"
   | "loyalty"
   | "customers"
@@ -777,14 +772,10 @@ export const ADMIN_MODULES: { id: AdminModuleId; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "orders", label: "Orders" },
   { id: "products", label: "Products" },
-  { id: "product-types", label: "Product Types" },
-  { id: "product-config", label: "Product Config" },
   { id: "photos", label: "Photos" },
   { id: "posts", label: "Posts" },
   { id: "ads", label: "Ads" },
-  { id: "pricing", label: "Price Table" },
-  { id: "attributes", label: "Attributes" },
-  { id: "attribute-library", label: "Attribute Library" },
+  { id: "pricing", label: "Options & Prices" },
   { id: "settlements", label: "Settlements" },
   { id: "loyalty", label: "Loyalty" },
   { id: "customers", label: "Customers" },
@@ -2024,7 +2015,6 @@ const SEED_CUSTOMERS = [
   { name: "Ye Yint", email: "ye.yint@example.com", phone: "+95 9 663 118 240" },
 ];
 
-const SEED_COLOR_CHOICES = ["Black", "White", "Sand", "Navy"];
 
 const SEED_PRODUCTS: Omit<AdminProduct, "sizes">[] = [
   { id: "product-classic-tee", name: "Classic T-shirt", category: "T-Shirt", designName: "Street Vibes", tags: ["tee", "basic", "unisex"], fabric: "Combed Cotton", gsm: 180, printMethod: "DTF", knitStructure: "Single Jersey", cuttings: "Crew Neck", colors: ["Black", "White", "Sand"], priceKs: 21000, status: "Active" },

@@ -209,47 +209,41 @@ test("seeded post prices are all valid combinations", () => {
   }
 });
 
-test("the Pricing module is registered and routed", () => {
-  assert.ok(admin.ADMIN_MODULES.some((module) => module.id === "pricing" && module.label === "Price Table"));
-  // The shell's sidebar and the storefront menu share one list.
+test("Options & Prices is one screen, registered once", () => {
+  assert.ok(admin.ADMIN_MODULES.some((module) => module.id === "pricing" && module.label === "Options & Prices"));
   const shell = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminShell.tsx"), "utf8");
   const nav = readFileSync(path.join(__dirname, "..", "apps/web/src/lib/admin-nav.ts"), "utf8");
   assert.match(shell, /ADMIN_NAV\.map\(\(entry\) => \(/);
-  assert.match(nav, /id: "pricing", label: "Price Table", href: "\/admin\/pricing"/);
-  assert.ok(existsSync(path.join(__dirname, "..", "apps/web/src/app/admin/pricing/page.tsx")));
-  // Price Table and Pricing are one screen: the old route forwards, and the sidebar lists it once.
-  assert.doesNotMatch(nav, /price-table", label/, "there is no second Price Table entry");
-  const legacy = readFileSync(path.join(__dirname, "..", "apps/web/src/app/admin/price-table/page.tsx"), "utf8");
-  assert.match(legacy, /redirect\("\/admin\/pricing"\)/, "the old route forwards into Pricing");
-  const screen = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminPricingManagement.tsx"), "utf8");
-  assert.match(screen, /<AdminPriceTable embedded \/>/, "the spec sheet is one of the Pricing tabs");
+  assert.match(nav, /id: "pricing", label: "Options & Prices", href: "\/admin\/pricing"/);
+  assert.doesNotMatch(nav, /price-table|product-types|product-config|attribute-library|id: "attributes"/, "no second pricing or attribute entry");
+  const page = readFileSync(path.join(__dirname, "..", "apps/web/src/app/admin/pricing/page.tsx"), "utf8");
+  assert.match(page, /AdminOptionsPricing/, "the route renders the one screen");
+  for (const route of ["price-table", "product-types", "product-config", "attributes", "attribute-library"]) {
+    const legacy = readFileSync(path.join(__dirname, "..", `apps/web/src/app/admin/${route}/page.tsx`), "utf8");
+    assert.match(legacy, /redirect\("\/admin\/pricing"\)/, `/${route} forwards to the one screen`);
+  }
 });
 
-test("the web grid keeps the spec's controls and no derived-delta tools", () => {
-  const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminPricing.tsx"), "utf8");
+test("the one screen keeps the spec's controls and no derived-delta tools", () => {
+  const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminOptionsPricing.tsx"), "utf8");
   for (const marker of [
-    "data-price-row",
-    "data-pricing-filtered-count",
-    "data-pricing-dirty-count",
-    "data-pricing-message",
-    "Unpriced only",
-    "Set exact price",
-    "Copy from first row",
-    "will change — save to apply",
-    "unsaved change",
-    "Export filtered rows as CSV",
-    "Import a price CSV",
-    "CSV import preview",
-    "Nothing is written until you confirm.",
-    "Price history",
-    'aria-label="Pricing scope"',
-    'aria-label="Select all filtered rows"',
+    "data-options-product",
+    "data-options-summary",
+    "data-option-row",
+    "data-option-add",
+    "data-options-row",
+    "data-options-ks",
+    "data-options-usd",
+    "data-options-stock",
+    "data-options-save",
+    "data-options-notice",
+    "data-options-issues",
+    "Missing price",
   ]) {
-    assert.ok(source.includes(marker), `AdminPricing is missing ${marker}`);
+    assert.ok(source.includes(marker), `the screen is missing ${marker}`);
   }
-  assert.equal(/percentage|\+\/-/.test(source), false, "the spec forbids percentage and +/- bulk tools");
-  assert.match(source, /sticky top-0/, "the header stays visible while scrolling");
-  assert.match(source, /sticky left-0/, "the first column stays visible while scrolling");
+  assert.equal(/percentage|\+\/-/.test(source), false, "no percentage or +/- bulk tools");
+  assert.match(source, /overflow-x-auto/, "the table scrolls inside its card on a phone");
 });
 
 test("phone cards group by the chain, not the alphabet", () => {
@@ -267,33 +261,12 @@ test("phone cards group by the chain, not the alphabet", () => {
   assert.equal(combos.groupRows(attributes, rows, ["nope"]).length, 1, "an unknown attribute falls back to one section");
 });
 
-test("the phone layout has cards, sheets, keypad fields and 44px targets", () => {
-  const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminPricing.tsx"), "utf8");
-  for (const marker of [
-    "data-pricing-phone",
-    "data-phone-price-row",
-    "data-phone-group",
-    "data-phone-count",
-    'aria-label="Group cards by"',
-    'aria-label="Then group cards by"',
-    "Select combinations",
-    "Selecting — tap cards to tick",
-    "Open filters",
-    "Open bulk actions",
-    "Bulk exact price (phone)",
-    "Copy from first row",
-    "env(safe-area-inset-bottom)",
-  ]) {
-    assert.ok(source.includes(marker), `AdminPricing is missing ${marker}`);
-  }
-  // Default grouping is Print Method → Fabric Type, per 4.5.1.
-  assert.match(source, /useState<string\[\]>\(\["print", "material"\]\)/);
-  // The table and the cards are mutually exclusive: table from sm up, cards below it.
-  assert.match(source, /className="sm:hidden" data-pricing-phone/);
-  assert.match(source, /className="hidden max-h-\[560px\] overflow-auto sm:block"/);
-  // 44px touch targets on the phone: price field and the history button.
-  assert.match(source, /data-phone-price-row=\{row\.key\}[\s\S]{0,80}className=\{`h-11/);
-  assert.match(source, /className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl/);
-  // Native checkboxes need an explicit light colour-scheme or the admin theme paints them dark.
-  assert.match(source, /\[color-scheme:light\]/);
+test("the phone layout keeps every control reachable", () => {
+  const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminOptionsPricing.tsx"), "utf8");
+  assert.match(source, /flex flex-wrap items-center gap-2/, "an option row wraps instead of overflowing");
+  assert.match(source, /overflow-x-auto/, "the price table scrolls sideways rather than off the page");
+  assert.match(source, /min-w-\[640px\]/, "the table keeps readable columns while it scrolls");
+  assert.match(source, /\[color-scheme:light\]/, "the native checkbox stays light in the admin theme");
+  assert.match(source, /aria-label=\{`\$\{row\.size\} price in Ks`\}/, "every price input is named");
+  assert.match(source, /data-options-save/, "one save button for the whole table");
 });

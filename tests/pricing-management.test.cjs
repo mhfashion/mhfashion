@@ -146,25 +146,16 @@ test("the CSV carries the specification columns and the price", () => {
   assert.equal(first.split(",")[6], "Available", "the CSV carries the availability");
 });
 
-test("the screen keeps the spec's controls and reads the shared variant model", () => {
-  const screen = read("apps/web/src/components/admin/AdminPricingManagement.tsx");
-  for (const label of ["Overview", "Product Pricing", "Price Table", "Price History", "Attribute Management"]) {
-    assert.match(screen, new RegExp(label), `${label} is in the navigation`);
-  }
-  assert.match(screen, /data-pricing-variant-row=/, "a table row per variant");
-  assert.match(screen, /data-pricing-matrix\b/, "the matrix view is rendered");
-  assert.match(screen, /data-pricing-table-view\b/, "the table view is rendered");
-  assert.match(screen, /data-pricing-usd=/, "the table edits the USD price beside the MMK one");
-  assert.match(screen, /data-pricing-availability=/, "availability is edited per variant");
-  assert.match(screen, /data-pricing-matrix-kmk=/, "each matrix cell holds the MMK price");
-  assert.match(screen, /data-pricing-matrix-usd=/, "each matrix cell holds the USD price");
-  assert.match(screen, /data-pricing-view=/, "the spec's views are the switch");
-  assert.match(screen, /data-pricing-stock-tracking/, "stock tracking is opt-in per product");
-  for (const label of ["All prices", "Matrix", "Missing prices", "Out of stock", "Disabled variants"]) {
-    assert.match(screen, new RegExp(label), `${label} is one of the views`);
-  }
-  assert.match(screen, /Add product pricing/, "the add button is present");
+test("the one screen reads the shared variant model and saves through it", () => {
+  const screen = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
+  assert.match(screen, /variantRows\(data, product\)/, "the rows come from the shared model");
+  assert.match(screen, /saveVariantChanges\(current, product\.id/, "saves go through the version-checked writer");
+  assert.match(screen, /data-options-ks=/, "the MMK price is typed per combination");
+  assert.match(screen, /data-options-usd=/, "the USD price sits beside it, never derived");
+  assert.match(screen, /data-options-stock=/, "stock is typed per combination");
+  assert.match(screen, /parseUsdInput/, "a dollar price is validated like the Ks one");
   assert.doesNotMatch(screen, /derived|surcharge/i, "prices are manual, never derived");
+  assert.doesNotMatch(screen, /exchangeRate/, "no currency is converted into the other");
 });
 
 test("MMK and USD are stored separately and neither is converted from the other", () => {

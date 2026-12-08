@@ -303,11 +303,20 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Price inputs must carry `bg-white`: the global input style paints them dark. Sizes come from the
   product (`setProductSizes`), not the chain.
 
-## Pricing Management = one manual price per variant (`apps/web/src/lib/pricing-variants.ts`)
-- `/admin/pricing` renders `AdminPricingManagement.tsx` with the owner's five tabs (Overview, Product
-  Pricing, Price Table, Price History, Attribute Management). The older post/product combination grid
-  still lives in `AdminPricing.tsx` at `/admin/pricing/combinations`; its tests are source checks, so
-  leave it in place.
+## Options & Prices = one manual price per variant (`apps/web/src/lib/pricing-variants.ts`)
+- **Owner decision 2026-12-08: one screen.** The five overlapping modules (Product Types, Product Config,
+  Attributes, Attribute Library, Price Table) are gone; `/admin/pricing` renders `AdminOptionsPricing.tsx`
+  and every old route (`product-types`, `product-config`, `attributes`, `attribute-library`, `price-table`)
+  only `redirect("/admin/pricing")`. Do not re-add a second sidebar entry or a tab strip — the owner said the
+  workspace was too complicated.
+- The screen is one product at a time: a product select, **What this product sells** (one row per chain
+  attribute, ticked = sold, values as chips, an inline "add value" that goes through `applyChainPatch`), and
+  **Prices** (one row per `variantRows` combination with Ks, USD and stock, saved by one button through
+  `saveVariantChanges`). Only the attributes of the product's own preset (`SPEC_PRESETS[specPresetForProduct]`)
+  plus its ticked ones are shown; the rest of the chain is behind `data-options-more`. Refused edits are
+  rendered in `data-options-issues`, never dropped silently.
+- Markers the tests use: `data-options-product`, `-summary`, `data-option-row`, `data-option-add`,
+  `data-options-row`, `-ks`, `-usd`, `-stock`, `-save`, `-notice`, `-issues`, `-more`.
 - A variant is one full specification combination **including the size**, and owns one price. Prices
   are manual only — never derive one from an attribute. `variantRows` builds every valid combination
   from `productPricingAttributes(data, product)` (Size always on, its options restricted to the
@@ -400,25 +409,21 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Tests: `tests/product-catalog.test.cjs` (validators, cycle detector, migration guarantees, route guard
   order, the engine option mapper) and `tests/product-catalog-ui.test.cjs` (routes, nav/module/icon parity,
   API client, storefront engine read).
-- **The engine screens are `/admin/product-types` and `/admin/attribute-library`** (`AdminProductTypes`,
-  `AdminAttributeLibrary`). They read and write Supabase through `lib/catalog-client.ts`, which sends the
-  Supabase session token; they never touch `useAdminDemoData`. The older `/admin/attributes` screen stays
-  the browser-store chain editor, so do not merge the two: `attributes` is the demo cascade, `attribute-library`
-  is the database library.
+- **The engine keeps its API, not its screens.** `lib/catalog-client.ts` (Supabase session token, never the
+  service key) and `/api/admin/product-types|attributes|product-config` still exist and are still guarded by
+  `authorizeAdmin` + `RATE_LIMITS.adminWrite`; the admin UI for them was removed on 2026-12-08 in favour of
+  the one screen, so a future engine UI is a new screen, not a revival of the five.
 - `optionGroupsFromEngine()` in `lib/product-options.ts` maps `product_option_groups()` rows to page groups
   and keeps the attribute's own key, so a non-T-shirt attribute (Brand, Model, Case Type) needs no code.
   `getProductOptionGroups()` asks the engine first and falls back to the 0001 tables only when the function
   is missing.
-- `ADMIN_NAV`, `ADMIN_MODULES`, `NAV_ICONS` and `public/manus-routes.json` all carry the three engine
-  entries (`product-types`, `product-config`, `attribute-library`); the manifest is **sorted by path**, so
-  `attribute-library` precedes `attributes`, `product-config` precedes `product-types`, and
-  `product-types` precedes `products` in `tests/guide-http.test.cjs` too.
-- `/admin/product-config` is the per-product screen: it lists the **Supabase** products (the browser demo
-  products are not offered), saves the attribute assignment through `save_product_attributes` and one
-  compatibility rule through `save_compatibility_rule`. The compatibility model is per side — which parent
-  values and which child values may be offered — so do not draw it as a 2D matrix; that would promise a
-  cell-level rule the table cannot store.
-- `saveAssignments` numbers `sortOrder` by row position (`index * 10`), so the table order is the page order.
+- `ADMIN_NAV`, `ADMIN_MODULES` and `NAV_ICONS` carry **one** pricing entry (`pricing`, "Options & Prices");
+  `public/manus-routes.json` lists `/admin/pricing` and is sorted by path. `tests/admin-menu.test.cjs`
+  compares the nav to the module list, so add an id to both or to neither.
+- The engine's assignment/rule writers (`save_product_attributes`, `save_compatibility_rule`,
+  `saveAssignments` numbering `sortOrder` as `index * 10`) still exist in the repository and the API; they
+  are reachable through the route, not through a screen. The compatibility model is per side — which parent
+  values and which child values may be offered — so it is not a 2D matrix.
 - Stock lives on the variant (`SQL/0017`: `stock_quantity`, `stock_tracking`, `low_stock_threshold`) and every
   change goes through `adjust_variant_stock`, which locks the row, clamps at zero and writes the
   `inventory_movements` row in one transaction. The configuration screen's Stock card reports
@@ -434,7 +439,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   price moved. A deployment with no catalogue answers `configured: false`, and the checkout then skips the
   check instead of claiming it passed.
 
-## Attribute Management (`apps/web/src/lib/admin-attributes.ts`, `components/admin/AdminAttributes.tsx`)
+## Attribute chain (`apps/web/src/lib/admin-attributes.ts`, edited on the Options & Prices screen)
 - `data.attributeChain` is the canonical §4.1 vocabulary (order, label, options, enabled). It is **not** the editor's chain: `lib/editor-attributes.ts` stays static until the editor is reopened (owner directive 1), and the screen says so.
 - The chain drives the pricing grid's labels and column order (`scopeAttributes` ranks by chain position), and `tshirtPostDraftFrom(post, chainAsPostAttributes(data))` seeds a new post from the enabled attributes. Stored posts keep their own options — do not "normalise" them against the chain, or an admin edit would silently rewrite published posts.
 - `applyChainPatch` refuses to remove an option that still prices rows, to switch off an attribute that prices rows, and to take an empty/duplicate label. It returns the untouched data plus `issues`; the UI renders those and writes nothing.
@@ -2235,12 +2240,10 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The customer `/account` dashboard has no wallet balance card: there is no top-up, so a balance would be a fake number. Its stat row is Total Orders / My Points / Wishlist on `xl:grid-cols-3`; `tests/account-orders.test.cjs` pins that the wallet does not come back. KBZPay / Wave Pay / AYA Pay are checkout payment methods only.
 - A language switch must not resize a box. Banners carry `data-hero` with a fixed height per breakpoint, always the guide banner height (`h-[206px] sm:h-[250px] lg:h-[267px]`), and a Myanmar headline scale (`html[lang="my"] [data-hero] h1` at 16/20/24px, `<br>` hidden, copy column 84/66/52%) — Burmese needs a 2.1em line box, so the headline shrinks instead of the banner growing. Tiles/cards take the taller (Burmese) measure as `min-h`; `data-tight-line` keeps the Latin 1.5 line box for one-line bars and link lists; CTA pills carry a `min-w` for their wider Burmese label. Verify by dumping every painted box per route in both locales at 1440x900 and 390x844 and diffing width/height; only text containers (page titles) may differ.
 
-## One Price Table, and what feeds it (`apps/web/src/lib/pricing-variants.ts`)
-- `/admin/pricing` **is** the Price Table. `apps/web/src/app/admin/price-table/page.tsx` only
-  `redirect("/admin/pricing")`, `ADMIN_NAV` has a single `pricing` entry labelled "Price Table", and
-  `AdminPricingManagement` mounts `<AdminPriceTable embedded />` in its "Price Table" tab. `AdminPriceTable`
-  takes `embedded` and renders through a local `Screen` wrapper: with the shell when it owns a route,
-  without it inside Pricing. Do not re-add a second sidebar entry.
+## One price screen, and what feeds it (`apps/web/src/lib/pricing-variants.ts`)
+- `/admin/pricing` **is** the price screen (`AdminOptionsPricing`), labelled "Options & Prices" in the nav and
+  in `ADMIN_MODULES`. `/admin/price-table` only forwards to it. `lib/price-table.ts` stays because
+  `AdminProducts` reads `templatePrices` / `draftWithTablePrice` from it when posting.
 - `syncPostPricing(data, post)` seeds published posts into the table: one row per stocked size carrying
   the post's MMK and a **null USD**. It skips any variant that already has a stored row, so a re-publish
   never overwrites an owner's price; a Draft returns the data untouched.
