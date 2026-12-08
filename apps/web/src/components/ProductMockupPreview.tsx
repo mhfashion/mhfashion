@@ -353,6 +353,7 @@ export default function ProductMockupPreview({
               <Product3DMockup
                 garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
                 garmentSize={size ?? undefined}
+                showControls={false}
                 scaleMultiplier={1}
                 artworkSvg={frontArtwork}
                 backArtworkSvg={backArtwork}

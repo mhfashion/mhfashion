@@ -159,6 +159,10 @@ test("the product page renders the mockup from the selection with the design on 
   // hover zoom and the tap-to-enlarge dialog
   assert.match(preview, /data-product-zoom-layer/);
   assert.match(preview, /data-product-lightbox/);
+  // the enlarged 3D view is the garment alone: no rotation/zoom bar and no controls over the photo
+  const lightboxBlock = preview.slice(preview.indexOf("data-product-lightbox"));
+  assert.match(lightboxBlock, /showControls=\{false\}/, "the lightbox brought the control bar back");
+  assert.equal(/showRotationControl/.test(lightboxBlock), false, "the lightbox gained a rotation control");
   assert.match(preview, /pointerType !== "mouse"/);
   assert.match(preview, /transform: zoom\.active \? `scale\(\$\{ZOOM_SCALE\}\)` : "scale\(1\)"/);
   // the photo box is wider than it is tall, and short on phones

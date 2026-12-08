@@ -3347,3 +3347,16 @@ shelf shows five differently coloured tees, `/products` shows cap, hoodie, cup, 
 with the right silhouette each, and the heart is readable on every card. `tests/product-artwork.test.cjs`
 pins the type map, the line fitting, the deterministic colour and the card wiring. TypeScript, ESLint and
 the full suite pass (1,119 tests: 1,118 pass, 0 fail, 1 skipped).
+
+## 2026-12-08 — The enlarged product view is the garment alone
+
+The product page's zoom lightbox rendered `Product3DMockup` with its default `showControls`, so a
+"3D · Size · rotation slider · 18° · zoom slider" pill sat across the bottom of the enlarged garment. The
+owner asked for it to go. The lightbox now passes `showControls={false}` and no rotation control, so the
+dialog is the garment on its white box plus the close button; the compact viewer keeps its in-card rotate
+icon, and `Product3DMockup` still supports the bar for any other caller.
+
+Verified in Chromium at 1440 x 900 against a stub catalogue: the dialog reports no size label, no range
+inputs and no rotate icon, and the screenshot shows only the shirt and the X. `tests/product-mockup.test.cjs`
+now slices the lightbox block out of the source and fails if `showControls={false}` or the removal of
+`showRotationControl` drifts.
