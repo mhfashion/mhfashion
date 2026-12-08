@@ -15,13 +15,13 @@ test("the product card keeps its square box and the picture fills the leftover h
 test("every listing keeps the square card shell", () => {
   for (const file of [
     "apps/web/src/app/products/page.tsx",
-    "apps/web/src/app/new/page.tsx",
-    "apps/web/src/app/popular/page.tsx",
     "apps/web/src/app/search/page.tsx",
     "apps/web/src/app/wishlist/page.tsx",
   ]) {
     assert.match(read(file), /aspect-square[^"]*overflow-hidden rounded-xl/, `${file} lost its square card shell`);
   }
+  // /new, /popular and the collections share one grid, so its shell is the one that matters there.
+  assert.match(read("apps/web/src/components/ProductGridMore.tsx"), /relative flex aspect-square min-h-0 flex-col overflow-hidden rounded-xl/);
 });
 
 test("the mh-fashion card holds its star row inside the card border", () => {

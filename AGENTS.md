@@ -1051,6 +1051,21 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   wrappers: they give the card the definite height the square needs.
 - Tests: `tests/product-card-box.test.cjs`.
 
+## Collections, listing pages and the More button (`lib/collections.ts`, `ProductGridMore.tsx`)
+- One slug per kind, shared by the header's Collections menu, the home page's kind rows and
+  `/collections?category=`: `t-shirts`, `kids`, `phone-covers`, `bags`, `cups`, `hoodies`
+  (`collectionSlugForType`; an unknown kind falls back to its slugified `productType`).
+  `matchesCollection` filters a collection's products, and Kids T-Shirts are **not** part of `t-shirts`.
+- Home links: Popular Products → `/popular`, New Arrivals → `/new`, each kind row →
+  `/collections?category=<slug>#collection-products`. Do not point a View All at `/products`.
+- `/collections` reads `searchParams.category` (a Promise in Next 16), filters `getAllProducts(60)` and names
+  the collection in the heading; its tiles link to their own `?category=` (plus a Hoodies tile).
+- `/new`, `/popular` and `/collections` render through `ProductGridMore`: **two rows** of cards, then a
+  `[data-products-more]` "More (n)" button that reveals two more rows per press. The column count is measured
+  from the rendered grid (`getComputedStyle(...).gridTemplateColumns`), so a phone shows 2 x 2 and a desktop
+  2 x 5 — never hard-code 10.
+- Copy: `products.more` (EN "More" / MY "နောက်ထပ်").
+
 ## Home rows: two shelves, then one row per kind (`shelfRowsByType`)
 - The order on `/` is hero → categories → Popular Products → New Arrivals → **one card row per product kind**
   (Phone Cover, Bag, Cup, ...) → promo cards → footer. Each kind row is `[data-category-shelf="<type>"]` with a

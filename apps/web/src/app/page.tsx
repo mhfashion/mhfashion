@@ -14,6 +14,7 @@ import CategoryRow from "@/components/CategoryRow";
 import ProductStrip from "@/components/ProductStrip";
 import T from "@/components/T";
 import { getAllProducts, getBestSellers, getNewArrivals } from "@/lib/products";
+import { collectionSlugForType } from "@/lib/collections";
 import { fillShelf, shelfRowsByType } from "@/lib/product-shelves";
 
 export const dynamic = "force-dynamic";
@@ -49,11 +50,11 @@ export default async function HomePage() {
 
           <AdSlotBanner slot="home-strip" />
 
-          <section className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><Heart size={17} className="text-accent" /> <T k="home.popular" /></h2><a href="/products" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={popular} badges /></section>
-          <section className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><Palette size={17} className="text-accent" /> <T k="home.newArrivals" /></h2><a href="/products?new=true" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={fresh} badges /></section>
+          <section className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><Heart size={17} className="text-accent" /> <T k="home.popular" /></h2><a href="/popular" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={popular} badges /></section>
+          <section className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><Palette size={17} className="text-accent" /> <T k="home.newArrivals" /></h2><a href="/new" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={fresh} badges /></section>
 
           {categoryRows.map(({ type, products }) => (
-            <section key={type} data-category-shelf={type} className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><TypeIcon type={type} /> {type}</h2><a href={`/search?q=${encodeURIComponent(type)}`} className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={products} /></section>
+            <section key={type} data-category-shelf={type} className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><TypeIcon type={type} /> {type}</h2><a href={`/collections?category=${collectionSlugForType(type)}#collection-products`} className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={products} /></section>
           ))}
 
           <AdSlotBanner slot="home-lower" />

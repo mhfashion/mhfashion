@@ -3531,3 +3531,13 @@ The rows below New Arrivals are now generated from the catalogue: `shelfRowsByTy
 them. Each row is a `ProductStrip` with its own heading, icon and View All link (`/search?q=<type>`). Verified on
 a catalogue of tees + Phone Cover + Bag + Cup: four kind rows under the shelves, one card each in the stub, no
 horizontal overflow.
+
+### 2026-12-08 — Collections wired to the rows, and a More button on the listings
+
+The header's Collections entries (T-Shirt, Cup, Kids, Phone Covers, Bags, Hoodies) are now the same slugs the
+home page's kind rows link to: `collectionSlugForType` + `matchesCollection` in `lib/collections.ts`, and
+`/collections?category=` filters the catalogue and names the collection (it used to ignore the query and always
+show the same eight featured products). Popular Products links to `/popular`, New Arrivals to `/new`. Both pages
+and every collection render through `ProductGridMore`: two rows of cards and a "More (n)" button that reveals two
+more rows each press, the column count measured from the grid so a phone shows 2 x 2 and a desktop 2 x 5.
+Measured: `/new` and `/popular` 10 cards + "More (5)" → 15 cards; at 390x844 4 cards + "More (11)" → 8 cards.
