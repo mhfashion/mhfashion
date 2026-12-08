@@ -2,22 +2,6 @@ import type { Product } from "@/lib/types";
 
 const typeOf = (product: Product) => (product.productType ?? "").trim().toLowerCase() || "other";
 
-/**
- * Tees — "T-Shirt", "Kids T-Shirt", "Tee" — are the shop's main line and fill both shelves. Everything
- * else (phone cover, bag, cup, ...) is the "other products" the home page lists one per row.
- */
-export function isTeeProduct(product: Product): boolean {
-  return /(?:^|[^a-z])(?:t-?shirts?|tees?)(?:$|[^a-z])/.test(typeOf(product));
-}
-
-/**
- * A shelf is a row of five cards, but a young catalogue can be short of one kind (only one product
- * flagged new, say). Fill the row with the next candidates instead of leaving it half empty — the
- * preferred items keep their place and no product appears twice.
- *
- * The row must also not become a wall of T-shirts: when the catalogue holds a phone cover, a bag or a
- * cup, the row makes room for one of each kind by dropping its last repeat (owner, 2026-12-08).
- */
 export function fillShelf(primary: Product[], extra: Product[], limit = 5): Product[] {
   const ordered: Product[] = [];
   const seen = new Set<string>();

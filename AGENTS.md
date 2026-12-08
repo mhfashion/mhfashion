@@ -1051,17 +1051,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   wrappers: they give the card the definite height the square needs.
 - Tests: `tests/product-card-box.test.cjs`.
 
-## Home "More Products" list (`components/ProductRow.tsx`, `app/page.tsx`)
-- Below the two shelves the home page lists the **non-tee products — phone covers, bags, cups — one per row**
-  (`[data-more-products]`, `[data-product-row]`): 64/80 px picture, name, price range, Buy. The owner asked for
-  it three times (2026-12-08); do not fold it back into a grid and do not fill it with leftover T-shirts — that
-  was the exact complaint against the first version.
-- `isTeeProduct` (`lib/product-shelves.ts`) decides what is left out: T-Shirt / Kids T-Shirt / Tee / tshirt are
-  tees, anything else (and a product with no `productType`) is listed.
-- The rows come from `getAllProducts(60)`, so a product on a shelf can appear again in the list — the shelves
-  spread the kinds and the list shows them all. `home.moreEmpty` covers a tee-only catalogue.
-- `ProductRow` uses `ProductCard3D` for a product with no photo, the same one-frame snapshot the cards use.
-- Copy: `home.moreProducts` / `home.moreProductsLead` / `home.moreEmpty` in EN and MY.
+## The home page has no one-per-row list (owner, 2026-12-08)
+- A "More Products" list under the shelves was tried twice — first with the leftover tees, then with the non-tee
+  products — and rejected both times: *"I have said many times it is not this layout."* The other products
+  (phone cover, bag, mug, hoodie) belong **as cards in the shelf rows**, exactly like the tees.
+- Do not reintroduce a row/list layout, a `ProductRow` component or `data-more-products`. The only product
+  presentation on `/` is `ProductStrip`, and a card that does not fit the row is simply not on the page.
+- The shelves carry the other kinds through `fillShelf`'s type spread (below), which is what the owner pointed
+  at when they circled the New Arrivals row: Skull Case, Tote Bag, Mug 01 and Hoodie X as cards beside Chaos
+  Theory.
 
 ## Home shelves fill a full row (`lib/product-shelves.ts`)
 - `fillShelf(primary, extra, limit)` keeps the shelf's own picks first and tops the row up from the next

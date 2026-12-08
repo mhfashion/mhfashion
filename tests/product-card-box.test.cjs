@@ -32,18 +32,18 @@ test("the mh-fashion card holds its star row inside the card border", () => {
   assert.match(page, /<div className="aspect-square w-full min-h-0"><ProductCard product=\{product\} \/><\/div>/);
 });
 
-test("the home page lists the other products one per row", () => {
+test("the home page shows the other products as cards in the rows, not as a list", () => {
   const page = read("apps/web/src/app/page.tsx");
-  assert.match(page, /import ProductRow from "@\/components\/ProductRow";/);
-  // The rows are the other kinds of product, not the tees the shelves left over.
-  assert.match(page, /const more = catalogue\.filter\(\(product\) => !isTeeProduct\(product\)\);/);
-  assert.match(page, /<section data-more-products/);
-  assert.match(page, /more\.map\(\(product\) => <ProductRow key=\{product\.id\} product=\{product\} \/>\)/);
+  // The owner rejected the one-per-row "More Products" list twice: phone covers, bags and mugs belong in
+  // the same card rows as the tees (2026-12-08).
+  assert.equal(/data-more-products|ProductRow/.test(page), false, "the one-per-row list is back");
+  assert.match(page, /<ProductStrip products=\{popular\} badges \/>/);
+  assert.match(page, /<ProductStrip products=\{fresh\} badges \/>/);
 
-  const row = read("apps/web/src/components/ProductRow.tsx");
-  assert.match(row, /data-product-row=\{product\.id\}/, "a row names itself for the probes");
-  assert.match(row, /formatRangeKs\(product\.priceMinKs, product\.priceMaxKs\)/);
-  assert.match(row, /\{t\("product\.buy"\)\}/);
+  const shelves = read("apps/web/src/lib/product-shelves.ts");
+  // The rows make room for another kind of product instead of repeating one kind.
+  assert.match(shelves, /const candidate = ordered\.find\(\(product\) => typeOf\(product\) === type\);/);
+  assert.match(shelves, /shelf\.filter\(\(other\) => typeOf\(other\) === typeOf\(product\)\)\.length > 1/);
 });
 
 test("the footer is content-sized, not padded out to a minimum", () => {

@@ -3516,3 +3516,10 @@ cover, bag, cup, ...) one per row, chosen by `isTeeProduct`; the shelves keep th
 a cover can appear both in a shelf and in the list. Verified with a catalogue of tees + Phone Cover + Bag + Cup:
 Popular and New Arrivals show Butterfly Effect, Nyein Linen Set, Skull Case, Tote Bag, Morning Cup, and More
 Products lists Nyein Linen Set, Skull Case, Tote Bag, Morning Cup one per row.
+
+### 2026-12-08 (final) — no list: the other products are cards in the row
+
+The owner rejected the one-per-row "More Products" list for the second time and circled the New Arrivals card row
+instead: phone covers, bags, mugs and hoodies must appear as cards in the shelves, not as rows. The list, its
+component (`ProductRow`) and its copy are deleted; `/` presents products only through `ProductStrip`, and
+`fillShelf`'s type spread puts Skull Case, Tote Bag, Mug 01 and Hoodie X into the same row as the tees.
