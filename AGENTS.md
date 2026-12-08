@@ -402,6 +402,25 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Owner rule (2026-11-21): a takedown never touches `orders` — a paid order is still produced and delivered. `recordDesignTakedown` returns `{ ...setDesignStatus(...), designTakedowns: [...] }` and nothing else; `tests/admin-takedown.test.cjs` asserts the orders are byte-identical afterwards.
 - Tests: `tests/admin-takedown.test.cjs`.
 
+## SVG-built 3D garment (`lib/svg-garment.ts`, `lib/fabric-normal-map.ts`, `SvgShirtSurface`)
+- **Experimental, off by default.** `USE_SVG_BUILT_TSHIRT` in `EditorMockupPreview.tsx` is `false`, so the
+  authored GLB stays the shipped 3D look. The SVG-built surface is wired, type-checked and reachable by
+  flipping that one constant; do not switch it on until the comparison against the GLB passes.
+- The mesh is built from the four panel paths: the body is lofted from the `front-body` silhouette (rings of
+  a superellipse with a 0.32 depth ratio), the sleeves are tubes built from the flat sleeve patterns and
+  angled down, and the collar follows the front/back necklines. Folds are deterministic radial modulation
+  (`foldScale`), not noise, and the geometries carry a tube UV so `createFabricNormalMap` (procedural weave +
+  broad folds) gives the surface relief the GLB gets from its scanned maps.
+- What it does not do yet (the reasons it is off): the sleeve is a tube pushed into the armhole, so the
+  armpit shows a notch instead of a set-in sleeve cap; the shoulder band is a flat annulus, not a sloped
+  shoulder; the crew neck reads as a dark slot. Fixing those needs sewn panels (the armhole edge stitched to
+  a sleeve cap), not more loft constants. A front/back sheet triangulation was tried and rejected: the
+  subdivided sheets render with a large flat quad and folded shoulders.
+- `createFabricNormalMap` is shared by the SVG surface only. The GLB keeps its own normal/roughness maps.
+- HiDPI: every `WebGLRenderer` in this file sets the canvas CSS size to `100%` after
+  `setSize(..., false)`. Without it the canvas displays at device pixels, so a 2x screen shows only its
+  top-left quarter (measured: 544x660 canvas in a 272x330 card).
+
 ## Realistic SVG garment appearance (`lib/garment-appearance.ts`, `components/GarmentRealisticLayer.tsx`)
 - The original SVG paths are the only geometry. `GarmentRealisticLayer` draws the garment's own `d` strings and
   adds fabric passes on top; it never redraws, resizes or renames a path. `garmentPalette`, `garmentZones` and

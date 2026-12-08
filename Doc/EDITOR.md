@@ -331,6 +331,12 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   picks up the same folds instead of reading as a flat sticker. This is appearance only: rotation and true
   depth still belong to the 3D card.
 
+- A second, experimental T-shirt surface is built from the panel paths (`lib/svg-garment.ts`): a lofted
+  body, sleeve tubes, a neckline collar, deterministic folds and a procedural fabric normal map. It is
+  **off** (`USE_SVG_BUILT_TSHIRT = false`): the authored GLB remains the shipped look because the loft does
+  not yet match its set-in sleeves, sloped shoulders and crew neck. Flipping the constant in
+  `EditorMockupPreview.tsx` renders it for comparison.
+
 ## 13. Header bar
 
 `components/EditorHeaderBar2.tsx` holds the order-facing controls:

@@ -1992,6 +1992,7 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
 - 2026-12-08: The 3D Mockup keeps the authored GLB garment (owner request): the SVG-panel body loft was reverted after review, `lib/svg-garment.ts` is removed and `GLBGarmentSurface` is mounted again for the editor card and the product viewer. The independent `transformPathData` fix is kept: every pair of a relative `c`/`s`/`q`/`t` command is measured from the command start, which corrects the SVG mockup paths parsed by `lib/svg-mockup.ts`.
 - 2026-12-08: The product page shows the colour photo rail beside the 3D garment (the rail is no longer hidden for T-shirt products) and the 3D viewer fits inside the media box: `scaleMultiplier={1}` replaces the 1.32x scale that cropped the shirt at the box edges.
 - 2026-12-08: The SVG Mockup card renders a realistic fabric pass from the original paths (`lib/garment-appearance.ts`, `components/GarmentRealisticLayer.tsx`): lightness-aware palette, fixed lighting, knit, grain, displaced wrinkle folds and edge shading, plus a weaker clipped pass over placed artwork. Geometry is only read, never redrawn. WebGL shading and the original 7-layer SVG remain open.
+- 2026-12-08: An experimental 3D T-shirt is built from the SVG panel paths (`lib/svg-garment.ts`, `lib/fabric-normal-map.ts`, `SvgShirtSurface`), but it stays off (`USE_SVG_BUILT_TSHIRT = false`): the loft does not yet match the authored GLB's set-in sleeves, sloped shoulders and crew neck. The 3D canvases also gained a HiDPI CSS-size fix.
 
 
 

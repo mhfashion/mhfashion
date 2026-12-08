@@ -3300,3 +3300,24 @@ Still open from the brief: WebGL/GLSL shading and Canvas 2D texture processing, 
 mapping, and the original 7-layer SVG (`Font_Print`, `Back_Print`, `Font_Body`, `Back_Body`,
 `Right_Sleeve`, `Left_Sleeve`, `Neck_Rib`) — the repository's `tshirtpatten.svg` carries the four panel
 paths only. The renderer takes roles, so that file can be dropped in without changing the engine.
+
+## 2026-12-08 — SVG-built 3D T-shirt (experimental) and a HiDPI canvas fix
+
+`lib/svg-garment.ts` rebuilds the T-shirt as a 3D garment from the four SVG panel paths: the body is lofted
+from the `front-body` silhouette, the sleeves are tubes from the flat sleeve patterns, the collar follows
+the front/back necklines, and deterministic radial folds plus a procedural fabric normal map
+(`lib/fabric-normal-map.ts`) give it the relief the GLB gets from its scanned maps. `SvgShirtSurface` mounts
+it in the 3D card.
+
+It is **not enabled**: `USE_SVG_BUILT_TSHIRT = false` keeps the authored GLB as the shipped look. Compared
+side by side at the same card size, the loft reads as a T-shirt but does not match the GLB: the sleeve is a
+tube pushed into the armhole (a notch instead of a set-in cap), the shoulders are a flat annulus, and the
+crew neck reads as a dark slot. A front/back sheet triangulation was tried and rejected (large flat quad,
+folded shoulders). Matching the GLB needs sewn panels, which is the next step.
+
+The 3D canvases now set their CSS size to `100%` after `setSize(..., false)`. At a 2x device pixel ratio the
+canvas previously displayed at device pixels, so the card showed only the top-left quarter of the garment;
+this affected the GLB surface too and is fixed for all three surfaces.
+
+Verified: `tsc` clean, production build clean, 1114 tests (1113 pass, 0 fail, 1 skipped), and the GLB card
+renders correctly at 1440x900 with a 2x pixel ratio.
