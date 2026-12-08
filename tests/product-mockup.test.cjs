@@ -245,7 +245,34 @@ test("a colour photo replaces the 3D garment, and the rotate button brings it ba
   assert.match(preview, /onClick=\{\(\) => setShow3d\(true\)\}/);
   // the enlarged view follows the box rather than always mounting the 3D model
   const lightboxBlock = preview.slice(preview.indexOf("data-product-lightbox"));
-  assert.match(lightboxBlock, /\{show3dView \? \(\s*\n\s*<Product3DMockup/);
+  assert.match(lightboxBlock, /\{show3dView \? \(\s*\n\s*<>\s*\n\s*<Product3DMockup/);
+});
+
+test("the enlarged 3D view carries a rotate control that turns the garment", () => {
+  const preview = readFileSync(path.join(__dirname, "..", "apps/web/src/components/ProductMockupPreview.tsx"), "utf8");
+  const block = preview.slice(preview.indexOf("data-product-lightbox"));
+  // The parent owns the yaw so the drag handle, the arrows and the readout all move together.
+  assert.match(preview, /const \[lightboxYaw, setLightboxYaw\] = useState\(18\)/);
+  assert.match(block, /rotation=\{lightboxYaw\}/);
+  assert.match(block, /onRotationChange=\{setLightboxYaw\}/);
+  assert.match(block, /data-product-lightbox-rotator/);
+  assert.match(block, /data-product-lightbox-rotate-icon/);
+  assert.match(block, /aria-label="Drag to rotate the 3D mockup"/);
+  assert.match(block, /data-product-lightbox-rotate="left"/);
+  assert.match(block, /data-product-lightbox-rotate="right"/);
+  assert.match(block, /data-product-lightbox-rotation-value/);
+  // A drag has to move the garment, not just the icon: the pointer delta feeds the yaw.
+  assert.match(preview, /drag\.startYaw \+ \(event\.clientX - drag\.startX\) \* 1\.2/);
+  assert.match(preview, /setLightboxYaw\(\(\(degrees % 360\) \+ 360\) % 360\)/);
+  // Arrow keys turn it too, so the control is usable without a pointer.
+  assert.match(block, /event\.key === "ArrowLeft"[^\n]*rotateBy\(-15\)/);
+  assert.match(block, /event\.key === "ArrowRight"[^\n]*rotateBy\(15\)/);
+
+  const mockup = readFileSync(path.join(__dirname, "..", "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
+  // The mockup takes the parent's yaw when it is given one.
+  assert.match(mockup, /const rotation = controlledRotation \?\? ownRotation;/);
+  assert.match(mockup, /if \(controlledRotation === undefined\) setOwnRotation\(degrees\);/);
+  assert.match(mockup, /<GLBGarmentSurface rotation=\{rotation\}/);
 });
 
 test("colour thumbnails skip the generic default look", () => {
