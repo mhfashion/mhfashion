@@ -14,8 +14,6 @@ import { mergeSvgMockupConfig, parseSvgMockup, type SvgMockupPrintArea, type Svg
 import { SVG_GARMENT_TARGET_HEIGHT, bodyPlacement, buildSvgGarment, sleevePlacement, type SvgGarmentAssembly } from "@/lib/svg-garment";
 import { createFabricNormalMap } from "@/lib/fabric-normal-map";
 import GarmentRealisticLayer from "@/components/GarmentRealisticLayer";
-import EditorArtworkLayers from "@/components/EditorArtworkLayers";
-import type { EditorArtworkLayer } from "@/lib/editor-layers";
 import type { GarmentComponent } from "@/lib/garment-appearance";
 import {
   artworkTextureDocument,
@@ -100,27 +98,7 @@ export type MockupArtworkPlacement = DesignMockupPlacement & { artworkSvg: strin
 
 type PlacementPointerHandler = (event: ReactPointerEvent<SVGElement>) => void;
 
-/**
- * The live design on the SVG mockup: the same layers, offsets and scales the print canvas is drawing,
- * mapped through one panel's artwork transform. Selecting or dragging there moves the same layer, so the
- * two surfaces can never disagree.
- */
-export type MockupLiveArtwork = {
-  panel: MockupPanelId;
-  transform: { x: number; y: number; scaleX: number; scaleY: number };
-  layers: EditorArtworkLayer[];
-  layerOffsets: Record<string, { x: number; y: number }>;
-  layerScales: Record<string, { x: number; y: number }>;
-  layerOrigins: Record<string, { x: number; y: number }>;
-  layerRotations: Record<string, number>;
-  selectionBounds: { x: number; y: number; width: number; height: number } | null;
-  moveEnabled: boolean;
-  onPointerDown?: PlacementPointerHandler;
-  onPointerMove?: PlacementPointerHandler;
-  onPointerUp?: PlacementPointerHandler;
-};
-
-function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, liveArtwork = null }: { placements: MockupArtworkPlacement[]; config: EditorMockupDefinition; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; liveArtwork?: MockupLiveArtwork | null }) {
+function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { placements: MockupArtworkPlacement[]; config: EditorMockupDefinition; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const product = config.product;
   const panels = Object.keys(config.panels) as MockupPanelId[];
   const view = config.viewBox ?? { x: 0, y: 0, width: 3000, height: 3500 };
@@ -198,54 +176,6 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
           <g key={`panel-overlay-${panel}`}>
             <path data-editor-mockup-panel-path={panel} d={panelDef.path} fill="transparent" pointerEvents="none" />
             {showGrid && <path d={panelDef.path} fill="url(#editor-mockup-grid)" stroke="#3d84b8" strokeOpacity="0.7" strokeWidth="8" />}
-            {liveArtwork && liveArtwork.panel === panel && liveArtwork.layers.length > 0 ? (
-              <>
-                {/* Not clipped, matching placements: artwork that reaches past the print area stays
-                    visible on the mockup exactly as it does on the canvas. */}
-                <g data-editor-mockup-live-artwork={panel}>
-                  <g transform={`translate(${liveArtwork.transform.x} ${liveArtwork.transform.y}) scale(${liveArtwork.transform.scaleX} ${liveArtwork.transform.scaleY})`}>
-                    <EditorArtworkLayers
-                      layers={liveArtwork.layers}
-                      layerOffsets={liveArtwork.layerOffsets}
-                      layerScales={liveArtwork.layerScales}
-                      layerOrigins={liveArtwork.layerOrigins}
-                      layerRotations={liveArtwork.layerRotations}
-                    />
-                    {liveArtwork.moveEnabled && liveArtwork.selectionBounds ? (
-                      <rect
-                        data-editor-mockup-live-selection="true"
-                        x={liveArtwork.selectionBounds.x}
-                        y={liveArtwork.selectionBounds.y}
-                        width={liveArtwork.selectionBounds.width}
-                        height={liveArtwork.selectionBounds.height}
-                        fill="none"
-                        stroke="#4c9dff"
-                        strokeWidth="2"
-                        strokeDasharray="12 9"
-                        vectorEffect="non-scaling-stroke"
-                        pointerEvents="none"
-                      />
-                    ) : null}
-                  </g>
-                </g>
-                {liveArtwork.moveEnabled ? (
-                  <path
-                    d={printArea?.path ?? panelDef.path}
-                    fill="#000000"
-                    fillOpacity="0.001"
-                    pointerEvents="all"
-                    data-editor-mockup-artwork-surface={panel}
-                    aria-label="Select or move artwork on the mockup"
-                    className="cursor-move"
-                    onPointerDown={liveArtwork.onPointerDown}
-                    onPointerMove={liveArtwork.onPointerMove}
-                    onPointerUp={liveArtwork.onPointerUp}
-                    onPointerCancel={liveArtwork.onPointerUp}
-                    onLostPointerCapture={liveArtwork.onPointerUp}
-                  />
-                ) : null}
-              </>
-            ) : null}
             {placements.filter((placement) => placement.panel === panel).map((placement) => (
               <g key={placement.id} data-editor-mockup-placement-id={placement.id} transform={mockupPlacementOuterTransform(placement, artwork)}>
                 <g transform={`translate(${artwork.x} ${artwork.y}) scale(${artwork.scaleX} ${artwork.scaleY})`} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />
@@ -1544,7 +1474,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, liveArtwork = null }: { mode?: "2d" | "3d"; product?: EditorProduct; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; liveArtwork?: MockupLiveArtwork | null }) {
+export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", placements = [], showGrid = false, selectedPlacementId = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
   const config = editorMockupFor(product);
   const [svgReading, setSvgReading] = useState<SvgMockupReading | null>(null);
@@ -1611,7 +1541,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} config={effectiveConfig} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} liveArtwork={liveArtwork} /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} config={effectiveConfig} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} /></div>
           )}
           {show3D ? (
             <>

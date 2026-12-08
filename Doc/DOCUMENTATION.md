@@ -3550,27 +3550,3 @@ compact popover and the phone drawer form) is the shop's only input. `/search?q=
 cards, keeps its `data-search-*` markers, gains an `sr-only` `<h1>` for the results view, and the idle copy now
 points at the header box. Verified in Chromium: `main input[type="search"]` = 0 on `/search?q=Phone Cover` and on
 `/collections?category=phone-covers`, one header field, one `<h1>`.
-
-### 2026-12-08 — the SVG mockup shows the live design, and the Move tool works there
-
-The editor's 2D mockup used to show only the copies dropped onto it, so the design was missing until you
-dragged it and a later canvas move never reached the mockup. `EditorMockupPreview` now takes a `liveArtwork`
-view (front print-area panel, the canvas layer stack and its transforms) and paints it with the same
-`EditorArtworkLayers` renderer inside `[data-editor-mockup-live-artwork]`. The Move tool picks layers on the
-mockup through `[data-editor-mockup-artwork-surface]`, mapping the pointer back to the 1000 x 1200 artwork
-units the canvas uses, and drags the same layer through `setCanvasLayerTransforms` — one source of truth, so
-the artwork follows the pointer exactly. Verified in Chromium at 1440x900: a 50 x 35 px drag on the mockup
-moved its stroke by exactly 50 x 35 px, moved the canvas stroke by the same 512 artwork units, and left the
-mockup card itself in place. The selection is outlined on the mockup while the Move tool is active.
-Placements still work and are painted unclipped.
-
-### 2026-12-08 — one small, uniform Header Bar 2
-
-The owner circled the Product and Print Method boxes and asked for every box to be the same and smaller. The
-ten boxes (Product, Print Method, Fabric Type, Knit Structure, MH Cuttings, GSM, Color, Size, Save, Buy) now
-share `h-6 w-[5.75rem]` at 8px text with `pl-1 pr-4` and a 10px chevron, the field labels are 9px with a
-`gap-px` stack, the colour swatches are 16px and the menu rows 24px. A coarse pointer still gets a 44px tap
-target and a 112px box. Measured at 1280, 1366 and 1440: 92 x 24 px on every box, no truncated value, no bar
-scroll, no page overflow. `tests/canvas-shell.test.cjs` pins the new shape. The `tests/editor-touch.cjs`
-Edit-sidebar and Layers-toggle assertions were aligned to the shipped 42px rounded-square chips; its mockup
-section still taps the retired "Add Front Mockup" rows and is documented as stale.

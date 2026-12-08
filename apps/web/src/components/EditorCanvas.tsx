@@ -4,7 +4,7 @@ import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw, Trash2, X } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
-import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, editorMockupFor, type MockupArtworkPlacement, type MockupLiveArtwork, type MockupPanelId } from "@/components/EditorMockupPreview";
+import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, editorMockupFor, type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
 import { editorToolsBarClearance } from "@/lib/editor-viewport";
@@ -15,7 +15,6 @@ import EditorAdjustmentsPanel from "@/components/EditorAdjustmentsPanel";
 import EditorLayersPanel from "@/components/EditorLayersPanel";
 import { PRINT_CANVAS_BACKING_SPEC, PRINT_CANVAS_SPEC } from "@/lib/editor-canvas-spec";
 import { clampMockupPlacementOffset, mockupPlacementFrame } from "@/lib/mockup-transform";
-import { mockupPrintAreaFor } from "@/lib/editor-mockups";
 import {
   EDITOR_DEFAULT_BACKGROUND,
   EDITOR_DEFAULT_FOREGROUND,
@@ -579,15 +578,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   // panels, not the T-shirt ones.
   const mockupConfig = editorMockupFor(product);
   const mockupPanelArtwork = (panel: MockupPanelId) => mockupConfig.panels[panel]?.artwork ?? MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
-  // The design is printed on the front panel, so that is where the live artwork is mirrored and where
-  // the Move tool picks layers on the SVG mockup.
-  const liveMockupTarget = useMemo(() => {
-    const panels = Object.keys(mockupConfig.panels) as MockupPanelId[];
-    const front = panels.find((panel) => mockupPrintAreaFor(mockupConfig, panel)?.side === "front") ?? panels[0] ?? "front-body";
-    return { panel: front, transform: mockupPrintAreaFor(mockupConfig, front)?.artwork ?? mockupPanelArtwork(front) };
-    // mockupPanelArtwork closes over mockupConfig, which is the only input that matters here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mockupConfig]);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -947,26 +937,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     return unionCanvasBounds(bounds);
   }, [canvasLayerRotations, canvasLayerScales, canvasLayerTransforms, canvasLayerOrigins, layers]);
   const selectionBounds = useMemo(() => boundsForLayerIds(selectedLayerIds), [boundsForLayerIds, selectedLayerIds]);
-  // The SVG mockup shows the live design: the same layers the print canvas paints. A layer that was
-  // dropped onto the mockup as its own placement is drawn by that placement instead, so it is not doubled.
-  const mockupLiveLayers = useMemo(
-    () => layers.filter((layer) => layer.visible && !mockupArtworkPlacements.some((placement) => placement.layerId === layer.id)),
-    [layers, mockupArtworkPlacements],
-  );
-  const mockupLiveArtwork = useMemo<MockupLiveArtwork>(() => ({
-    panel: liveMockupTarget.panel,
-    transform: liveMockupTarget.transform,
-    layers: mockupLiveLayers,
-    layerOffsets: canvasLayerTransforms,
-    layerScales: canvasLayerScales,
-    layerOrigins: canvasLayerOrigins,
-    layerRotations: canvasLayerRotations,
-    selectionBounds,
-    moveEnabled: activeTool === "move",
-    onPointerDown: startMockupArtworkPress,
-    onPointerMove: moveMockupArtworkDrag,
-    onPointerUp: endMockupArtworkDrag,
-  }), [liveMockupTarget, mockupLiveLayers, canvasLayerTransforms, canvasLayerScales, canvasLayerOrigins, canvasLayerRotations, selectionBounds, activeTool, startMockupArtworkPress, moveMockupArtworkDrag, endMockupArtworkDrag]);
   // Hovering something already selected adds nothing, so the dashed box only appears for a layer
   // the user is not editing.
   const hoveredBounds = useMemo(() => (
@@ -1127,7 +1097,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const pinchStartRef = useRef<PinchFrame | null>(null);
   const activeNodeDragRef = useRef<ActiveNodeDrag | null>(null);
   const placementDragRef = useRef<PlacementDrag | null>(null);
-  const mockupArtworkDragRef = useRef<{ pointerId: number; start: Point; origin: Record<string, Point> } | null>(null);
   const nextMockupPlacementIdRef = useRef(1);
   const activeArtworkStrokeRef = useRef<ActiveArtworkStroke | null>(null);
   const activeShapeDragRef = useRef<ActiveShapeDrag | null>(null);
@@ -1991,61 +1960,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     const xs = corners.map((point) => point.x);
     const ys = corners.map((point) => point.y);
     return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-  }
-
-  /** A pointer position on the SVG mockup, in the 1000 x 1200 artwork units the layers are stored in. */
-  function mockupArtworkPointAt(clientX: number, clientY: number): Point | null {
-    const point = mockupPointAtPointer(clientX, clientY);
-    if (!point) return null;
-    const { transform } = liveMockupTarget;
-    return { x: (point.x - transform.x) / (transform.scaleX || 1), y: (point.y - transform.y) / (transform.scaleY || 1) };
-  }
-
-  /**
-   * The Move tool on the SVG mockup picks the layer under the pointer and drags that same layer: the
-   * mockup draws the live artwork, so the canvas and the mockup can never drift apart (owner, 2026-12-08).
-   */
-  function startMockupArtworkPress(event: React.PointerEvent<SVGElement>) {
-    if (activeTool !== "move" || event.button !== 0 || !event.isPrimary) return;
-    const point = mockupArtworkPointAt(event.clientX, event.clientY);
-    if (!point) return;
-    const hitId = hitTestLayerAt(point);
-    if (!hitId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const ids = event.shiftKey ? resolveLinkedLayerIds([...selectedLayerIds, hitId]) : [hitId];
-    selectLayer(hitId, "artwork", event.shiftKey);
-    const movable = resolveLinkedLayerIds(ids).filter((id) => {
-      const layer = layers.find((item) => item.id === id);
-      return !!layer && !layer.locked;
-    });
-    if (movable.length === 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    mockupArtworkDragRef.current = {
-      pointerId: event.pointerId,
-      start: point,
-      origin: Object.fromEntries(movable.map((id) => [id, canvasLayerTransforms[id] ?? { x: 0, y: 0 }])),
-    };
-  }
-
-  function moveMockupArtworkDrag(event: React.PointerEvent<SVGElement>) {
-    const drag = mockupArtworkDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const point = mockupArtworkPointAt(event.clientX, event.clientY);
-    if (!point) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const dx = point.x - drag.start.x;
-    const dy = point.y - drag.start.y;
-    const limit = CANVAS_LAYER_TRAVEL_LIMIT;
-    setCanvasLayerTransforms((current) => ({ ...current, ...Object.fromEntries(Object.entries(drag.origin).map(([id, origin]) => [id, {
-      x: Math.max(-limit, Math.min(limit, origin.x + dx)),
-      y: Math.max(-limit, Math.min(limit, origin.y + dy)),
-    }])) }));
-  }
-
-  function endMockupArtworkDrag(event: React.PointerEvent<SVGElement>) {
-    if (mockupArtworkDragRef.current?.pointerId === event.pointerId) mockupArtworkDragRef.current = null;
   }
 
   function mockupPlacementAtPointer(clientX: number, clientY: number, layerId: string, sourceOffset: Point): Omit<MockupArtworkPlacement, "id"> | null {
@@ -3796,7 +3710,6 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                   onPlacementPointerDown={startMockupPlacementMove}
                   onPlacementPointerMove={moveMockupPlacement}
                   onPlacementPointerUp={endMockupPlacementMove}
-                  liveArtwork={mockupLiveArtwork}
                 />
                 <button
                   type="button"
