@@ -200,15 +200,15 @@ test("the shop reads the stored price in the picked currency and never converts"
   assert.equal(currency.pickPrice("USD", null, null), "Price on request");
 });
 
-test("one Price Table screen: the old route forwards and the sheet is a tab", () => {
+test("one price screen: the old route forwards and the shop reads its rows", () => {
   assert.ok(existsSync(path.join(__dirname, "..", "apps/web/src/app/admin/price-table/page.tsx")));
   assert.match(read("apps/web/src/app/admin/price-table/page.tsx"), /redirect\("\/admin\/pricing"\)/);
 
+  // Posts is guide-only now, so it no longer prices a product; the Price Table is edited on its own screen.
   const posts = read("apps/web/src/components/admin/AdminPosts.tsx");
-  assert.match(posts, /data-post-product/, "the post editor picks the product it is sold as");
-  assert.match(posts, /syncPostPricing\(saved/, "publishing hands the post to the Price Table");
-  assert.match(posts, /href="\/admin\/pricing"/, "the editor links to the merged screen");
-  assert.match(posts, /productAttributeKeys/, "the product decides which attributes the post prices");
+  assert.doesNotMatch(posts, /syncPostPricing|data-post-product/, "the guide editor does not price anything");
+  const pricing = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
+  assert.match(pricing, /saveVariantChanges/, "the one screen writes the rows the shop reads");
 
   const catalog = read("apps/web/src/lib/products.ts");
   assert.match(catalog, /product_variant_prices/, "the shop reads the Price Table's rows");

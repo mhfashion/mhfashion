@@ -231,30 +231,40 @@ test("SVG uploads accept only .svg files and hand back the R2 asset URL", async 
   await assert.rejects(() => assets.storePostSvg({ name: "empty.svg", type: "image/svg+xml", size: 1, text: async () => "   " }), /empty/);
 });
 
-test("the Posts screen exposes the three post types and combination pricing", () => {
+test("the Posts screen publishes Guide posts only and edits a whole article", () => {
   const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminPosts.tsx"), "utf8");
 
-  assert.match(source, /data-post-tab=\{entry\.id\}/);
-  for (const tab of ["guide", "tshirt", "nyein"]) {
-    assert.match(source, new RegExp(`\\{ id: "${tab}", label: `), `missing ${tab} tab`);
+  assert.match(source, /title="Guide posts"/, "the screen names the one post type");
+  assert.doesNotMatch(source, /data-post-tab|role="tablist"|Nyein posts|Product posts/, "the other post types are gone");
+  assert.doesNotMatch(source, /storePostSvg|validateTshirtPostDraft|upsertTshirtPost|reconcileTshirtPriceRows/, "no product-post editor remains");
+
+  for (const marker of [
+    "data-guide-post-new",
+    "data-guide-post-row",
+    "data-guide-post-status-filter",
+    "data-guide-post-title",
+    "data-guide-post-slug",
+    "data-guide-post-category",
+    "data-guide-post-status",
+    "data-guide-post-excerpt",
+    "data-guide-post-cover",
+    "data-guide-section-add",
+    "data-guide-section=",
+    "data-guide-tag-en",
+    "data-guide-product-link=",
+    "data-guide-post-seo-title",
+    "data-guide-post-save",
+    "data-guide-post-issues",
+    "data-guide-post-remove",
+    "data-guide-post-notice",
+  ]) {
+    assert.ok(source.includes(marker), `the guide editor is missing ${marker}`);
   }
-  assert.match(source, /role="tablist"/);
-  assert.match(source, /aria-label="T-shirt post SVG file"/);
-  assert.match(source, /accept="\.svg,image\/svg\+xml"/);
-  assert.match(source, /data-post-attribute=\{attribute\.key\}/);
-  assert.match(source, /data-post-option=\{`\$\{attribute\.key\}:\$\{option\}`\}/);
-  assert.match(source, /data-post-price-row=\{row\.id\}/);
-  assert.match(source, /aria-label=\{`Row \$\{index \+ 1\} \$\{attribute\.label\}`\}/);
-  assert.match(source, /aria-label=\{`Row \$\{index \+ 1\} price`\}/);
-  assert.match(source, /aria-label="Add combination"/);
-  assert.match(source, /validateTshirtPostDraft\(draft\)/);
-  assert.match(source, /upsertTshirtPost\(current, post\)/);
-  assert.match(source, /removeTshirtPost\(current, post\.id\)/);
-  assert.match(source, /storePostSvg\(file, editingId/);
-  assert.match(source, /data-post-svg-retry/);
-  assert.match(source, /lastSvgFile/);
-  assert.match(source, /tshirtPostFromPriceKs\(post\)/);
-  assert.match(source, /reconcileTshirtPriceRows/);
+  assert.match(source, /guideDraftIssues\(draft\)/, "saving runs the shared rules");
+  assert.match(source, /upsertGuidePost\(current\.guidePosts \?\? \[\], post\)/, "saving writes the guide list");
+  assert.match(source, /guideSlugTaken\(posts, draft\.slug/, "a taken address is refused");
+  assert.match(source, /GUIDE_STARTER_CATALOG\.posts/, "the live articles are listed read-only");
+  assert.match(source, /matchesSearchQuery\(guidePostSearchText\(post\), search\)/, "the list searches through the shared normaliser");
 });
 
 test("the Posts route, nav entry and manifest are wired", () => {

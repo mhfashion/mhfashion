@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import AdminPosts from "@/components/admin/AdminPosts";
 
 export const metadata: Metadata = {
-  title: "Posts — MH Fashion Admin",
+  title: "Guide posts — MH Fashion Admin",
   robots: { index: false, follow: false },
 };
 

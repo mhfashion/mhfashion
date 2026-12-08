@@ -38,7 +38,8 @@
     },
     {
       "path": "/admin/posts",
-      "title": "Admin Posts"
+      "title": "Admin Posts",
+      "description": "Guide posts only: write, preview and publish the shop's guide articles."
     },
     {
       "path": "/admin/pricing",

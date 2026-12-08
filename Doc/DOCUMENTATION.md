@@ -16,6 +16,36 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-08 — Posts publishes Guide posts only
+- Owner decision (Burmese request): the Posts section must publish **Guide posts only**. The Guide / Product /
+  Nyein tabs, the per-category product board, the SVG upload and the hand-typed combination prices are removed
+  from `/admin/posts`; a product is priced on the one Options & Prices screen, so the same figure cannot be
+  typed twice.
+- The screen is one list and one drawer. The list carries status chips with counts, a search box (title,
+  summary, category, address and both languages of every tag), the title with its `/guide/<slug>` address, the
+  category name, tag chips, read time, a status badge, the last-saved date and Edit / Read / Delete
+  (two-step). Under it, "On the site now" lists the 12 live articles read-only with a Read link.
+- The drawer edits title (which writes the address until the address field is touched), address, category
+  (from the guide catalogue), status, featured, summary, cover photo URL, an ordered section list (heading,
+  paragraphs one per line, optional bullets one per line, move up/down/remove, up to 12), bilingual tags,
+  the products the post points at, SEO title and SEO description.
+- `lib/admin-guide-posts.ts` holds the rules: address folding, read time (200 words a minute, 1–60),
+  `guideDraftIssues` returning `{ field: message }` so the drawer marks the input and lists the sentence,
+  address collision against the other admin posts **and** the live articles, and the save/remove helpers that
+  return new arrays. The post shape and `normalizeGuidePosts` live in `lib/admin-demo-data.ts`, which stays
+  import-free, so a corrupt stored blob is repaired on read instead of white-screening the screen.
+- Saving is browser-local (`AdminDemoData.guidePosts`). The storefront reads `guide_posts` in Supabase, so the
+  save notice says the article appears at `/guide/<slug>` once the write path is connected. The next items —
+  the guide write API, cover upload to R2, Myanmar article rows and category management — are written out in
+  `Plan/PLAN.md` §10.2; the one price screen is §10.3.
+- Tests: new `tests/admin-guide-posts.test.cjs` (9) for the rules and the stored-blob repair;
+  `tests/admin-posts.test.cjs`, `tests/post-categories.test.cjs`, `tests/guide-products.test.cjs` and
+  `tests/pricing-connections.test.cjs` now assert the guide-only contract. Full suite 1,215 tests, 1,214 pass,
+  1 skipped; TypeScript, ESLint and `next build` clean.
+- Verified in Chromium against a production build at 1440x900: the page shows only "New guide post"; a post
+  written there saved as a draft, listed with `/guide/how-to-wash-a-printed-shirt`, showed the save notice,
+  updated the chip counts to All 1 / Draft 1, and was still listed after a reload.
+
 ### 2026-12-07 — Artwork keeps its colour, sharpness and position in the 3D mockup
 - The 3D artwork now matches the SVG placement. `artworkTextureDocument` rasterises at 3 px per artwork unit with a 2048 px cap (a 1000 x 1200 placement is 1707 x 2048), textures are sRGB, and the decal/plane materials are unlit, so the source colours are not shaded. The phone face disables mipmaps and uses `LinearFilter` plus anisotropy 8, keeping text crisp at the card's size; the GLB decal keeps mipmaps for the curved, rotating shirt.
 - The phone's front/back mapping measures each panel from its own centre and mirrors the front in X, so a centred placement is centred on the case. The front plane sits at -Z, the back at +Z, and the plane depth uses the geometry's measured half-depth (the bevel adds to the extrusion depth). The body's Y flip uses `rotateX(Math.PI)` instead of a negative Y scale: a negative determinant reversed the winding, culled the near cap and let the far-side artwork show through the case. The case's source gradient is baked into vertex colours.

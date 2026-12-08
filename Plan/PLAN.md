@@ -626,6 +626,11 @@ changed it — the stored record went to a 64-hex hash at 210 000 iterations wit
 
 #### 4.5.10 A post for every product category, with bilingual tags  *(owner request 2026-11-21, part 7)*
 
+> **Superseded 2026-12-08 by §10.2.** The owner narrowed Posts to **Guide articles only**; the product-post
+> board described below is no longer in the screen. The model, the bilingual tag contract and the tag rules
+> are kept in `lib/admin-demo-data.ts` because stored posts and the price history still reference them, and
+> the tag rules now serve the guide editor.
+
 The owner asked that posting stop being a T-shirt-only screen: **every category must be able to hold
 posts**, posts must be **kept apart by category** rather than mixed in one list, and each post must carry
 **tags written in English and in Burmese**.
@@ -935,11 +940,9 @@ on or block (§4.5.8); the customer signs in with that password on `/account` an
 while signed in (§4.5.9); Designs can be published, hidden or deleted;
 Promotions validate codes, value, minimum spend, limits and window; Reports show revenue buckets,
 top products, payment mix, pipeline and low-stock; Settings hold the store profile, the team with
-per-module permissions, and a demo-data reset. Posts live at `/admin/posts` with Guide, Product and
-Nyein tabs; a product post is filed under one product category (every category can hold posts), carries a
-title, description, one attached SVG, bilingual English/Burmese tags, and one hand-typed price per full
-attribute combination (no base price, no derived delta, unlisted combinations not sold). The board groups
-posts by category and filters by it.
+per-module permissions, and a demo-data reset. Posts live at `/admin/posts` and publish **Guide articles
+only** (owner decision 2026-12-08, §10.2); the product-post board it used to carry is gone, and product
+pricing lives only on the one **Options & Prices** screen (§10.3).
 This remains a preview, not a security boundary — Supabase Auth, RLS and server-side role checks are
 still required before live admin data is exposed.
 
@@ -996,6 +999,105 @@ one), and the weekly list of searches that found nothing (section 17, S8) as the
 nowhere in the product page source, the product card, the structured data or the share text; a 21st tag or a 31-character
 tag is refused with a message; "Rock" and "rock" collapse into one; the chip input works with a keyboard and at a 44 px
 touch size on a phone, in English and Myanmar.
+
+### 10.2 Posts = Guide posts only  *(owner, 2026-12-08)*
+
+**The decision.** `/admin/posts` publishes **Guide articles and nothing else**. The Guide / Product / Nyein
+tabs, the per-category product board, the SVG upload and the hand-typed combination prices are removed from
+this screen. A product is priced in one place only (§10.3), so the same price can no longer be typed twice
+in two screens and drift.
+
+**What the screen is now.** One list, one editor.
+
+| Part | Content |
+| --- | --- |
+| Header | "New guide post"; a search box that reads the title, summary, category, address and **both** languages of every tag |
+| Filters | `All` / `Draft` / `Published` with live counts |
+| Table | Cover icon, title, `/guide/<slug>`, category name, tag chips, read time, status badge, last-saved date, and per-row Edit / Read / Delete (two-step) |
+| "On the site now" | The 12 starter/live articles from the guide catalogue, listed read-only with a Read link, so the owner sees what is already published beside what he is writing |
+| Drawer | Title, Address, Category, Status, Featured, Summary, Cover photo URL, Sections, Tags, Products this post points at, SEO title, SEO description |
+
+**The editor in detail.**
+
+- **Title** writes the address as you type (`slugifyGuideTitle`), until the address field is touched; after
+  that the address is the owner's.
+- **Category** comes from `GUIDE_STARTER_CATALOG.categories` (Editor / Size / Product / Design / Payment /
+  Delivery), never a local copy, so a new guide category is added in the content module only.
+- **Sections** are an ordered list: heading, paragraphs (one per line), optional bullet list (one per line),
+  with move up / move down / remove and an "Add section" button capped at `GUIDE_SECTION_LIMIT` (12).
+- **Tags** are bilingual (`{ en, my }`), added through the shared tag rules (`postTagErrors`, max 8, max 24
+  characters, English required, Burmese falls back to English, duplicates refused).
+- **Products this post points at** stores catalogue addresses in `productSlugs`; the demo catalogue has no
+  slug column, so the address is derived from the product name and a link that does not exist in the live
+  catalogue is dropped by `resolveGuideProductLinks` on read — never rendered as a dead card.
+- **Status** is Draft or Published. `Published` stamps `publishedAt` the first time and keeps that day on
+  every later edit; `Draft` clears it.
+- **Read time** is not typed: `guideReadingMinutes` counts the words of the title and every section at 200
+  words a minute, 1 to 60.
+
+**Validation is one list.** `guideDraftIssues(draft)` returns `{ field: message }`; the drawer lists the
+messages in a `role="alert"` block and marks the matching input `aria-invalid`, and the Save button is
+disabled while anything fails. The rules: title ≥ 4 characters; address lowercase words joined by dashes;
+a known category; summary 20–300 characters; at least one section and every section with a heading **and**
+a paragraph; SEO title ≤ 70; SEO description ≤ 160; read time 1–60; every tag with English. A taken address
+(another admin post or a live article) is refused with its own message.
+
+**Storage.** `AdminDemoData.guidePosts` in the same browser-local store
+(`mh-fashion-admin-demo-data-v1`). `normalizeGuidePosts` repairs the list on read: a missing id or address,
+a non-string title, a null section, a paragraph that is not a string and a tag without English are dropped
+instead of white-screening the screen. Saving goes through `upsertGuidePost` / `removeGuidePost`, which
+return new arrays and never mutate the stored list.
+
+**Honesty about publishing.** The storefront reads `guide_posts` in Supabase, not this browser store. The
+screen therefore says, on save, that the article appears at `/guide/<slug>` **once the guide write path is
+connected**; it does not claim the post is live. The write path is the next item (see below).
+
+**Next items (not built).**
+
+1. **Guide write path** — `POST/PUT/DELETE /api/admin/guides` behind `authorizeAdmin`, one Supabase upsert
+   into `guide_posts` (+ `guide_categories` lookup), revalidating `/guide` and `/guide/[slug]`. Acceptance:
+   a post saved in the admin answers 200 on `/guide/<slug>` within one revalidation; a failed write keeps the
+   draft in the browser store and says so.
+2. **Cover photo upload** — the field takes a URL today. Acceptance: a picked file goes to R2 through the
+   asset Worker (`site/guides/<slug>/cover.webp`) and the post stores the public URL.
+3. **Myanmar article copy** — the editor writes English. Acceptance: a `language` field (EN / MM) on the post
+   and the storefront picking the matching row, so a Burmese article is a row, not a translation of the UI.
+4. **Category management** — a guide category is currently code (`guide-starter.ts`). Acceptance: the admin
+   adds a category and the guide page shows it, with the code list as the seed.
+
+**Tests.** `tests/admin-guide-posts.test.cjs` (address folding, every rule keyed to its field, trimming and
+read time, publish date kept, collision with a live article, list write/remove, stored-blob repair, seed and
+search text) and the screen contract in `tests/admin-posts.test.cjs`, `tests/post-categories.test.cjs`,
+`tests/guide-products.test.cjs`. The screen is also driven in Chromium: create a post, save, reload, and the
+row is still there with its `/guide/<slug>` address.
+
+### 10.3 One Options & Prices screen  *(owner, 2026-12-08)*
+
+**The decision.** Five admin modules that all edited option or price data became **one** screen,
+`/admin/pricing` = **Options & Prices**, with tabs: Overview, Product Pricing, Price Table, Price History,
+Attribute Management. The sidebar now holds Products and Options & Prices; the old routes
+(`/admin/price-table`, `/admin/attributes`, `/admin/pricing/combinations`) redirect there.
+
+**Why.** The same attribute value and the same price could be typed on two screens, and the two lists
+could disagree. One screen, one store, one version check.
+
+**Rules that survive the merge.**
+
+- A variant is one full specification combination **including the size**, and owns exactly one price. Prices
+  are hand-entered; nothing is derived from an attribute.
+- `productPricingAttributes` decides which attributes a product prices; Size is always on and restricted to
+  the product's own sizes.
+- A save carries `version`; a stale grid comes back as `conflicts` and is never written over. Every applied
+  change appends to `priceHistory`, which is the Price History tab.
+- Both currencies (MMK and USD) are typed, never converted; a missing one makes the variant unsellable.
+- The shop reads `product_variant_prices` (§4.5.6), so the screen and the product page cannot disagree.
+
+**Posts no longer price anything** (§10.2). `AdminTshirtPost` and its combination helpers stay in the data
+module because stored posts and the price-history links still reference them; nothing in the UI edits them.
+
+**Tests.** `tests/pricing-connections.test.cjs` (the old route forwards, the one screen writes the rows the
+shop reads), `tests/pricing-management.test.cjs`, `tests/admin-pricing.test.cjs`,
+`tests/admin-price-table.test.cjs`, `tests/admin-attributes.test.cjs`.
 
 ## 11. Growth & Notifications
 
@@ -1995,6 +2097,29 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
 - 2026-12-08: An experimental 3D T-shirt is built from the SVG panel paths (`lib/svg-garment.ts`, `lib/fabric-normal-map.ts`, `SvgShirtSurface`), but it stays off (`USE_SVG_BUILT_TSHIRT = false`): the loft does not yet match the authored GLB's set-in sleeves, sloped shoulders and crew neck. The 3D canvases also gained a HiDPI CSS-size fix.
 
 
+
+## 2026-12-08 — Posts becomes Guide-only, and the price screens become one
+
+**Owner request (Burmese):** "In Posts, publish only Guide posts", and "revise the plan for this part in detail".
+
+- **`/admin/posts` publishes Guide articles only.** The Guide / Product / Nyein tabs, the category board, the
+  SVG upload and the combination-price rows are removed. The screen is now one list (status chips, search,
+  tags, read time, two-step delete) plus one drawer: title, address, category, status, featured, summary,
+  cover URL, sections (heading + paragraphs + bullets, reorderable), bilingual tags, product links, SEO
+  title and description. `lib/admin-guide-posts.ts` holds the rules; the post shape and
+  `normalizeGuidePosts` live in `lib/admin-demo-data.ts` so the store stays import-free.
+  `AdminDemoData.guidePosts` persists in the browser store. §10.2 is the detailed plan, including the four
+  next items (guide write path, cover upload, Myanmar copy, category management).
+- **One Options & Prices screen.** Five modules that edited options or prices are now one screen with five
+  tabs at `/admin/pricing`; the old routes redirect and the sidebar holds Products and Options & Prices.
+  §10.3 records the merge and the rules that survived it.
+- **Tests:** new `tests/admin-guide-posts.test.cjs` (9); `tests/admin-posts.test.cjs`,
+  `tests/post-categories.test.cjs`, `tests/guide-products.test.cjs` and
+  `tests/pricing-connections.test.cjs` now assert the guide-only contract. Full suite 1,215 tests,
+  1,214 pass, 1 skipped; `tsc`, eslint and `next build` clean.
+- **Verified in Chromium** against a production build: `/admin/posts` shows only "New guide post"; a post
+  created there saved as a draft, listed with `/guide/how-to-wash-a-printed-shirt`, and was still listed
+  after a reload.
 
 ## Production publishing status snapshot (2026-11-10; superseded by "Deployment status" in §14)
 

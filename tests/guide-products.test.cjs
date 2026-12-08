@@ -141,8 +141,11 @@ test("one query fetches the post's products instead of one per slug", () => {
   assert.match(source, /return wanted\.flatMap/, "and returns them in the order asked");
 });
 
-test("the admin shows which products a guide post sells", () => {
+test("the guide editor picks the products a post sells", () => {
   const source = readFileSync(path.join(ROOT, "apps/web/src/components/admin/AdminPosts.tsx"), "utf8");
-  assert.match(source, /guideProductLinkSummary\(post\.productLinks\)/, "the guide tab row says it");
-  assert.match(source, /data-guide-products/, "and it is findable");
+  assert.match(source, /data-guide-product-link=\{slug\}/, "each catalogue product is a toggle");
+  assert.match(source, /productSlugs/, "the pick is stored on the post");
+  const look = readFileSync(path.join(ROOT, "apps/web/src/components/guide/GuideShopLook.tsx"), "utf8");
+  assert.match(look, /data-guide-shop-look/, "the storefront still renders the links");
+  assert.match(look, /guideProductHref\(link\.product\.slug\)/, "each link points at its product page");
 });

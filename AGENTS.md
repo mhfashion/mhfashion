@@ -151,15 +151,30 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `git push "https://x-access-token:$TOKEN@github.com/mhfashion/mhfashion.git" HEAD:main`.
   A 403 again means the PAT is missing or expired — a credential problem, not a repository problem.
 
-## Posts module (`/admin/posts`)
-- Posting is three tabs: `data-post-tab="guide" | "tshirt" | "nyein"`. Guide lists the starter catalog read-only; Nyein is a placeholder until its brief lands; T-shirt posts are the working module (`components/admin/AdminPosts.tsx`).
-- **Price depends on the full attribute combination, not the size.** A post carries `attributes` (ticked from `TSHIRT_POST_ATTRIBUTES`: size, material, fit, color, sleeve, gsm, cutting, print, each with the options the drop sells) and `prices`, where every row is one complete combination plus its own hand-typed `priceKs`. Two XL rows are normal and expected to differ. Never reintroduce a base price, a size ladder or a colour surcharge; `tshirtPostFromPriceKs` only *reports* the cheapest row for the list.
-- Combinations without a row are not sold. `reconcileTshirtPriceRows` runs on every attribute/option change so a row never keeps a value that is no longer offered (it falls back to the attribute's first option).
-- `validateTshirtPostDraft` rejects a row missing an attribute value, a zero price, a repeated combination, more than 40 rows and anything over Ks 10,000,000. Combination identity is `tshirtCombinationKey` (palette order, `key=value` pairs), so reordering selects must not create duplicates.
-- A new draft starts with size/material/fit/color enabled and the other four off; `emptyTshirtPriceRow` pre-fills every active attribute so only the price needs typing.
-- SVG files are read by `lib/post-assets.ts` and kept as a `data:image/svg+xml;utf8,` URL because Cloudflare R2 is not provisioned yet. That function is the only place to swap for the R2 upload; keep the `{ url, fileName, sizeBytes }` shape so the form, store and tests stay unchanged.
-- `normalizeTshirtPost` converts posts saved by the earlier per-size module (sizes × colours with a colour surcharge) into combinations on read; a store without posts is backfilled with `createSeedTshirtPosts(...)`.
-- Tests: `tests/admin-posts.test.cjs` covers the combination helpers, validation, migration and the screen wiring; `tests/guide-http.test.cjs` asserts the exact `manus-routes.json` order, so a new admin route must be added to that expected list too.
+## Posts = Guide posts only (`/admin/posts`, `lib/admin-guide-posts.ts`)
+- **Owner decision 2026-12-08: Posts publishes Guide articles and nothing else.** The Guide / Product /
+  Nyein tabs, the per-category product board, the SVG upload and the combination price rows are gone from
+  the screen. Do not bring a second post type back; a product is priced in `/admin/pricing` only.
+- The screen is one list plus one drawer. Markers the tests read: `data-guide-post-new`, `-row`, `-edit`,
+  `-remove`, `-status-filter`, `-notice`, `-issues`, `-save`, `-title`, `-slug`, `-category`, `-status`,
+  `-featured`, `-excerpt`, `-cover`, `-seo-title`, `-seo-description`, `data-guide-section`,
+  `data-guide-section-add`, `data-guide-tag-en` / `-my` / `-add`, `data-guide-product-link`.
+- `lib/admin-guide-posts.ts` owns the rules: `slugifyGuideTitle`, `guideReadingMinutes` (200 words a
+  minute, 1–60), `guideDraftIssues` (returns `{ field: message }`, so the drawer can mark the input),
+  `guideSlugTaken` (also against the live starter articles), `guidePostFromDraft` (trims, drops empty
+  sections, stamps `publishedAt` once), `upsertGuidePost` / `removeGuidePost` (new arrays, never mutate).
+- The **post shape** (`AdminGuidePost`, `AdminGuideSection`) and `normalizeGuidePosts` live in
+  `lib/admin-demo-data.ts`, which must stay import-free: a stored blob is repaired on read (a bad address,
+  a non-string paragraph, a tag without English is dropped) instead of white-screening the screen.
+- The store field is `AdminDemoData.guidePosts`; the seed is `[]`. `data.tshirtPosts` and its helpers stay
+  as data because stored posts and price history reference them — nothing in the UI edits them.
+- Saving is browser-local. The storefront reads `guide_posts` in Supabase, so the notice says the article
+  appears at `/guide/<slug>` **once the write path is connected**. Never claim a saved post is live.
+- Product links store catalogue **slugs**; the demo products have no slug column, so the drawer derives one
+  from the name (`guideProductSlug`) and the storefront drops a slug the catalogue does not hold.
+- Tests: `tests/admin-guide-posts.test.cjs` (rules), plus the screen contracts in
+  `tests/admin-posts.test.cjs`, `tests/post-categories.test.cjs` and `tests/guide-products.test.cjs`.
+- Plan: `Plan/PLAN.md` §10.2 (the screen and its next four items), §10.3 (the one price screen).
 
 ## Product preview (`components/ProductMockupPreview.tsx`)
 - The product page preview is driven by the customer's selection, not a photo carousel. The old fake "1 / 4" counter and the `View 2/3/4` thumbnails were placeholders; they are gone.
@@ -2313,6 +2328,9 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   hard-coded `false` silently discarded the "Change at next sign-in" tick (fixed 2026-11-21).
 
 ## Posts: every category, grouped, with bilingual tags (`AdminPosts.tsx`, `admin-demo-data.ts`)
+> **Superseded 2026-12-08** by "Posts = Guide posts only" above. The board, the category filter and the
+> product-post drawer no longer exist. The tag rules (`postTagErrors`, `POST_TAG_LIMIT`) still serve the
+> guide editor, and `AdminTshirtPost` stays as data.
 - A post belongs to one `category` (`POST_CATEGORIES`, eight values in board order) and carries
   `tags: { en, my }[]`. `groupPostsByCategory` drives the board; do not go back to one flat list.
 - The product select only offers products of the chosen category, and `chooseCategory` clears a linked

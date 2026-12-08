@@ -456,6 +456,37 @@ export type AdminTshirtPost = {
   publishedAt: string | null;
 };
 
+/** One section of a guide article: a heading, its paragraphs and an optional bullet list. */
+export type AdminGuideSection = {
+  id: string;
+  heading: string;
+  paragraphs: string[];
+  bullets: string[];
+};
+
+/**
+ * A guide article written in Admin → Posts. Owner decision 2026-12-08: Posts holds Guide
+ * articles only, so this is the module's one post shape. It mirrors `GuidePost` in `lib/guides.ts`.
+ */
+export type AdminGuidePost = {
+  id: string;
+  slug: string;
+  categorySlug: string;
+  title: string;
+  excerpt: string;
+  coverImageUrl: string;
+  sections: AdminGuideSection[];
+  readingMinutes: number;
+  featured: boolean;
+  status: AdminPostStatus;
+  seoTitle: string;
+  seoDescription: string;
+  productSlugs: string[];
+  tags: AdminPostTag[];
+  publishedAt: string | null;
+  updatedAt: string;
+};
+
 /** A post tag, written in English and in Burmese, so one tag serves both storefronts. */
 export type AdminPostTag = { en: string; my: string };
 
@@ -744,7 +775,10 @@ export type AdminDemoData = {
   /** The customer's own points events (Plan §9); the economy in `loyalty` is what they obey. */
   loyaltyLedger: LoyaltyEntry[];
   jerseyStyles: JerseyStyle[];
+  /** Product posts. Kept as data for the pricing links; the Posts screen no longer edits them. */
   tshirtPosts: AdminTshirtPost[];
+  /** Guide articles written in Admin → Posts (the only kind of post the screen publishes). */
+  guidePosts?: AdminGuidePost[];
   productPrices: AdminProductPriceRow[];
   priceHistory: AdminPriceHistoryEntry[];
   /**
@@ -1755,6 +1789,52 @@ export function upsertTshirtPost(data: AdminDemoData, post: AdminTshirtPost): Ad
   };
 }
 
+const GUIDE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A stored guide post is untrusted: drop what cannot render rather than throwing on read. */
+export function normalizeGuidePosts(value: unknown): AdminGuidePost[] {
+  if (!Array.isArray(value)) return [];
+  const posts: AdminGuidePost[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") continue;
+    const raw = entry as Partial<AdminGuidePost>;
+    if (typeof raw.title !== "string" || typeof raw.slug !== "string" || !GUIDE_SLUG_PATTERN.test(raw.slug)) continue;
+    const sections = Array.isArray(raw.sections)
+      ? raw.sections
+        .filter((section): section is AdminGuideSection => Boolean(section) && typeof section === "object" && typeof section.heading === "string")
+        .map((section, index) => ({
+          id: typeof section.id === "string" && section.id ? section.id : `guide-section-${index + 1}`,
+          heading: section.heading,
+          paragraphs: Array.isArray(section.paragraphs) ? section.paragraphs.filter((line) => typeof line === "string") : [],
+          bullets: Array.isArray(section.bullets) ? section.bullets.filter((line) => typeof line === "string") : [],
+        }))
+      : [];
+    posts.push({
+      id: typeof raw.id === "string" && raw.id ? raw.id : `guide-post-${posts.length + 1}`,
+      slug: raw.slug,
+      categorySlug: typeof raw.categorySlug === "string" ? raw.categorySlug : "product-guide",
+      title: raw.title,
+      excerpt: typeof raw.excerpt === "string" ? raw.excerpt : "",
+      coverImageUrl: typeof raw.coverImageUrl === "string" ? raw.coverImageUrl : "",
+      sections,
+      readingMinutes: typeof raw.readingMinutes === "number" && raw.readingMinutes > 0 ? raw.readingMinutes : 1,
+      featured: raw.featured === true,
+      status: raw.status === "Published" ? "Published" : "Draft",
+      seoTitle: typeof raw.seoTitle === "string" ? raw.seoTitle : "",
+      seoDescription: typeof raw.seoDescription === "string" ? raw.seoDescription : "",
+      productSlugs: Array.isArray(raw.productSlugs) ? raw.productSlugs.filter((slug) => typeof slug === "string") : [],
+      tags: Array.isArray(raw.tags)
+        ? raw.tags
+          .filter((tag): tag is AdminPostTag => Boolean(tag) && typeof tag === "object" && typeof tag.en === "string")
+          .map((tag) => ({ en: tag.en, my: typeof tag.my === "string" ? tag.my : tag.en }))
+        : [],
+      publishedAt: typeof raw.publishedAt === "string" ? raw.publishedAt : null,
+      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
+    });
+  }
+  return posts;
+}
+
 export function removeTshirtPost(data: AdminDemoData, postId: string): AdminDemoData {
   return { ...data, tshirtPosts: data.tshirtPosts.filter((post) => post.id !== postId) };
 }
@@ -2507,6 +2587,7 @@ export function createAdminDemoData(now = Date.now()): AdminDemoData {
     loyaltyLedger: [],
     jerseyStyles: createSeedJerseyStyles(now),
     tshirtPosts: createSeedTshirtPosts(now).map(normalizeTshirtPostOptions),
+    guidePosts: [],
     productPrices,
     priceHistory: [],
     // Every product starts priced by size only; the owner adds specs per product in Pricing Management.
@@ -2634,6 +2715,7 @@ export function readAdminDemoData(): AdminDemoData {
           tshirtPosts: Array.isArray(parsed.tshirtPosts)
             ? parsed.tshirtPosts.map(normalizeTshirtPost)
             : createSeedTshirtPosts(Date.now()).map(normalizeTshirtPostOptions),
+          guidePosts: normalizeGuidePosts(parsed.guidePosts),
         };
         return cache;
       }

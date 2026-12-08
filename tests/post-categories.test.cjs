@@ -123,20 +123,16 @@ test("validation refuses a post with no category, too many tags or an empty Engl
   );
 });
 
-test("the post board lists every category, groups rows and edits tags in both languages", () => {
+test("the guide editor files a post under a guide category and keeps tags in both languages", () => {
   const screen = read("apps/web/src/components/admin/AdminPosts.tsx");
-  assert.match(screen, /POST_CATEGORIES/, "the category list comes from the model, not a local copy");
-  assert.match(screen, /data-post-category-filter/, "a category filter sits above the table");
-  assert.match(screen, /data-post-category-group=/, "rows are grouped under a category heading");
-  assert.match(screen, /data-post-category-new=/, "each group can start a post in its own category");
-  assert.match(screen, /groupPostsByCategory\(filtered, data\.products\)/);
-  assert.match(screen, /data-post-category\b/, "the drawer picks the category");
-  assert.match(screen, /entry\.category === draft\.category/, "the product list follows the chosen category");
-  assert.match(screen, /data-post-tag-en-input/);
-  assert.match(screen, /data-post-tag-my-input/);
-  assert.match(screen, /data-post-tag-add/);
-  assert.match(screen, /data-post-tag-suggest/);
-  assert.match(screen, /postTagsText\(post\)/, "search reads both languages of every tag");
-  assert.match(screen, /data-post-row-tags=/, "the table shows each post's tags");
-  assert.doesNotMatch(screen, /New T-shirt post/, "the screen no longer speaks of T-shirt-only posts");
+  assert.match(screen, /GUIDE_CATEGORIES/, "the categories come from the guide catalogue, not a local copy");
+  assert.match(screen, /data-guide-post-category/, "the drawer picks the category");
+  assert.match(screen, /data-guide-post-status-filter/, "a status filter sits above the table");
+  assert.match(screen, /data-guide-post-row=/, "each post is one row");
+  assert.match(screen, /data-guide-tag-en/, "a tag is written in English");
+  assert.match(screen, /data-guide-tag-my/, "and in Myanmar");
+  assert.match(screen, /data-guide-tag-add/, "the tag is added to the post");
+  assert.match(screen, /guidePostSearchText\(post\)/, "search reads both languages of every tag");
+  assert.match(screen, /postTagErrors/, "a tag follows the shared tag rules");
+  assert.doesNotMatch(screen, /New T-shirt post|Product posts|Nyein posts/, "the screen speaks of guide posts only");
 });
