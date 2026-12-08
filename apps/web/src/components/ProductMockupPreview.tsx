@@ -235,15 +235,16 @@ export default function ProductMockupPreview({
   }
 
   // One tile per colour: its look photo when the bucket has one, its swatch otherwise, so the
-  // strip never collapses to nothing while the R2 mockups are still being uploaded.
-  const thumbs = useProduct3DMockup ? [] : colours.map((colour) => ({
+  // strip never collapses to nothing while the R2 mockups are still being uploaded. The rail also
+  // stays beside the 3D garment, so the product photos and the 3D preview are visible together.
+  const thumbs = colours.map((colour) => ({
     name: colour.name,
     className: colour.className,
     candidates: mockupCandidates(slug, { color: colour.name, fit, sleeve }, { set: "product", includeDefault: false }),
   }));
   // The thumbnails ride in a rail beside the photo instead of under it, so the media block costs
   // only the photo's own height. The rail is pinned to the photo's box and scrolls internally.
-  const rail = !useProduct3DMockup && thumbs.length ? (
+  const rail = thumbs.length ? (
     <div
       data-product-thumbs
       // scrollbar hidden: a classic scrollbar would narrow the rail and shrink the square tiles
@@ -282,7 +283,7 @@ export default function ProductMockupPreview({
                 garmentSize={size ?? undefined}
                 showControls={false}
                 showRotationControl
-                scaleMultiplier={1.32}
+                scaleMultiplier={1}
                 artworkSvg={frontArtwork}
                 backArtworkSvg={backArtwork}
               />
@@ -352,7 +353,7 @@ export default function ProductMockupPreview({
               <Product3DMockup
                 garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
                 garmentSize={size ?? undefined}
-                scaleMultiplier={1.32}
+                scaleMultiplier={1}
                 artworkSvg={frontArtwork}
                 backArtworkSvg={backArtwork}
               />

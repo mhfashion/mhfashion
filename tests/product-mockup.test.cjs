@@ -140,12 +140,16 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /includeDefault: false/);
   assert.match(preview, /isTshirtProductType\(productType\)/);
   assert.match(preview, /!productType\?\.trim\(\) && normalizedSlug === "lost-in-space"/);
-  assert.match(preview, /useProduct3DMockup \? \[\] : mockupCandidates/);
-  assert.match(preview, /!useProduct3DMockup && thumbs\.length/);
+  // the rail stays beside the 3D garment too, so the colour photos and the 3D preview share the block
+  assert.match(preview, /const thumbs = colours\.map/);
+  assert.match(preview, /const rail = thumbs\.length \?/);
+  assert.equal(/!useProduct3DMockup && thumbs/.test(preview), false, "the rail is no longer hidden for 3D products");
   assert.match(preview, /garmentSize=\{size \?\? undefined\}/);
   assert.match(preview, /showControls=\{false\}/);
   assert.match(preview, /showRotationControl/);
-  assert.match(preview, /scaleMultiplier=\{1\.32\}/);
+  // the viewer fits the garment inside the media box; the old 1.32x scale cropped it
+  assert.match(preview, /scaleMultiplier=\{1\}/);
+  assert.equal(/scaleMultiplier=\{1\.32\}/.test(preview), false, "the 1.32x product zoom is gone");
   assert.match(preview, /data-product-zoom/);
   assert.match(preview, /LOST_IN_SPACE_SAMPLE_SVG/);
   assert.match(preview, /extract\("Font_Design"\)/);

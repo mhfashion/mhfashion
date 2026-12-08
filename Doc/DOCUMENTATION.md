@@ -3259,3 +3259,20 @@ with relative curves was parsed, including the R2 mockup SVG read by `lib/svg-mo
 Validation: `npx tsc -p apps/web/tsconfig.json --noEmit`, `npm run build --workspace=apps/web` and the
 full `node --test tests/*.test.cjs` suite pass; a headless Chromium capture of the editor 3D card shows
 the authored GLB garment again.
+
+## 2026-12-08 — Product page: colour photo rail beside a contained 3D garment
+
+The product page's media block now shows the colour rail for a 3D T-shirt too, so the five or six colour
+photos (one tile per colour, photo when the bucket has one, swatch otherwise) sit on the left while the
+3D garment stays in the middle of the box. The rail was previously built only for the photo preview
+(`thumbs = useProduct3DMockup ? [] : ...`), so a T-shirt page had no photos at all.
+
+The 3D viewer no longer applies the 1.32× canvas scale on the product page (`scaleMultiplier={1}` in
+both the media box and the lightbox). That scale cropped the shirt at the box's edges; with the default
+1.2 camera fit and the size scale capped at 1.09 the whole garment stays inside at every size.
+
+Verified in headless Chromium on a temporary preview route (since the local catalogue is empty) at
+1440×900 and 390×844: 5 tiles (56 px desktop, 44 px phone) in the rail, the media box reports no
+scroll overflow, and the garment's pixels sit inside the box with margin on all four sides. The route
+was removed after the check; `tests/product-mockup.test.cjs` pins the rail and the `scaleMultiplier={1}`
+wiring.
