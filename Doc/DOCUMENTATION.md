@@ -3459,3 +3459,15 @@ The 3D media box's Zoom pill moved from the top-right corner to the bottom-right
 Verified in headless Chromium: pressing Write a review moves the focus to star 1, a 4-star review with a name
 and comment is stored and listed ("Your reviews · 1 · 4 ★"), and the pill sits 9 px from the bottom-right
 corner at 1440x900 and 390x844 with no overlap on the rotate icon. Suite: 1123 tests, 1122 pass, 1 skipped.
+
+## 2026-12-08 — Hover zoom removed, option boxes made uniform
+
+- Hovering the product picture scaled it 2.4x under the pointer. The owner asked for that to go: `trackZoom`,
+  `ZOOM_SCALE` and the transform on the zoom layer are deleted. A click or tap still opens the enlarged view,
+  and the Zoom pill (bottom-right) does the same.
+- The buying box's option controls were 18 px (size, material, GSM), 22 px (fit, sleeve) and 20 px (colour
+  swatches). They are now one height — 28 px, 32 on a coarse pointer — and the five size boxes share a 40 px
+  width, so S / M / L / XL / XXL read as one row.
+
+Measured in headless Chromium at 1366x700: size 40x28 each, swatches 28x28, every pill 28 tall, and a
+pointer move over the media box leaves no transform on the zoom layer. Suite: 1132 tests, 1131 pass, 1 skipped.

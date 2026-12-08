@@ -54,10 +54,11 @@ const tabs: { id: Tab; labelKey: string }[] = [
   { id: "shipping", labelKey: "product.tabShipping" },
 ];
 
-function OptionButton({ selected, children, onClick }: { selected: boolean; children: React.ReactNode; onClick: () => void }) {
+function OptionButton({ selected, children, onClick, width }: { selected: boolean; children: React.ReactNode; onClick: () => void; width?: string }) {
   return (
-    <button type="button" aria-pressed={selected} onClick={onClick} className={`rounded-md border px-1.5 py-1 text-[8px] font-semibold leading-none transition ${selected ? "border-accent bg-accent/10 text-accent shadow-sm" : "border-border bg-bg hover:border-accent/60"}`}>
-      {selected && <Check size={12} className="mr-1 inline-block" aria-hidden="true" />}
+    // One height for every option control, so the size boxes, the colour swatches and the pills line up.
+    <button type="button" aria-pressed={selected} onClick={onClick} className={`inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md border px-2 text-[9px] font-semibold leading-none transition [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:min-w-8 ${width ?? ""} ${selected ? "border-accent bg-accent/10 text-accent shadow-sm" : "border-border bg-bg hover:border-accent/60"}`}>
+      {selected && <Check size={11} className="shrink-0" aria-hidden="true" />}
       {children}
     </button>
   );
@@ -274,11 +275,11 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
                         aria-label={name}
                         aria-pressed={selectedColor === name}
                         onClick={() => selectOption("color", name)}
-                        className={`h-5 w-5 rounded-full border ${SWATCH_CLASS[name] ?? "bg-bg-surface"} ${selectedColor === name ? "border-accent ring-1 ring-accent/25 ring-offset-1" : "border-border"}`}
+                        className={`h-7 w-7 rounded-full border [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8 ${SWATCH_CLASS[name] ?? "bg-bg-surface"} ${selectedColor === name ? "border-accent ring-1 ring-accent/25 ring-offset-1" : "border-border"}`}
                       />
                     ))
                   : group.options.map((option) => (
-                      <OptionButton key={option} selected={selection[group.key] === option} onClick={() => selectOption(group.key, option)}>{option}</OptionButton>
+                      <OptionButton key={option} selected={selection[group.key] === option} onClick={() => selectOption(group.key, option)} width={group.key === "size" ? "w-10 [@media(pointer:coarse)]:w-10" : undefined}>{option}</OptionButton>
                     ))}
               </OptionGroup>
             ))}

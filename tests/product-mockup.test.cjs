@@ -167,8 +167,11 @@ test("the product page renders the mockup from the selection with the design on 
   const lightboxBlock = preview.slice(preview.indexOf("data-product-lightbox"));
   assert.match(lightboxBlock, /showControls=\{false\}/, "the lightbox brought the control bar back");
   assert.equal(/showRotationControl/.test(lightboxBlock), false, "the lightbox gained a rotation control");
-  assert.match(preview, /pointerType !== "mouse"/);
-  assert.match(preview, /transform: zoom\.active \? `scale\(\$\{ZOOM_SCALE\}\)` : "scale\(1\)"/);
+  // Hovering the picture used to scale it under the pointer; the owner removed that. The zoom layer
+  // itself stays, because the design overlay rides inside it.
+  assert.equal(/ZOOM_SCALE/.test(preview), false, "the hover zoom is back");
+  assert.equal(/trackZoom/.test(preview), false, "the pointer-follow zoom is back");
+  assert.equal(/onPointerMove=\{trackZoom\}/.test(preview), false, "the media box listens to the pointer again");
   // the photo box is wider than it is tall, and short on phones
   assert.match(preview, /h-\[170px\] overflow-hidden rounded-2xl .* sm:aspect-\[16\/10\] sm:h-auto/);
   // thumbnails ride beside the photo instead of under it

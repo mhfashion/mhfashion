@@ -449,6 +449,10 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   fixed light, deterministic noise, and the wiring in `EditorMockupPreview`).
 
 ## Product page preview (`components/ProductMockupPreview.tsx`)
+- **There is no hover zoom.** Hovering the picture used to scale it to 2.4x under the pointer (`trackZoom`,
+  `ZOOM_SCALE`, a `transform` on `[data-product-zoom-layer]`); the owner removed it. A click or a tap opens the
+  lightbox (`[data-product-lightbox]`) and the Zoom pill does the same. The zoom layer still wraps the artwork,
+  because the design overlay rides inside it — keep the element, drop the transform.
 - The media column is `minmax(0,640px)` on `lg`. The photo box is **landscape**, never square: `h-[170px]` on phones, `sm:aspect-[16/10]` above, so the media block costs one photo's height and nothing more. The box is white while a photo is showing (mockups ship on white) and `bg-bg` for the placeholder.
 - The thumbnails are a **rail on the left**, not a strip underneath: `data-product-thumbs` is `absolute inset-y-0 left-0` inside the box's wrapper, the photo gets `ml-12 sm:ml-16`, and the rail scrolls internally with `[scrollbar-width:none]`. Tiles are fixed `h-11 w-11 sm:h-14 sm:w-14` — sizing them with `w-full`/`aspect-square` let a classic scrollbar narrow the rail and squash them to 41px.
 - One tile per colour, `data-product-thumb="<Colour>"`. A tile shows that colour's mockup photo when the bucket has one and its swatch (`data-thumb-swatch`) otherwise, so the rail never collapses to nothing. Clicking a tile selects the colour (`onSelectColour`), which also updates price and the swatch row — it is not a separate "gallery" state. The rail renders for the 3D T-shirt as well (it used to be hidden there), so the colour photos sit beside the 3D garment; the 3D viewer fills the remaining box and must stay inside it.
@@ -1011,6 +1015,14 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - A draft layer is validated by `designLayersHaveArtwork` before serialising, and the serialisation waits one
   `requestAnimationFrame` so the hidden SVG has committed. A shape path needs both `d` and `points`: `points`
   is what the sanitiser checks, `d` is what paints, so a hand-written draft with only `points` renders nothing.
+
+## Buying-box option controls (`ProductDetailClient.tsx`)
+- Every option control is **28 px tall** (32 on a coarse pointer): the size boxes, the colour swatches and the
+  material / fit / sleeve / GSM pills. `OptionButton` is `inline-flex h-7 min-w-7 items-center justify-center`
+  with no `py`, and a swatch is `h-7 w-7`. Per-button padding (`px-1.5 py-1 text-[8px]`) is what made the rows
+  ragged — size boxes measured 18 px, fit/sleeve 22 px and swatches 20 px before this.
+- The **Size** group passes `width="w-10"` so S / M / L / XL / XXL are all 40 x 28; the other groups size to
+  their own label, which is intended.
 
 ## Product ratings (`components/ProductReviews.tsx`, `lib/product-reviews.ts`)
 - The rating box shows a score, so the page must offer a way to give one: the panel's **Write a review**

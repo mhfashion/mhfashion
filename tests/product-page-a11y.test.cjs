@@ -38,3 +38,12 @@ test("the buying controls and the variant warning are still wired", () => {
     assert.ok(source.includes(marker), `${marker} disappeared from the product page`);
   }
 });
+
+test("every option control on the buying box is the same height", () => {
+  const page = readFileSync(path.join(__dirname, "..", "apps/web/src/components/ProductDetailClient.tsx"), "utf8");
+  // Size boxes, material/GSM pills and the colour swatches share one height, or the rows look ragged.
+  assert.match(page, /inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md border px-2 text-\[9px\]/);
+  assert.match(page, /h-7 w-7 rounded-full border/);
+  assert.equal(/h-5 w-5 rounded-full/.test(page), false, "the swatches dropped back to 20px");
+  assert.equal(/px-1\.5 py-1 text-\[8px\]/.test(page), false, "an option button kept its own padding");
+});

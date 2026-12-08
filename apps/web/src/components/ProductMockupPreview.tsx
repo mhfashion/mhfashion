@@ -27,7 +27,6 @@ type Props = {
   className?: string;
 };
 
-const ZOOM_SCALE = 2.4;
 const PRODUCT_GARMENT_COLORS: Record<string, string> = {
   Black: "#101214",
   White: "#f5f6f7",
@@ -212,20 +211,9 @@ export default function ProductMockupPreview({
   const frontArtwork = productArtworkSvg ?? (draftArtwork || (useProduct3DMockup ? nameArtwork : undefined));
   const backArtwork = undefined;
 
-  const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
   const [lightbox, setLightbox] = useState(false);
   // Escape, the focus and the hand-back to the zoom button all come from the shared modal hook.
   const lightboxRef = useModalFocus(lightbox, () => setLightbox(false));
-
-  function trackZoom(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "mouse") return;
-    const box = event.currentTarget.getBoundingClientRect();
-    setZoom({
-      active: true,
-      x: ((event.clientX - box.left) / box.width) * 100,
-      y: ((event.clientY - box.top) / box.height) * 100,
-    });
-  }
 
   // One tile per colour: its look photo when the bucket has one, its swatch otherwise, so the
   // strip never collapses to nothing while the R2 mockups are still being uploaded. The rail also
@@ -268,8 +256,6 @@ export default function ProductMockupPreview({
         <div
           data-product-preview
           data-mockup-status={status}
-          onPointerMove={trackZoom}
-          onPointerLeave={() => setZoom((current) => ({ ...current, active: false }))}
           // Mockup photos ship on a white background, so the box is white while one is showing and the
           // letterbox bars disappear into the photo.
           className={`group relative h-[170px] overflow-hidden rounded-2xl border border-border/70 sm:aspect-[16/10] sm:h-auto ${src ? "bg-white" : "bg-bg"} ${rail ? "ml-12 sm:ml-16" : ""}`}
@@ -304,14 +290,7 @@ export default function ProductMockupPreview({
                 onClick={() => setLightbox(true)}
                 className="block h-full w-full cursor-zoom-in"
               >
-                <span
-                  data-product-zoom-layer
-                  className="relative block h-full w-full transition-transform duration-300 ease-out"
-                  style={{
-                    transform: zoom.active ? `scale(${ZOOM_SCALE})` : "scale(1)",
-                    transformOrigin: `${zoom.x}% ${zoom.y}%`,
-                  }}
-                >
+                <span data-product-zoom-layer className="relative block h-full w-full">
                   <Artwork src={src} design={design} alt={label ? `${name} — ${label}` : name} imageRef={imgRef} onError={advance} />
                 </span>
               </button>
