@@ -273,5 +273,31 @@ test("0015 installs the tables it depends on, so 0012 need not have run", () => 
   assert.match(sql, /create or replace view public[.]sellable_variants/, "the sellable view is present");
   assert.match(sql, /create or replace function public[.]product_variant_prices[(]/, "the storefront read is present");
   // `is_super_admin()` is only created when 0007 never ran, so an existing definition is never replaced.
-  assert.match(sql, /if not exists \(\s*select 1\s*from pg_proc p/, "the role helper is created conditionally");
+  assert.match(sql, /if not exists [(]\s*select 1\s*from pg_proc p/, "the role helper is created conditionally");
+});
+
+test("0015 adds every attribute_values column its functions read", () => {
+  // 0012's definition of this table never ran, so a live database only has 0001's three columns.
+  const columns = [
+    "attribute_id",
+    "sort_order",
+    "enabled",
+    "code",
+    "image_url",
+    "hex",
+    "availability",
+    "archived_at",
+    "metadata",
+    "updated_at",
+  ];
+  for (const column of columns) {
+    assert.match(
+      sql,
+      new RegExp(`add column if not exists ${column} `),
+      `attribute_values.${column} is added before it is used`,
+    );
+  }
+  const sortOrder = sql.indexOf("add column if not exists sort_order ");
+  const index = sql.indexOf("attribute_values_attribute_idx on public.attribute_values (attribute_id, sort_order)");
+  assert.ok(sortOrder > -1 && index > sortOrder, "the index is created after the column it needs");
 });

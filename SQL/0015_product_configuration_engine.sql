@@ -355,7 +355,11 @@ alter table public.attribute_values
 
 create index if not exists attribute_values_attribute_id_idx on public.attribute_values (attribute_id);
 
+-- 0012's definition of this table never ran (0001 owns it), so `sort_order` and `enabled` are missing
+-- on a live database too. Every column the functions below read is added here.
 alter table public.attribute_values
+  add column if not exists sort_order integer not null default 0,
+  add column if not exists enabled boolean not null default true,
   add column if not exists code text,
   add column if not exists image_url text,
   add column if not exists hex text,

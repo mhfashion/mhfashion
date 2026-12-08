@@ -245,3 +245,10 @@ policy and seed is written idempotently, so a half-applied run can simply be rep
 
 Order: `0015` → `0016`. `0016` creates the 0001 legacy tables empty when they are missing, so it also runs
 in one pass on a fresh database.
+
+The second run reached further and failed with `42703: column "sort_order" does not exist` on the
+`attribute_values` index. That table is 0001's, so besides `attribute_id` it was also missing `sort_order`
+and `enabled` (0012's definition never ran) while `product_configuration()` and the generator read them.
+`0015` now adds every `attribute_values` column its functions use — `sort_order`, `enabled`, `code`,
+`image_url`, `hex`, `availability`, `archived_at`, `metadata`, `updated_at` — before the index and the
+functions that read them, and `tests/product-engine.test.cjs` pins the list and the order.
