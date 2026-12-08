@@ -962,6 +962,33 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   per anchor and `Input.dispatchKeyEvent` Enter to commit. Pick the tool options in **separate** evaluate ticks
   (React batches one task, so three `.click()`s in one call keep only the last change).
 
+## The product card picture is the 3D garment (`components/ProductCard3D.tsx`)
+- A card with no photo does **not** draw the flat cartoon any more: it shows the real GLB tee wearing
+  the product's design (`designSvgUrl`, else the product name set the way the flat card printed it).
+  The owner's reference is a head-on shirt render with the print on the chest.
+- One WebGL renderer per card would blow the browser's context limit on a grid of forty, so a card
+  **borrows** it: `ProductCard3D` mounts `Product3DMockup` (dynamic import, `ssr: false`, so three.js is
+  never in the home page's first bundle), waits for `onReady`, keeps `canvas.toDataURL("image/png")` in a
+  module cache and unmounts the scene, which frees the context.
+- `onReady` fires from the GLB surface's animation loop once a model is on screen **and** every placement
+  has its decal plane (`decalGroupRef.children.length >= placementsRef.current.length`, after 3 frames) —
+  not on the first frame, which is empty. `capture` turns on `preserveDrawingBuffer` for that snapshot.
+- Card framing: `fitMargin={0.82}` (camera 18 % closer, the editor card's proven value) and
+  `initialRotation={0}` (head-on; the product page keeps 18°). A CSS `scaleMultiplier` would not show up in
+  `toDataURL`, so zooming the card is a camera change, not a transform.
+- Limits: `MAX_CONCURRENT = 2` renders at a time, an `IntersectionObserver` with `rootMargin: "240px"` so a
+  long grid only renders what is near the viewport, a 12 s timeout and `failed` set so a model that never
+  loads leaves the flat artwork and releases its slot, and a 60-entry snapshot cache keyed
+  `product.id|designSvgUrl` (a changed design re-renders that card only).
+- `data-product-card-3d` is `artwork` | `rendering` | `snapshot`, which is what a probe reads. The flat
+  `ProductArtwork` stays underneath until the snapshot lands, so a browser without WebGL (or with it
+  disabled) shows the old card instead of an empty box.
+- `productCardDesignSvg` and `productArtInk` live in `ProductArtwork.tsx`: the name print is sized to span
+  the artwork width (`700 / (0.62 * longest)`, capped 220) because the decal maps 1000 x 1200 onto the
+  chest, where the flat card's 7-21px type would be invisible.
+- Verified with software WebGL (swiftshader) at 1440x900 and 390x844: ten home-page cards all reach
+  `snapshot` within ~12 s, the print is centred and unclipped, and the phone has no horizontal overflow.
+
 ## Product shelves and the Nyein brand
 - `components/ProductStrip.tsx` is the only shelf: both the home page and `/nyein` render it, so the two can
   never drift apart. `badges` adds home's BEST SELLER / TRENDING / POPULAR labels; `href` overrides where every

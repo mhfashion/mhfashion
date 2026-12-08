@@ -376,7 +376,7 @@ function continuationRegion(region: GlbPanelRegion, modelWidth: number): GlbPane
   return { ...region, horizontal: { from: -modelWidth / 2, to: modelWidth / 2 } };
 }
 
-function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[] }) {
+function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[] }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ rotation });
   const placementsRef = useRef(placements);
@@ -389,6 +389,8 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
   const modelSizeRef = useRef(new THREE.Vector3(1, 1, 1));
   const printAreasRef = useRef(printAreas);
   const onErrorRef = useRef(onError);
+  const onReadyRef = useRef(onReady);
+  const captureRef = useRef(capture);
   useEffect(() => {
     viewRef.current = { rotation };
     placementsRef.current = placements;
@@ -397,6 +399,9 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   const rebuildArtworkDecals = useCallback((nextPlacements: MockupArtworkPlacement[]) => {
     const meshes = meshesRef.current;
@@ -547,7 +552,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
     camera.position.set(0, 0.1, 3.2);
     camera.lookAt(0, 0, 0);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: captureRef.current });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
@@ -670,10 +675,22 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     observer.observe(host);
     resize();
     let frame = 0;
+    let frames = 0;
+    let announced = false;
     const animate = () => {
       if (disposed) return;
       garment.rotation.y = THREE.MathUtils.degToRad(viewRef.current.rotation);
       renderer.render(scene, camera);
+      frames += 1;
+      // The model builds asynchronously and each decal texture loads on its own, so readiness is
+      // "a model is on screen and every placement has its plane", not the first animation frame.
+      if (!announced && frames > 2 && modelRef.current) {
+        const painted = decalGroupRef.current?.children.length ?? 0;
+        if (painted >= placementsRef.current.length) {
+          announced = true;
+          onReadyRef.current?.(renderer.domElement);
+        }
+      }
       frame = requestAnimationFrame(animate);
     };
     animate();
@@ -1358,8 +1375,8 @@ export function ProductRotation3DIcon({ marker = true }: { marker?: boolean } = 
   );
 }
 
-export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1 }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number }) {
-  const [rotation, setRotation] = useState(18);
+export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1, fitMargin = 1.2, initialRotation = 18, onReady, capture = false }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number; /** Camera distance: below 1 fills more of the frame. */ fitMargin?: number; /** Yaw the garment opens at; 0 is head-on, which a product card wants. */ initialRotation?: number; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean }) {
+  const [rotation, setRotation] = useState(initialRotation);
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
   const rotationDragRef = useRef<RotationDrag | null>(null);
@@ -1414,7 +1431,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
-        <GLBGarmentSurface rotation={rotation} onError={handleModelError} placements={placements} garmentColor={garmentColor} />
+        <GLBGarmentSurface rotation={rotation} onError={handleModelError} onReady={onReady} capture={capture} fitMargin={fitMargin} placements={placements} garmentColor={garmentColor} />
       </div>
       {showControls ? (
         <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">

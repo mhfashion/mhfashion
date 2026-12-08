@@ -73,10 +73,15 @@ test("the colour is deterministic and never invents a new one", () => {
 
 test("the card shows the artwork when the catalogue has no photo", () => {
   const card = read("apps/web/src/components/ProductCard.tsx");
-  assert.match(card, /import ProductArtwork from "@\/components\/ProductArtwork"/);
+  assert.match(card, /import ProductCard3D from "@\/components\/ProductCard3D"/);
   assert.match(card, /product\.imageUrl \? \(/);
-  assert.match(card, /\) : \(\s*<ProductArtwork product=\{product\} \/>/);
+  assert.match(card, /\) : \(\s*<ProductCard3D product=\{product\} \/>/);
   assert.doesNotMatch(card, /Shirt size=/, "the empty shirt glyph placeholder came back");
+
+  // The card picture is the 3D garment; the flat artwork is what shows until the snapshot lands.
+  const three = read("apps/web/src/components/ProductCard3D.tsx");
+  assert.match(three, /<ProductArtwork product=\{product\} \/>/);
+  assert.match(three, /data-product-card-3d=\{image \? "snapshot" : rendering \? "rendering" : "artwork"\}/);
 
   const component = read("apps/web/src/components/ProductArtwork.tsx");
   // A role=img with a name keeps the card link named for a screen reader.
@@ -91,4 +96,41 @@ test("the card shows the artwork when the catalogue has no photo", () => {
 test("the wishlist heart stays readable over the light product image", () => {
   const card = read("apps/web/src/components/ProductCard.tsx");
   assert.match(card, /rounded-full bg-white\/85 text-\[#1a1f16\]/, "the heart lost its light chip and vanishes on a photo");
+});
+
+test("the card renders the 3D garment once, then keeps the picture as a PNG", () => {
+  const three = read("apps/web/src/components/ProductCard3D.tsx");
+  // three.js is fetched only when a card is about to render, never in the home page's first bundle.
+  assert.match(three, /dynamic\(\s*\n?\s*\(\) => import\("@\/components\/EditorMockupPreview"\)\.then\(\(module\) => module\.Product3DMockup\),\s*\n?\s*\{ ssr: false \},/);
+  assert.match(three, /<Product3DMockup\s*\n\s*capture/, "the snapshot needs a readable drawing buffer");
+  assert.match(three, /canvas\.toDataURL\("image\/png"\)/);
+  // A grid of forty cards cannot hold forty WebGL contexts: two render at a time and the rest wait.
+  assert.match(three, /const MAX_CONCURRENT = 2;/);
+  assert.match(three, /new IntersectionObserver/, "every card would render on load");
+  assert.match(three, /rootMargin: "240px"/);
+  // The cache key carries the design file, so replacing the artwork re-renders that card only.
+  assert.match(three, /const key = `\$\{product\.id\}\|\$\{product\.designSvgUrl \?\? ""\}`/);
+  assert.match(three, /const SNAPSHOT_LIMIT = 60;/);
+  // A model that never loads leaves the flat artwork and must not hold a slot.
+  assert.match(three, /\}, 12000\);/);
+  assert.match(three, /failed\.add\(key\)/);
+});
+
+test("the 3D card wears the design file, or the product name when there is none", () => {
+  const withDesign = artwork.productCardDesignSvg({
+    id: "p1",
+    slug: "butterfly-effect",
+    name: "Butterfly Effect",
+    designSvgUrl: "data:image/svg+xml;utf8,<svg/>",
+  });
+  assert.match(withDesign, /viewBox="0 0 1000 1200"/);
+  assert.match(withDesign, /<image href="data:image\/svg\+xml;utf8,&lt;svg\/&gt;"/, "the design file is not embedded");
+  assert.doesNotMatch(withDesign, /<text/, "a design file must not also print the name");
+
+  const withoutDesign = artwork.productCardDesignSvg({ id: "p2", slug: "x-marks", name: "X Marks" });
+  assert.match(withoutDesign, /<text x="500" y="600" text-anchor="middle"/);
+  assert.match(withoutDesign, />X MARKS</);
+  // Ink follows the garment: dark on a light shirt, off-white on a dark one.
+  assert.equal(artwork.productArtInk("x-marks", "X Marks"), "#f8f7f2");
+  assert.notEqual(artwork.productArtInk("mystery-piece", "Mystery"), artwork.productArtColor("mystery-piece", "Mystery"));
 });

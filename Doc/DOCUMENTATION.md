@@ -3383,3 +3383,24 @@ load = 3D, White tile = white photo with the switch button, rotate = 3D garment 
 = their photos. No horizontal overflow on the phone; the switch button measures 44x44 there.
 `tests/product-mockup.test.cjs` pins the flag, the gated candidates, the tile handler, the switch button
 and the lightbox branch.
+
+## 2026-12-08 — Product cards show the 3D garment with the design on it
+
+A product with no catalogue photo used to get a flat SVG illustration with the product name printed on
+it. The cards now show the real GLB tee wearing the product's design — the look the owner asked for
+(a head-on shirt render with the print on the chest).
+
+- `components/ProductCard3D.tsx` mounts `Product3DMockup` through `next/dynamic` (`ssr: false`), waits
+  for the new `onReady` callback, keeps `canvas.toDataURL("image/png")` and unmounts the scene. Two cards
+  render at a time, only within 240px of the viewport, and the result is cached per
+  `product.id|designSvgUrl`, so a grid of forty never holds forty WebGL contexts.
+- `Product3DMockup` gained `onReady`, `capture` (preserveDrawingBuffer), `fitMargin` and
+  `initialRotation`. The card uses `fitMargin={0.82}`, `initialRotation={0}`.
+- `productCardDesignSvg(product)` embeds `designSvgUrl` when the product has one, else sets the name to
+  span the artwork width; `productArtInk` picks the print colour from the garment.
+- Until the snapshot lands the flat `ProductArtwork` shows, and it stays if WebGL is unavailable or the
+  model does not load in 12 s.
+
+Verified with software WebGL in headless Chromium at 1440x900 and 390x844: all ten home-page cards
+reach `data-product-card-3d="snapshot"` within ~12 s, the print is centred and unclipped, no overflow on
+the phone. Suite: 1122 tests, 1121 pass, 1 skipped.

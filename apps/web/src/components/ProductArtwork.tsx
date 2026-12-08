@@ -63,6 +63,39 @@ export function productArtColor(slug: string, name: string): string {
   return GARMENT_COLORS[hashString(`${slug}|${name}`) % GARMENT_COLORS.length];
 }
 
+/** The print colour that stays legible on that garment: dark ink on a light shirt, off-white on a dark one. */
+export function productArtInk(slug: string, name: string): string {
+  const base = productArtColor(slug, name);
+  return luminance(base) > 0.62 ? mixHex(base, "#000000", 0.82) : "#f8f7f2";
+}
+
+function escapeXmlText(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/**
+ * The artwork the card's 3D garment wears: the product's own design file when it has one, else the
+ * name set the way the flat illustration prints it. The 3D decal maps this 1000 x 1200 space onto the
+ * chest, so the text is positioned in artwork units, not in the flat SVG's 196 x 198 viewBox.
+ */
+export function productCardDesignSvg(product: Product): string {
+  if (product.designSvgUrl) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200"><image href="${escapeXmlText(product.designSvgUrl)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" /></svg>`;
+  }
+  const lines = productArtLines(product.name);
+  const ink = productArtInk(product.slug, product.name);
+  // The chest print is a small part of the shirt, so the name is set to span the artwork width
+  // instead of the card's own type scale.
+  const longest = Math.max(...lines.map((line) => line.length), 1);
+  const fontSize = Math.min(220, Math.round(700 / (0.62 * longest)));
+  const lineHeight = fontSize * 1.06;
+  const firstBaseline = 600 - ((lines.length - 1) * lineHeight) / 2;
+  const text = lines
+    .map((line, index) => `<text x="500" y="${Math.round(firstBaseline + index * lineHeight)}" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="900" font-size="${fontSize}" letter-spacing="2" fill="${ink}">${escapeXmlText(line)}</text>`)
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200">${text}</svg>`;
+}
+
 /** Splits a product name into at most two short lines so it fits the chest print. */
 export function productArtLines(name: string): string[] {
   const words = name.trim().toUpperCase().split(/\s+/).filter(Boolean);
@@ -196,7 +229,7 @@ export default function ProductArtwork({ product, className = "" }: { product: P
   const kind = productArtKind(product.productType, product.name);
   const base = productArtColor(product.slug, product.name);
   const edge = mixHex(base, "#000000", 0.3);
-  const ink = luminance(base) > 0.62 ? mixHex(base, "#000000", 0.82) : "#f8f7f2";
+  const ink = productArtInk(product.slug, product.name);
   const lines = productArtLines(product.name);
   const area = PRINT_AREA[kind];
   const longest = Math.max(...lines.map((line) => line.length), 1);

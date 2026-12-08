@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import ProductArtwork from "@/components/ProductArtwork";
+import ProductCard3D from "@/components/ProductCard3D";
 import type { Product } from "@/lib/types";
 import { useCurrency } from "@/lib/currency-context";
 import { useI18n } from "@/lib/i18n";
@@ -21,7 +21,7 @@ export default function ProductCard({ product, boxed = false, href }: { product:
           // eslint-disable-next-line @next/next/no-img-element
           <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
         ) : (
-          <ProductArtwork product={product} />
+          <ProductCard3D product={product} />
         )}
 
         {product.isNew && (
