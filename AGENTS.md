@@ -1037,6 +1037,28 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The static "4.9 / 126 reviews" figures stay the shop's imported demo numbers; the local list carries its
   own heading ("Your reviews · n · average"), so the two never pretend to be the same set.
 
+## Product card geometry (`components/ProductCard.tsx`)
+- The card is **content-sized**: the article is `flex min-h-0 w-full min-w-0 flex-col` and the picture box is
+  `relative block aspect-square w-full`. Do not put `h-full aspect-square` back on the article: with an
+  auto-height parent `h-full` resolves from the content and the ratio then drove the **width**, so on
+  `/mh-fashion` the card was 263 px wide inside a 231 px box and its price row hung past the card border.
+- The card's parent is only a border + padding shell (`rounded-xl border ... p-1.5 sm:p-2.5`). Never make that
+  shell `aspect-square overflow-hidden` — the square cut the price row off (products, new, popular, search,
+  wishlist all did before 2026-12-08). Every listing now renders the same card: square picture, name, price
+  box, Buy.
+- A wrapper that adds a row **under** the card (`/mh-fashion`'s star line) must be `flex flex-col`. A block
+  wrapper sized itself from the card's `h-full` and ignored the star row, so the star line painted outside the
+  card border. Verified at 1366x900 and 390x844: card inside its box on all six listing pages.
+- Tests: `tests/product-card-box.test.cjs`.
+
+## The footer is content-sized
+- `Footer` carries no `min-h`: the old `min-h-[862px] md:min-h-[349px]` padded the desktop footer out by 72 px
+  of empty page under the payment row (owner, 2026-12-08). It keeps `pt-6`, `pb-[calc(4.5rem+env(safe-area-inset-bottom))]`
+  for the fixed phone tab bar, and `md:pb-6`.
+- Consequence: the footer's height follows its copy (EN 301 / MY 313 at 1366; 785 / 847 at 390), so a language
+  switch moves the copyright bar by that much. The link lists keep `data-tight-line`, so the blocks themselves
+  do not grow. `tests/myanmar-typography.test.cjs` no longer pins the footer height.
+
 ## Home shelves fill a full row (`lib/product-shelves.ts`)
 - `fillShelf(primary, extra, limit)` keeps the shelf's own picks first and tops the row up from the next
   candidates, de-duplicated by id. The home page calls it twice — Popular from `getBestSellers`, New Arrivals

@@ -17,7 +17,7 @@ export default async function ProductsPage() {
       <AdSlotBanner slot="products-top" />
       {products.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-          {products.map((product) => <div key={product.id} data-product-card className="aspect-square overflow-hidden rounded-xl border border-border bg-bg-surface p-1.5 shadow-sm sm:p-2.5"><ProductCard product={product} /></div>)}
+          {products.map((product) => <div key={product.id} data-product-card className="rounded-xl border border-border bg-bg-surface p-1.5 shadow-sm sm:p-2.5"><ProductCard product={product} /></div>)}
         </div>
       ) : (
         <div className="rounded-xl border border-border bg-bg-surface p-10 text-center text-sm text-text-muted"><T k="products.catalogMissing" /></div>

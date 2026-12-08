@@ -45,7 +45,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         products.length ? (
           <section className="mt-5" data-search-results>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-search-group="products">
-              {products.map((product) => <div key={product.id} data-search-result className="aspect-square overflow-hidden rounded-xl border border-border bg-bg-surface p-1.5 shadow-sm sm:p-2.5"><ProductCard product={product} /></div>)}
+              {products.map((product) => <div key={product.id} data-search-result className="rounded-xl border border-border bg-bg-surface p-1.5 shadow-sm sm:p-2.5"><ProductCard product={product} /></div>)}
             </div>
           </section>
         ) : (

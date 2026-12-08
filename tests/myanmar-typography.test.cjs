@@ -127,7 +127,10 @@ test("a language switch never resizes a banner, tile or card", () => {
   // A one-line bar and a link list keep the Latin line box, so the footer never changes height.
   assert.match(css, /html\[lang="my"\] \[data-tight-line\],\nhtml\[lang="my"\] \[data-tight-line\] \* \{\n  line-height: 1\.5;/);
   assert.match(read("apps/web/src/components/CopyrightBar.tsx"), /<p data-tight-line className=\{`text-center text-\[9px\]/);
-  assert.match(read("apps/web/src/components/Footer.tsx"), /min-h-\[862px\] px-6 md:min-h-\[349px\]/);
+  // The footer is content-sized. Pinning min-h-[862px]/md:min-h-[349px] left a 72px band of empty page
+  // under the payment row (owner, 2026-12-08); its link lists still keep the Latin line box.
+  assert.equal(/min-h-\[862px\]/.test(read("apps/web/src/components/Footer.tsx")), false, "the footer grew an empty band again");
+  assert.match(read("apps/web/src/components/Footer.tsx"), /pb-\[calc\(4\.5rem\+env\(safe-area-inset-bottom\)\)\] md:pb-6/);
 
   // Cards take the taller (Burmese) measure, so both languages render them the same height.
   assert.match(read("apps/web/src/app/collections/page.tsx"), /min-h-\[172px\] w-\[160px\] shrink-0 sm:w-auto/);

@@ -3479,3 +3479,14 @@ swapped lists when the new list was empty. `fillShelf` (lib/product-shelves.ts) 
 other list and the full catalogue, own picks first and no duplicates. Both home shelves render five cards;
 verified on the home page at 1366x900 (New Arrivals: Chaos Theory, Lost in Space, X Marks, Dreaming, Shadow
 Hunter). Suite: 1136 tests, 1135 pass, 1 skipped.
+
+## 2026-12-08 — No empty bands, one card shape
+
+The footer pinned `min-h-[862px]` (phone) / `md:min-h-[349px]`, which left a 72 px band of empty page under the
+payment row on every screen; it is content-sized now. The product card carried `h-full aspect-square` on its
+article, so where the parent had no definite height the ratio drove the **width**: on `/mh-fashion` the card was
+263 px inside a 231 px box and its price row and star line painted outside the card border. The card is now
+content-sized with a square picture box, the six listing pages wrap it in a plain border shell instead of an
+`aspect-square overflow-hidden` one, and `/mh-fashion`'s wrapper is a flex column so its star row stays inside.
+Measured: no card overflows its box on `/mh-fashion`, `/products`, `/popular`, `/new`, `/wishlist` and `/search`
+at 1366x900 and 390x844; suite 1140 tests, 1139 pass, 1 skipped.
