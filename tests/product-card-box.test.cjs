@@ -40,6 +40,10 @@ test("the home page shows the other products as cards in the rows, not as a list
   assert.match(page, /<ProductStrip products=\{popular\} badges \/>/);
   assert.match(page, /<ProductStrip products=\{fresh\} badges \/>/);
 
+  // Below the two shelves each product kind gets its own card row (Phone Cover, Bag, ...).
+  assert.match(page, /const categoryRows = shelfRowsByType\(catalogue\);/);
+  assert.match(page, /data-category-shelf=\{type\}/);
+
   const shelves = read("apps/web/src/lib/product-shelves.ts");
   // The rows make room for another kind of product instead of repeating one kind.
   assert.match(shelves, /const candidate = ordered\.find\(\(product\) => typeOf\(product\) === type\);/);

@@ -3523,3 +3523,11 @@ The owner rejected the one-per-row "More Products" list for the second time and 
 instead: phone covers, bags, mugs and hoodies must appear as cards in the shelves, not as rows. The list, its
 component (`ProductRow`) and its copy are deleted; `/` presents products only through `ProductStrip`, and
 `fillShelf`'s type spread puts Skull Case, Tote Bag, Mug 01 and Hoodie X into the same row as the tees.
+
+### 2026-12-08 (later still) — a card row per product kind
+
+The rows below New Arrivals are now generated from the catalogue: `shelfRowsByType` makes one row per
+`productType` (Phone Cover, Bag, Cup, ...) in catalogue order, tees excluded because the two shelves lead with
+them. Each row is a `ProductStrip` with its own heading, icon and View All link (`/search?q=<type>`). Verified on
+a catalogue of tees + Phone Cover + Bag + Cup: four kind rows under the shelves, one card each in the stub, no
+horizontal overflow.

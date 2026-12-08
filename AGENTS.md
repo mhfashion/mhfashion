@@ -1051,6 +1051,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   wrappers: they give the card the definite height the square needs.
 - Tests: `tests/product-card-box.test.cjs`.
 
+## Home rows: two shelves, then one row per kind (`shelfRowsByType`)
+- The order on `/` is hero → categories → Popular Products → New Arrivals → **one card row per product kind**
+  (Phone Cover, Bag, Cup, ...) → promo cards → footer. Each kind row is `[data-category-shelf="<type>"]` with a
+  heading, a View All link to `/search?q=<type>` and a `ProductStrip` of that kind's products.
+- `shelfRowsByType(products)` groups the catalogue by `productType` in first-appearance order and drops the tee
+  kinds (T-Shirt, Kids T-Shirt, Tee) because the two shelves already lead with them. A kind with one product
+  shows one card — that is the catalogue, not a layout bug.
+- The heading icon follows the kind (`TypeIcon` in `app/page.tsx`: phone cover, bag, cup, else a box).
+
 ## The home page has no one-per-row list (owner, 2026-12-08)
 - A "More Products" list under the shelves was tried twice — first with the leftover tees, then with the non-tee
   products — and rejected both times: *"I have said many times it is not this layout."* The other products

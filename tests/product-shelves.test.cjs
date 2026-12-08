@@ -4,9 +4,26 @@ const path = require("node:path");
 const test = require("node:test");
 const { loadModule } = require("./helpers/load-ts-module.cjs");
 
-const { fillShelf } = loadModule("apps/web/src/lib/product-shelves.ts");
+const { fillShelf, shelfRowsByType } = loadModule("apps/web/src/lib/product-shelves.ts");
 
 const product = (id) => ({ id, name: id, slug: id });
+
+test("one row per product kind, tee kinds left to the two shelves", () => {
+  const rows = shelfRowsByType([
+    { id: "t1", name: "Tee", slug: "tee", productType: "T-Shirt" },
+    { id: "c1", name: "Case", slug: "case", productType: "Phone Cover" },
+    { id: "k1", name: "Kids", slug: "kids", productType: "Kids T-Shirt" },
+    { id: "b1", name: "Bag", slug: "bag", productType: "Bag" },
+    { id: "c2", name: "Case 2", slug: "case-2", productType: "Phone Cover" },
+  ]);
+  assert.deepEqual(rows.map((row) => row.type), ["Phone Cover", "Bag"], "catalogue order, tees dropped");
+  assert.deepEqual(rows[0].products.map((item) => item.id), ["c1", "c2"]);
+});
+
+test("a catalogue without other kinds produces no rows", () => {
+  assert.deepEqual(shelfRowsByType([{ id: "t1", name: "Tee", slug: "tee", productType: "T-Shirt" }]), []);
+  assert.deepEqual(shelfRowsByType([{ id: "x", name: "x", slug: "x" }]), [], "a product without a type has no row");
+});
 
 test("a short shelf is filled from the next candidates", () => {
   const shelf = fillShelf([product("new-1")], [product("old-1"), product("old-2"), product("old-3")]);

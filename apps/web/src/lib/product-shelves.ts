@@ -33,3 +33,20 @@ export function fillShelf(primary: Product[], extra: Product[], limit = 5): Prod
   }
   return shelf.slice(0, limit);
 }
+
+const isTeeType = (type: string) => /(?:^|[^a-z])(?:t-?shirts?|tees?)(?:$|[^a-z])/.test(type.toLowerCase());
+
+/**
+ * One row per product kind, in catalogue order. The tee kinds are left out: Popular Products and New Arrivals
+ * already lead with them, and the owner wants the rows below those to be the other categories — Phone Cover,
+ * Bag, Mug, Hoodie (2026-12-08).
+ */
+export function shelfRowsByType(products: Product[]): { type: string; products: Product[] }[] {
+  const rows = new Map<string, Product[]>();
+  for (const product of products) {
+    const type = (product.productType ?? "").trim();
+    if (!type || isTeeType(type)) continue;
+    rows.set(type, [...(rows.get(type) ?? []), product]);
+  }
+  return [...rows].map(([type, items]) => ({ type, products: items }));
+}
