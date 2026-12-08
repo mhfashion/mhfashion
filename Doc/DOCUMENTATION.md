@@ -3550,3 +3550,16 @@ compact popover and the phone drawer form) is the shop's only input. `/search?q=
 cards, keeps its `data-search-*` markers, gains an `sr-only` `<h1>` for the results view, and the idle copy now
 points at the header box. Verified in Chromium: `main input[type="search"]` = 0 on `/search?q=Phone Cover` and on
 `/collections?category=phone-covers`, one header field, one `<h1>`.
+
+### 2026-12-08 — the SVG mockup shows and edits the live design
+
+The 2D mockup only ever showed copies dropped onto it, so the design was invisible until you dragged it and a
+later canvas move never reached the mockup. The code written for the first attempt was removed at the owner's
+request and rebuilt: `EditorMockupPreview` takes a `live` view of the design (printed panel, artwork transform,
+canvas layers, transforms, selection) and paints it with the canvas's own `EditorArtworkLayers` inside
+`[data-editor-mockup-live-artwork]`. With the Move tool, `[data-editor-mockup-artwork-surface]` maps a press
+through the SVG screen matrix and back through the panel transform into artwork units, the canvas hit test
+picks the layer, and the drag writes the canvas transform — so the artwork tracks the pointer exactly and both
+surfaces always agree. Measured in Chromium at 1440x900: a 50 x 35 px mockup drag moved the artwork 50 x 35 px
+(canvas layer 512 units, 149.6 px) and a 40 px canvas drag moved the mockup 13.35 px; the card itself never
+moved. A press on empty mockup space still drags the card, and the design is never clipped to the print area.

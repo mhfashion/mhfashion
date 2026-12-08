@@ -4,7 +4,8 @@ import { Grid2X2, Hand, ImagePlus, Minus, Plus, RotateCcw, Trash2, X } from "luc
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
-import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, editorMockupFor, type MockupArtworkPlacement, type MockupPanelId } from "@/components/EditorMockupPreview";
+import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, editorMockupFor, type MockupArtworkPlacement, type MockupLiveArtwork, type MockupPanelId } from "@/components/EditorMockupPreview";
+import { mockupPrintAreaFor } from "@/lib/editor-mockups";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
 import { editorToolsBarClearance } from "@/lib/editor-viewport";
@@ -937,6 +938,26 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
     return unionCanvasBounds(bounds);
   }, [canvasLayerRotations, canvasLayerScales, canvasLayerTransforms, canvasLayerOrigins, layers]);
   const selectionBounds = useMemo(() => boundsForLayerIds(selectedLayerIds), [boundsForLayerIds, selectedLayerIds]);
+  // The SVG mockup mirrors the print canvas through the print-area panel that is actually printed,
+  // so the design shows there without a copy and the Move tool works on the same layers.
+  const mockupLivePanel = useMemo<MockupPanelId>(() => {
+    const panels = Object.keys(mockupConfig.panels) as MockupPanelId[];
+    return panels.find((panel) => mockupPrintAreaFor(mockupConfig, panel)?.side === "front") ?? panels[0] ?? "front-body";
+  }, [mockupConfig]);
+  const mockupLiveArtwork = useMemo<MockupLiveArtwork>(() => {
+    const area = mockupPrintAreaFor(mockupConfig, mockupLivePanel);
+    return {
+      panel: mockupLivePanel,
+      artwork: area?.artwork ?? mockupConfig.panels[mockupLivePanel]?.artwork ?? MOCKUP_PANEL_ARTWORK_TRANSFORMS[mockupLivePanel],
+      // A copy dropped onto the mockup is painted as a placement, so the mirror skips it.
+      layers: layers.filter((layer) => !mockupArtworkPlacements.some((placement) => placement.layerId === layer.id)),
+      offsets: canvasLayerTransforms,
+      scales: canvasLayerScales,
+      origins: canvasLayerOrigins,
+      rotations: canvasLayerRotations,
+      selection: activeTool === "move" ? selectionBounds : null,
+    };
+  }, [mockupLivePanel, mockupConfig, layers, mockupArtworkPlacements, canvasLayerTransforms, canvasLayerScales, canvasLayerOrigins, canvasLayerRotations, activeTool, selectionBounds]);
   // Hovering something already selected adds nothing, so the dashed box only appears for a layer
   // the user is not editing.
   const hoveredBounds = useMemo(() => (
@@ -1097,6 +1118,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
   const pinchStartRef = useRef<PinchFrame | null>(null);
   const activeNodeDragRef = useRef<ActiveNodeDrag | null>(null);
   const placementDragRef = useRef<PlacementDrag | null>(null);
+  const mockupLiveDragRef = useRef<{ pointerId: number; start: Point; origin: Record<string, Point> } | null>(null);
   const nextMockupPlacementIdRef = useRef(1);
   const activeArtworkStrokeRef = useRef<ActiveArtworkStroke | null>(null);
   const activeShapeDragRef = useRef<ActiveShapeDrag | null>(null);
@@ -2046,6 +2068,64 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
       moved: false,
     };
     setSelectedMockupPlacementId(placementId);
+  }
+
+  /**
+   * The Move tool's press on the mockup. The pointer is mapped through the panel transform into
+   * artwork units, the canvas hit test picks the layer, and the drag writes the canvas transform —
+   * one source of truth, so the artwork tracks the pointer exactly. A press that hits no layer is
+   * left alone, so empty space still drags the mockup card.
+   */
+  function mockupLivePointAt(event: ReactPointerEvent<Element>): Point | null {
+    const target = event.currentTarget as SVGElement;
+    const svg = target.ownerSVGElement;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    const artwork = mockupLiveArtwork.artwork;
+    return { x: (local.x - artwork.x) / (artwork.scaleX || 1), y: (local.y - artwork.y) / (artwork.scaleY || 1) };
+  }
+
+  function startMockupLiveDrag(event: ReactPointerEvent<SVGElement>) {
+    if (activeTool !== "move" || event.button !== 0 || !event.isPrimary) return;
+    const point = mockupLivePointAt(event);
+    if (!point) return;
+    const hitId = hitTestLayerAt(point);
+    if (!hitId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const ids = selectedLayerIds.includes(hitId) ? resolveLinkedLayerIds(selectedLayerIds) : [hitId];
+    if (!selectedLayerIds.includes(hitId)) selectLayer(hitId, "artwork");
+    mockupLiveDragRef.current = {
+      pointerId: event.pointerId,
+      start: point,
+      origin: Object.fromEntries(ids.map((id) => [id, canvasLayerTransforms[id] ?? { x: 0, y: 0 }])),
+    };
+  }
+
+  function moveMockupLiveDrag(event: ReactPointerEvent<SVGElement>) {
+    const drag = mockupLiveDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const point = mockupLivePointAt(event);
+    if (!point) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const clamp = (value: number) => Math.max(-CANVAS_LAYER_TRAVEL_LIMIT, Math.min(CANVAS_LAYER_TRAVEL_LIMIT, value));
+    const dx = point.x - drag.start.x;
+    const dy = point.y - drag.start.y;
+    setCanvasLayerTransforms((current) => ({
+      ...current,
+      ...Object.fromEntries(Object.entries(drag.origin).map(([id, origin]) => [id, { x: clamp(origin.x + dx), y: clamp(origin.y + dy) }])),
+    }));
+  }
+
+  function endMockupLiveDrag(event: ReactPointerEvent<SVGElement>) {
+    if (mockupLiveDragRef.current?.pointerId !== event.pointerId) return;
+    mockupLiveDragRef.current = null;
   }
 
   function moveMockupPlacement(event: ReactPointerEvent<SVGElement>) {
@@ -3707,6 +3787,11 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                   placements={mockupArtworkPlacements}
                   showGrid={showGrid}
                   selectedPlacementId={selectedMockupPlacementId}
+                  live={mockupLiveArtwork}
+                  livePick={activeTool === "move"}
+                  onLivePointerDown={startMockupLiveDrag}
+                  onLivePointerMove={moveMockupLiveDrag}
+                  onLivePointerUp={endMockupLiveDrag}
                   onPlacementPointerDown={startMockupPlacementMove}
                   onPlacementPointerMove={moveMockupPlacement}
                   onPlacementPointerUp={endMockupPlacementMove}

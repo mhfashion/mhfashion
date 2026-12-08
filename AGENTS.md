@@ -175,6 +175,27 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Never use the T-shirt 3D model as a generic missing-image fallback. If a non-T-shirt has no available photo, render the neutral unavailable state instead.
 - Tests: `tests/product-mockup.test.cjs`.
 
+## Move tool on the SVG mockup (`MockupLiveArtwork`)
+- The 2D mockup draws the **live design**. `EditorCanvas` builds `mockupLiveArtwork` (the printed panel, its
+  artwork transform, the canvas layers and the same `canvasLayerTransforms`/`Scales`/`Origins`/`Rotations`,
+  plus the selection bounds) and `MockupSvgSurface` paints it with `EditorArtworkLayers` inside
+  `[data-editor-mockup-live-artwork]`. One transform source, so a canvas move shows on the mockup at once.
+- The panel is the one that is printed: the first whose `mockupPrintAreaFor(...)?.side === "front"`.
+- The Move tool picks on `[data-editor-mockup-artwork-surface]` (the print-area path, rendered only while
+  `activeTool === "move"`). `mockupLivePointAt` maps the pointer with the SVG's own
+  `getScreenCTM().inverse()` and then undoes the panel artwork transform (`(local - artwork.x) / scaleX`), so
+  no offset can creep in; the **canvas** `hitTestLayerAt` picks the layer.
+- The drag writes `setCanvasLayerTransforms` (clamped to `CANVAS_LAYER_TRAVEL_LIMIT`), never a mockup-only
+  value. A press that hits no layer returns early, so empty space still drags the mockup card
+  (`startNodeDrag("Mockup")`).
+- Verified in Chromium at 1440x900: a 50 x 35 px drag on the mockup moved its artwork exactly 50 x 35 px and
+  moved the canvas layer by the same 512 artwork units (149.6 px); dragging the canvas stroke 40 px moved the
+  mockup by 13.35 px (the same units at the smaller scale). The card never moved.
+- **Do not clip the live design**: `tests/glb-mockup.test.cjs` asserts `MockupSvgSurface` has no `clipPath`
+  (a placement past the print area stays visible, and the mirror follows the same rule).
+- A layer already dropped as a placement is skipped by the mirror, so the copy is never painted twice.
+- Tests: `tests/editor-mockup-live-artwork.test.cjs`.
+
 ## Editor 3D mockup (`components/EditorMockupPreview.tsx`, `lib/glb-panel-mapping.ts`, `lib/editor-mockups.ts`)
 - **The 3D Mockup is the SVG Mockup's paths in three dimensions.** `lib/editor-mockups.ts` holds one `EditorMockupDefinition` per product: the SVG source, the panel paths, the artwork transforms and the panel bounds. The T-shirt definition carries the authored GLB (`modelUrl`), which already assembles its four panels. A product without a GLB — the phone cover — has no `modelUrl`, so `SvgPathGarmentSurface` extrudes the product's own `back-body` path with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on its panel's face. Do not special-case a product by name in the component; add a definition instead.
 - `EditorProduct` drives both cards. `EditorCanvas` passes `product` to every `EditorMockupPreview`, and `editorMockupFor(product)` selects the panels for the SVG surface, the placement hit test and the 3D model. Product = Phone shows `public/editor/mockups/2d/phone-cover.svg` (front and back panels), never the T-shirt. A product switch filters out placements whose panel the new product does not have (the T-shirt sleeves cannot live on a phone cover).
