@@ -81,7 +81,12 @@ test("the card shows the artwork when the catalogue has no photo", () => {
   // The card picture is the 3D garment; the flat artwork is what shows until the snapshot lands.
   const three = read("apps/web/src/components/ProductCard3D.tsx");
   assert.match(three, /<ProductArtwork product=\{product\} \/>/);
-  assert.match(three, /data-product-card-3d=\{image \? "snapshot" : rendering \? "rendering" : "artwork"\}/);
+  assert.match(three, /data-product-card-3d=\{image \? "snapshot" : phase === "failed" \? "artwork" : phase === "rendering" \? "rendering" : "loading"\}/);
+  // The flat artwork is the fallback, never the first paint: nothing that later turns into a
+  // different picture is shown while the first frame renders.
+  const branches = three.slice(three.indexOf("data-product-card-3d"), three.indexOf("{phase === \"rendering\" ? ("));
+  assert.ok(branches.indexOf('phase === "failed" ? (') < branches.indexOf("<ProductArtwork"), "the artwork is no longer the fallback branch");
+  assert.match(branches, /style=\{\{ background: CARD_BACKDROP \}\}/);
 
   const component = read("apps/web/src/components/ProductArtwork.tsx");
   // A role=img with a name keeps the card link named for a screen reader.
@@ -111,6 +116,11 @@ test("the card renders the 3D garment once, then keeps the picture as a PNG", ()
   // The cache key carries the design file, so replacing the artwork re-renders that card only.
   assert.match(three, /const key = `\$\{product\.id\}\|\$\{product\.designSvgUrl \?\? ""\}`/);
   assert.match(three, /const SNAPSHOT_LIMIT = 60;/);
+  // The picture survives a reload, so a returning visitor sees the 3D on the first paint.
+  assert.match(three, /const STORAGE_KEY = "mh-fashion-card-3d-v1";/);
+  assert.match(three, /persistCard\(key, url\)/);
+  assert.match(three, /const cached = snapshots\.get\(key\) \?\? storedList\(\)\.find\(\(item\) => item\.key === key\)\?\.image/);
+  assert.match(three, /small\.toDataURL\("image\/jpeg", 0\.86\)/);
   // A model that never loads leaves the flat artwork and must not hold a slot.
   assert.match(three, /\}, 12000\);/);
   assert.match(three, /failed\.add\(key\)/);

@@ -3430,3 +3430,17 @@ larger than the same product on the home page. It now renders `ProductStrip`, th
 Verified in headless Chromium: 1440x900 shows five columns of 266 px square cards (the home shelf measures
 263 px with its own padding), two rows, and 390x844 shows two columns of 181 px cards with no overflow.
 Suite: 1123 tests, 1122 pass, 1 skipped.
+
+## 2026-12-08 — Product cards never show a picture they then replace
+
+The card painted the flat illustration first and swapped it for the 3D render a second later. The owner saw
+that as "the wrong look, then the right one" and asked for the real picture from the first paint.
+
+- While the first frame renders the box now shows the render's own backdrop, not the flat artwork. The flat
+  artwork remains only as the failure branch (no WebGL, model error, 12 s timeout).
+- Every finished snapshot is stored in `localStorage` under `mh-fashion-card-3d-v1` as a 560 px JPEG
+  (q0.86, ~13 KB, forty entries), and read on mount, so a reload paints the 3D immediately.
+
+Verified in headless Chromium: a first visit shows `loading` with no flat artwork in the DOM and reaches
+`snapshot` on all ten cards; a reload is `snapshot` on all ten within 1.2 s; five unique pictures stored at
+13 KB each. Suite: 1123 tests, 1122 pass, 1 skipped.

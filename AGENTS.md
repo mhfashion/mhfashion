@@ -980,9 +980,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   long grid only renders what is near the viewport, a 12 s timeout and `failed` set so a model that never
   loads leaves the flat artwork and releases its slot, and a 60-entry snapshot cache keyed
   `product.id|designSvgUrl` (a changed design re-renders that card only).
-- `data-product-card-3d` is `artwork` | `rendering` | `snapshot`, which is what a probe reads. The flat
-  `ProductArtwork` stays underneath until the snapshot lands, so a browser without WebGL (or with it
-  disabled) shows the old card instead of an empty box.
+- `data-product-card-3d` is `loading` | `rendering` | `snapshot` | `artwork`, which is what a probe reads.
+  **The flat `ProductArtwork` is only the failure branch** (no WebGL, model error, 12 s timeout): while the
+  first frame is on its way the box paints the render's own backdrop (`CARD_BACKDROP` #f7f8fa). Showing the
+  flat art first and swapping it for the 3D read as "the wrong picture, then the right one", which the owner
+  rejected.
+- The picture is **kept between visits** in `mh-fashion-card-3d-v1` (560 px JPEG q0.86, ~13 KB each, 40
+  entries, oldest dropped first), so a reload paints the 3D on the first frame. The storage is read in a
+  mount effect (not a state initialiser) or the server HTML and the hydration disagree; a read that throws,
+  a full quota and a broken entry all fall back to rendering again.
 - `productCardDesignSvg` and `productArtInk` live in `ProductArtwork.tsx`: the name print is sized to span
   the artwork width (`700 / (0.62 * longest)`, capped 220) because the decal maps 1000 x 1200 onto the
   chest, where the flat card's 7-21px type would be invisible.

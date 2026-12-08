@@ -7,7 +7,7 @@ import type { Product } from "@/lib/types";
 
 // The card picture is the 3D garment with the product's design on it, not a flat drawing. Rendering
 // a live WebGL scene per card would blow the browser's context limit on a grid of forty, so each card
-// borrows the renderer for one frame, keeps the canvas as a PNG and gives the context back.
+// borrows the renderer for one frame, keeps the canvas as an image and gives the context back.
 const Product3DMockup = dynamic(
   () => import("@/components/EditorMockupPreview").then((module) => module.Product3DMockup),
   { ssr: false },
@@ -19,11 +19,57 @@ const MAX_CONCURRENT = 2;
 // on a retina screen without letting the box's own size decide the picture.
 const RENDER_WIDTH = 680;
 const RENDER_HEIGHT = 400;
+// What the card keeps between visits: a downscaled copy is ~15 KB, so forty of them fit in storage.
+const STORAGE_KEY = "mh-fashion-card-3d-v1";
+const STORAGE_LIMIT = 40;
+const STORE_WIDTH = 560;
+const CARD_BACKDROP = "#f7f8fa";
 
 const snapshots = new Map<string, string>();
 const failed = new Set<string>();
 let active = 0;
 const waiting: (() => void)[] = [];
+
+type StoredCard = { key: string; image: string };
+
+function readStoredCards(): StoredCard[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { items?: unknown };
+    if (!Array.isArray(parsed.items)) return [];
+    return parsed.items.filter((item): item is StoredCard => {
+      const entry = item as StoredCard | null;
+      return typeof entry?.key === "string" && typeof entry?.image === "string" && entry.image.startsWith("data:image/");
+    });
+  } catch {
+    return [];
+  }
+}
+
+let storedCards: StoredCard[] | null = null;
+
+function storedList(): StoredCard[] {
+  if (!storedCards) storedCards = readStoredCards();
+  return storedCards;
+}
+
+function writeStoredCards(items: StoredCard[]): boolean {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, items }));
+    storedCards = items;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A returning visitor sees the same picture on the first paint, so the card never changes shape on them. */
+function persistCard(key: string, image: string) {
+  const items = [{ key, image }, ...storedList().filter((item) => item.key !== key)];
+  // A full storage drops the older half rather than losing the picture on screen.
+  if (!writeStoredCards(items.slice(0, STORAGE_LIMIT))) writeStoredCards(items.slice(0, Math.floor(STORAGE_LIMIT / 2)));
+}
 
 function takeSlot(): Promise<void> {
   if (active < MAX_CONCURRENT) {
@@ -60,10 +106,25 @@ function remember(key: string, url: string) {
   }
 }
 
+/** The rendered frame at card size: the picture is shown at ~266 px, so 560 is already retina. */
+function cardImage(canvas: HTMLCanvasElement): string {
+  try {
+    const small = document.createElement("canvas");
+    small.width = STORE_WIDTH;
+    small.height = Math.max(1, Math.round((canvas.height / canvas.width) * STORE_WIDTH));
+    const context = small.getContext("2d");
+    if (!context) return canvas.toDataURL("image/png");
+    context.drawImage(canvas, 0, 0, small.width, small.height);
+    return small.toDataURL("image/jpeg", 0.86);
+  } catch {
+    return "";
+  }
+}
+
 export default function ProductCard3D({ product }: { product: Product }) {
   const key = `${product.id}|${product.designSvgUrl ?? ""}`;
-  const [image, setImage] = useState<string | null>(() => snapshots.get(key) ?? null);
-  const [rendering, setRendering] = useState(false);
+  const [image, setImage] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"idle" | "rendering" | "failed">("idle");
   const boxRef = useRef<HTMLSpanElement | null>(null);
   const startedRef = useRef(false);
   const slotRef = useRef(false);
@@ -81,7 +142,18 @@ export default function ProductCard3D({ product }: { product: Product }) {
   }, []);
 
   useEffect(() => {
-    if (image || startedRef.current || failed.has(key)) return;
+    if (startedRef.current) return;
+    const cached = snapshots.get(key) ?? storedList().find((item) => item.key === key)?.image;
+    if (cached) {
+      remember(key, cached);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setImage(cached);
+      return;
+    }
+    if (failed.has(key)) {
+      setPhase("failed");
+      return;
+    }
     const node = boxRef.current;
     if (!node) return;
     let cancelled = false;
@@ -91,6 +163,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
       startedRef.current = true;
       if (!webglAvailable()) {
         failed.add(key);
+        setPhase("failed");
         return;
       }
       await takeSlot();
@@ -99,7 +172,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
         return;
       }
       slotRef.current = true;
-      setRendering(true);
+      setPhase("rendering");
     };
 
     if (typeof IntersectionObserver === "undefined") {
@@ -122,24 +195,24 @@ export default function ProductCard3D({ product }: { product: Product }) {
       cancelled = true;
       observer.disconnect();
     };
-  }, [image, key]);
+  }, [key]);
 
-  // A model that never loads leaves the flat artwork in place; the slot must not stay taken.
+  // A model that never loads falls back to the flat artwork; the slot must not stay taken.
   useEffect(() => {
-    if (!rendering) return;
+    if (phase !== "rendering") return;
     const timer = window.setTimeout(() => {
       failed.add(key);
-      setRendering(false);
+      setPhase("failed");
       if (slotRef.current) {
         slotRef.current = false;
         releaseSlot();
       }
     }, 12000);
     return () => window.clearTimeout(timer);
-  }, [rendering, key]);
+  }, [phase, key]);
 
   function finish() {
-    setRendering(false);
+    setPhase((current) => (current === "failed" ? current : "idle"));
     if (slotRef.current) {
       slotRef.current = false;
       releaseSlot();
@@ -147,37 +220,36 @@ export default function ProductCard3D({ product }: { product: Product }) {
   }
 
   function handleReady(canvas: HTMLCanvasElement) {
-    let url = "";
-    try {
-      url = canvas.toDataURL("image/png");
-    } catch {
-      url = "";
-    }
+    const url = cardImage(canvas);
     if (url) {
       remember(key, url);
+      persistCard(key, url);
       setImage(url);
     } else {
       failed.add(key);
+      setPhase("failed");
     }
     finish();
   }
 
-
   return (
     <span
       ref={boxRef}
-      data-product-card-3d={image ? "snapshot" : rendering ? "rendering" : "artwork"}
+      data-product-card-3d={image ? "snapshot" : phase === "failed" ? "artwork" : phase === "rendering" ? "rendering" : "loading"}
       className="relative block h-full w-full"
     >
       {image ? (
+        // The render is landscape and the card box is too, so the garment is fitted rather than cropped.
         // eslint-disable-next-line @next/next/no-img-element
-        // The render is square and the card box is landscape, so the garment is fitted rather than
-        // cropped; the scene's own backdrop matches the card surface.
-        <img src={image} alt={product.name} className="h-full w-full object-contain" style={{ background: "#f7f8fa" }} />
-      ) : (
+        <img src={image} alt={product.name} className="h-full w-full object-contain" style={{ background: CARD_BACKDROP }} />
+      ) : phase === "failed" ? (
         <ProductArtwork product={product} />
+      ) : (
+        // While the first frame is on its way the box keeps the render's own backdrop, so nothing is
+        // painted that later turns into a different picture.
+        <span className="block h-full w-full" style={{ background: CARD_BACKDROP }} aria-hidden="true" />
       )}
-      {rendering ? (
+      {phase === "rendering" ? (
         <span
           className="pointer-events-none absolute left-0 top-0 opacity-0"
           aria-hidden="true"
