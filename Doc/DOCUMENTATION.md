@@ -3444,3 +3444,18 @@ that as "the wrong look, then the right one" and asked for the real picture from
 Verified in headless Chromium: a first visit shows `loading` with no flat artwork in the DOM and reaches
 `snapshot` on all ten cards; a reload is `snapshot` on all ten within 1.2 s; five unique pictures stored at
 13 KB each. Suite: 1123 tests, 1122 pass, 1 skipped.
+
+## 2026-12-08 — A place to give a rating, and the zoom pill out of the way
+
+The product page showed "4.9 · Based on 126 reviews" with no way for a shopper to add one. The rating panel
+now carries a **Write a review** button that opens the Reviews tab and focuses the star picker, and that tab
+holds a real form: 1-5 stars (`aria-pressed`), an optional name and comment, a `role="alert"` when no star is
+chosen and a `role="status"` thank-you. Reviews are kept on the device (`mh-fashion-product-reviews-v1`,
+twenty per product, newest first) because the shop has no review service yet, and the lead copy says so.
+
+The 3D media box's Zoom pill moved from the top-right corner to the bottom-right, where nothing else sits
+(the rotate icon is bottom-centre).
+
+Verified in headless Chromium: pressing Write a review moves the focus to star 1, a 4-star review with a name
+and comment is stored and listed ("Your reviews · 1 · 4 ★"), and the pill sits 9 px from the bottom-right
+corner at 1440x900 and 390x844 with no overlap on the rotate icon. Suite: 1123 tests, 1122 pass, 1 skipped.

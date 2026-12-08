@@ -454,6 +454,8 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - One tile per colour, `data-product-thumb="<Colour>"`. A tile shows that colour's mockup photo when the bucket has one and its swatch (`data-thumb-swatch`) otherwise, so the rail never collapses to nothing. Clicking a tile selects the colour (`onSelectColour`), which also updates price and the swatch row — it is not a separate "gallery" state. The rail renders for the 3D T-shirt as well (it used to be hidden there), so the colour photos sit beside the 3D garment; the 3D viewer fills the remaining box and must stay inside it.
 - **The rail is the product's close-ups and the media box follows it** (owner, 2026-12-08). The 3D garment is the default view; picking a rail tile also sets `show3d = false`, so that colour's R2 photo takes the media box, and the round rotate button (`data-product-3d-switch`, the same `ProductRotation3DIcon` glyph, `marker={false}` so it does not read as the drag handle) brings the garment back. `show3dView = useProduct3DMockup && (show3d || !src)` means a look with no photo keeps the 3D view instead of an empty box, and `candidates` is `[]` while `show3d` is on, so a T-shirt requests no look photos until a tile is picked. The enlarged lightbox renders the same `show3dView` branch, so it shows the photo the customer is looking at.
 - The `NEW` badge sits top-**right** (`right-3`); at `left-3` it landed on the thumbnail rail.
+- The 3D branch's **Zoom** pill is `bottom-2 right-2`, not top-right: at the top it sat over the box edge and
+  the garment's shoulder, and the bottom-centre already holds the rotate icon, so the corner is free.
 - Tiles must not fall back to the `default` look: `mockupCandidates(..., { includeDefault: false })` keeps every colour from showing the same generic photo. The main image keeps the full chain plus the catalog image.
 - Zoom: hovering with a mouse scales the zoom layer to `ZOOM_SCALE` (2.4) around the pointer (`data-product-zoom-layer`, transform-origin in %); leaving resets it. A click or a touch tap opens the lightbox (`data-product-lightbox`, `role="dialog"`), closed by the X, the backdrop or Escape. The design overlay lives inside the same transformed layer, so it zooms with the shirt.
 - When nothing resolves (no catalog image, no R2 mockup — the current production state for most products) the box shows the selected colour's swatch and "Mockup photo coming soon" instead of an empty rectangle.
@@ -1009,6 +1011,19 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - A draft layer is validated by `designLayersHaveArtwork` before serialising, and the serialisation waits one
   `requestAnimationFrame` so the hidden SVG has committed. A shape path needs both `d` and `points`: `points`
   is what the sanitiser checks, `d` is what paints, so a hand-written draft with only `points` renders nothing.
+
+## Product ratings (`components/ProductReviews.tsx`, `lib/product-reviews.ts`)
+- The rating box shows a score, so the page must offer a way to give one: the panel's **Write a review**
+  button (`data-review-write`) opens the Reviews tab and focuses the first star (`focusSignal`, bumped on
+  every press). A star is `data-review-star="1..5"` with `aria-pressed`; the form is `data-review-form`,
+  the fields `data-review-name` / `data-review-comment`, and the answer is `[role="status"]`
+  (`data-review-notice`) or `[role="alert"]` (`data-review-problem`) when no star is chosen.
+- Reviews are **device-local** (`mh-fashion-product-reviews-v1`, twenty per product, newest first) because
+  the shop has no review service. The lead sentence says so — do not turn it back into "reviews will appear
+  here", and do not invent a server. A rating outside 1-5, a missing id or a missing date is dropped by
+  `normalizeProductReviews`, and a storage that throws still returns the review for this visit.
+- The static "4.9 / 126 reviews" figures stay the shop's imported demo numbers; the local list carries its
+  own heading ("Your reviews · n · average"), so the two never pretend to be the same set.
 
 ## Product shelves and the Nyein brand
 - `components/ProductStrip.tsx` is the only shelf: the home page, `/nyein` **and the product page's Related

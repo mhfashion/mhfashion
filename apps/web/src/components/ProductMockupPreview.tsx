@@ -290,7 +290,7 @@ export default function ProductMockupPreview({
                 aria-label="Zoom product image"
                 data-product-zoom
                 onClick={() => setLightbox(true)}
-                className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[9px] font-bold text-white shadow-sm"
+                className="absolute bottom-2 right-2 z-20 flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[9px] font-bold text-white shadow-sm"
               >
                 <Maximize2 size={10} /> Zoom
               </button>
