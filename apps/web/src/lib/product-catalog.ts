@@ -781,3 +781,68 @@ export async function publishProductConfiguration(
   const row = (data ?? {}) as Row;
   return { ok: true, data: { version: Number(row.version ?? 0) } };
 }
+
+export type VariantStockRow = {
+  id: string;
+  stockQuantity: number;
+  tracking: boolean;
+  threshold: number | null;
+};
+
+/**
+ * The stock level per variant. The columns arrive with `SQL/0017`; a database without it answers
+ * `stock-not-installed` so the screen can say so instead of showing every variant as empty.
+ */
+export async function listVariantStock(productId: string): Promise<CatalogResult<VariantStockRow[]>> {
+  const client = serverClient();
+  if (!client) return { ok: false, issues: [], error: "not-configured" };
+  const { data, error } = await client
+    .from("product_variants")
+    .select("id, stock_quantity, stock_tracking, low_stock_threshold")
+    .eq("product_id", productId);
+  if (error) {
+    return { ok: false, issues: [], error: error.code === "42703" ? "stock-not-installed" : error.message };
+  }
+  return {
+    ok: true,
+    data: ((data ?? []) as Row[]).map((row) => ({
+      id: String(row.id),
+      stockQuantity: Number(row.stock_quantity ?? 0),
+      tracking: row.stock_tracking !== false,
+      threshold: row.low_stock_threshold === null || row.low_stock_threshold === undefined
+        ? null
+        : Number(row.low_stock_threshold),
+    })),
+  };
+}
+
+const STOCK_REASONS = ["restock", "sale", "return", "adjustment", "cancellation", "correction"] as const;
+
+export async function adjustVariantStock(
+  variantId: string,
+  delta: number,
+  reason: string,
+  note: string | null,
+  actor: string,
+): Promise<CatalogResult<{ stockQuantity: number }>> {
+  if (!Number.isInteger(delta) || delta === 0) {
+    return { ok: false, issues: [{ field: "delta", message: "The stock change must be a whole number other than zero." }] };
+  }
+  if (!STOCK_REASONS.includes(reason as (typeof STOCK_REASONS)[number])) {
+    return { ok: false, issues: [{ field: "reason", message: "Choose why the stock changed." }] };
+  }
+  const client = serverClient();
+  if (!client) return { ok: false, issues: [], error: "not-configured" };
+  const { data, error } = await client.rpc("adjust_variant_stock", {
+    p_variant_id: variantId,
+    p_delta: delta,
+    p_reason: reason,
+    p_note: note,
+    p_actor: actor,
+  });
+  if (error) {
+    return { ok: false, issues: [], error: error.code === "42883" ? "stock-not-installed" : error.message };
+  }
+  const row = Array.isArray(data) ? ((data[0] ?? {}) as Row) : ((data ?? {}) as Row);
+  return { ok: true, data: { stockQuantity: Number(row.stock_quantity ?? 0) } };
+}

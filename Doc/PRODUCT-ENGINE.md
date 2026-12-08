@@ -327,3 +327,19 @@ Both actions are `POST /api/admin/product-config` with `action: "generate" | "pu
 
 Still open: inventory (the engine has `inventory_movements` but `product_variants` has no stock column yet, so
 stock needs a decision on where the level lives) and the checkout's server-side re-validation.
+
+## 16. Phase 5 — stock, and the checkout's re-check
+
+**Stock.** `SQL/0017_variant_stock.sql` puts the level on the variant (`stock_quantity`, `stock_tracking`,
+`low_stock_threshold`), adds `adjust_variant_stock(variant, delta, reason, note, actor)` — which locks the
+row, clamps at zero and writes the `inventory_movements` row in the same transaction — and
+`variant_stock_state(variant)` for the storefront's sold-out read. The configuration screen shows a Stock
+card per variant with the level, a signed change and the reason; until `0017` is run the card says so
+(`stock-not-installed`) instead of showing every variant as empty.
+
+**Checkout.** The cart is a browser snapshot, so `POST /api/catalog/variant` re-reads
+`product_variant_prices(product_id)` and answers, per line, whether the combination is still offered, what
+it costs now, and whether the cart's price has moved. `CheckoutClient.submit()` asks before it calls
+`placeOrder` and refuses the order with one sentence per offending line. Only catalogue UUIDs are checked
+(demo products are not in Supabase), and a deployment without a catalogue answers `configured: false` so the
+checkout skips the check rather than claiming a pass it did not perform.

@@ -5,8 +5,10 @@ import { Check, Layers, Loader2, Save, ShieldCheck, SlidersHorizontal, TriangleA
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminBadge, AdminButton, AdminCard, AdminCardHeader, AdminEmpty, AdminField, AdminSelect } from "@/components/admin/AdminUi";
 import {
-  generateVariants, loadAdminProducts, loadProductConfig, publishConfiguration, saveAssignments, saveRule,
-  type ApiAssignment, type ApiAttribute, type ApiProductSummary, type ApiRule, type ApiVariant, type CatalogIssue,
+  adjustStock, generateVariants, loadAdminProducts, loadProductConfig, publishConfiguration,
+  saveAssignments, saveRule,
+  type ApiAssignment, type ApiAttribute, type ApiProductSummary, type ApiRule, type ApiStock,
+  type ApiVariant, type CatalogIssue,
 } from "@/lib/catalog-client";
 
 /**
@@ -49,6 +51,9 @@ export default function AdminProductConfig() {
   const [assignments, setAssignments] = useState<AssignmentDraft[]>([]);
   const [rules, setRules] = useState<ApiRule[]>([]);
   const [variants, setVariants] = useState<ApiVariant[]>([]);
+  const [stock, setStock] = useState<ApiStock[]>([]);
+  const [stockError, setStockError] = useState<string | null>(null);
+  const [stockDrafts, setStockDrafts] = useState<Record<string, { delta: string; reason: string }>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -78,6 +83,8 @@ export default function AdminProductConfig() {
     setAssignments(draftFromLibrary(result.data.library, result.data.assignments));
     setRules(result.data.rules);
     setVariants(result.data.variants);
+    setStock(result.data.stock);
+    setStockError(result.data.stockError);
     setParent("");
     setChild("");
     setAllowed({});
@@ -123,6 +130,26 @@ export default function AdminProductConfig() {
     }
     setIssues([]);
     setNotice(`${result.data.applied} attributes saved. The product page shows them in this order.`);
+    await loadConfig(productId);
+  }
+
+  async function applyStock(variant: ApiVariant) {
+    const draft = stockDrafts[variant.id] ?? { delta: "", reason: "restock" };
+    const delta = Number(draft.delta);
+    if (!Number.isInteger(delta) || delta === 0) {
+      setIssues([{ field: "stock", message: "Type a whole number of pieces to add or remove (10 or -3)." }]);
+      return;
+    }
+    setSaving(true);
+    const result = await adjustStock(variant.id, delta, draft.reason);
+    setSaving(false);
+    if (!result.ok) {
+      setIssues(result.issues.length ? result.issues : [{ field: "stock", message: result.message }]);
+      return;
+    }
+    setIssues([]);
+    setStockDrafts((current) => ({ ...current, [variant.id]: { delta: "", reason: draft.reason } }));
+    setNotice(`Stock is now ${result.data.stockQuantity} for ${Object.values(variant.options).join(" / ") || variant.signature}.`);
     await loadConfig(productId);
   }
 
@@ -445,6 +472,87 @@ export default function AdminProductConfig() {
                           <td className="py-2 pr-3">{variant.availability}</td>
                         </tr>
                       ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </AdminCard>
+
+            <AdminCard>
+              <AdminCardHeader
+                title="Stock"
+                description="The level lives on the variant; every change writes an inventory movement, so the history explains the number."
+              />
+              {stockError === "stock-not-installed" ? (
+                <p role="status" data-config-stock-missing className="rounded-lg border border-[#f0e0bd] bg-[#fdf8ec] px-3 py-2 text-[11px] text-[#7a5a13]">
+                  Stock needs `SQL/0017_variant_stock.sql`. Run it in the Supabase SQL Editor, then reload this screen.
+                </p>
+              ) : stockError ? (
+                <p role="alert" className="rounded-lg border border-[#f2c9c9] bg-[#fff5f5] px-3 py-2 text-[11px] text-[#a63a3a]">{stockError}</p>
+              ) : variants.length === 0 ? (
+                <AdminEmpty title="Nothing to stock yet" description="Generate the variants first; each one gets its own level." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-[11px]">
+                    <thead className="text-[10px] uppercase tracking-wide text-[#7b8794]">
+                      <tr>
+                        <th className="py-2 pr-3">Combination</th>
+                        <th className="py-2 pr-3">On hand</th>
+                        <th className="py-2 pr-3">Change</th>
+                        <th className="py-2 pr-3">Reason</th>
+                        <th className="py-2 text-right">Apply</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {variants.map((variant) => {
+                        const level = stock.find((row) => row.id === variant.id);
+                        const draft = stockDrafts[variant.id] ?? { delta: "", reason: "restock" };
+                        return (
+                          <tr key={`stock-${variant.id}`} data-config-stock={variant.signature} className="border-t border-[#edf0f3]">
+                            <td className="py-2 pr-3 text-[#1d2733]">
+                              {Object.values(variant.options).join(" / ") || variant.signature}
+                            </td>
+                            <td className="py-2 pr-3">
+                              {level ? (
+                                <span className={level.tracking && level.stockQuantity <= 0 ? "font-semibold text-[#a63a3a]" : "font-semibold"}>
+                                  {level.tracking ? level.stockQuantity : "Not tracked"}
+                                </span>
+                              ) : "—"}
+                            </td>
+                            <td className="py-2 pr-3">
+                              <input
+                                type="number"
+                                value={draft.delta}
+                                onChange={(event) => setStockDrafts((current) => ({ ...current, [variant.id]: { ...draft, delta: event.target.value } }))}
+                                placeholder="10 or -3"
+                                aria-label={`Change stock for ${Object.values(variant.options).join(" ") || variant.signature}`}
+                                data-config-stock-delta={variant.signature}
+                                className="h-7 w-[80px] rounded-md border border-[#dfe4e9] bg-white px-2 text-[11px]"
+                              />
+                            </td>
+                            <td className="py-2 pr-3">
+                              <AdminSelect
+                                value={draft.reason}
+                                aria-label={`Stock reason for ${Object.values(variant.options).join(" ") || variant.signature}`}
+                                onChange={(event) => setStockDrafts((current) => ({ ...current, [variant.id]: { ...draft, reason: event.target.value } }))}
+                                className="!w-[120px]"
+                              >
+                                <option value="restock">Restock</option>
+                                <option value="adjustment">Adjustment</option>
+                                <option value="return">Return</option>
+                                <option value="sale">Sale</option>
+                                <option value="cancellation">Cancellation</option>
+                                <option value="correction">Correction</option>
+                              </AdminSelect>
+                            </td>
+                            <td className="py-2 text-right">
+                              <AdminButton variant="ghost" onClick={() => void applyStock(variant)} disabled={saving} data-config-stock-apply={variant.signature}>
+                                Apply
+                              </AdminButton>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

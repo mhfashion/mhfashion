@@ -419,6 +419,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   values and which child values may be offered — so do not draw it as a 2D matrix; that would promise a
   cell-level rule the table cannot store.
 - `saveAssignments` numbers `sortOrder` by row position (`index * 10`), so the table order is the page order.
+- Stock lives on the variant (`SQL/0017`: `stock_quantity`, `stock_tracking`, `low_stock_threshold`) and every
+  change goes through `adjust_variant_stock`, which locks the row, clamps at zero and writes the
+  `inventory_movements` row in one transaction. The configuration screen's Stock card reports
+  `stock-not-installed` until the migration runs; do not fall back to summing movements, that hides the
+  clamp.
+- The checkout re-checks each line through the **public** `POST /api/catalog/variant` (only catalogue UUIDs;
+  demo products are not in Supabase) and refuses an order whose combination is gone, out of stock, or whose
+  price moved. A deployment with no catalogue answers `configured: false`, and the checkout then skips the
+  check instead of claiming it passed.
 
 ## Attribute Management (`apps/web/src/lib/admin-attributes.ts`, `components/admin/AdminAttributes.tsx`)
 - `data.attributeChain` is the canonical §4.1 vocabulary (order, label, options, enabled). It is **not** the editor's chain: `lib/editor-attributes.ts` stays static until the editor is reopened (owner directive 1), and the screen says so.

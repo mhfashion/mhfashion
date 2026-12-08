@@ -15,6 +15,7 @@ import { addressSummary, lastOrderAddress, readSavedAddress, saveDeliveryAddress
 import { accountDeliveryAddress, saveAccountDelivery } from "@/lib/account-profile";
 import { useI18n } from "@/lib/i18n";
 import { orderAmountKs, type PaymentStatus } from "@/lib/payments";
+import { isCatalogProductId, requestVariantChecks, variantCheckIssues, variantOptions } from "@/lib/variant-validate";
 
 const CHECKOUT_KEY_STORAGE = "mh-fashion-checkout-key";
 
@@ -88,7 +89,7 @@ export default function CheckoutClient() {
     if (order) confirmationRef.current?.focus();
   }, [order]);
 
-  function submit() {
+  async function submit() {
     if (submittingRef.current) return;
     const draft: CheckoutDraft = {
       idempotencyKey,
@@ -107,6 +108,25 @@ export default function CheckoutClient() {
     submittingRef.current = true;
     setSubmitting(true);
     setIssues([]);
+
+    // The cart is a snapshot; ask the catalogue what each line costs now. Only catalogue products can be
+    // re-checked, and a deployment without a catalogue skips the check rather than claiming it passed.
+    const catalogLines = items
+      .filter((item) => isCatalogProductId(item.id))
+      .map((item) => ({ productId: item.id, options: variantOptions(item.variant), unitPriceKs: item.unitPriceKs ?? null }));
+    if (catalogLines.length > 0) {
+      const answer = await requestVariantChecks(catalogLines);
+      if (answer?.configured) {
+        const problems = variantCheckIssues(answer.checks, (productId) => items.find((item) => item.id === productId)?.name ?? "This item");
+        if (problems.length > 0) {
+          setIssues(problems);
+          setSubmitting(false);
+          submittingRef.current = false;
+          return;
+        }
+      }
+    }
+
     const outcome: { order: AdminOrder | null; created: boolean; issues: string[] } = { order: null, created: false, issues: [] };
     updateAdminData((current) => {
       const result = placeOrder(current, draft);
@@ -414,7 +434,7 @@ export default function CheckoutClient() {
 
         <button
           type="button"
-          onClick={submit}
+          onClick={() => void submit()}
           disabled={submitting}
           data-checkout-submit
           className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-3 text-xs font-bold text-accent-foreground disabled:opacity-60"

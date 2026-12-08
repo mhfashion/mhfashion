@@ -175,12 +175,21 @@ export type ApiVariant = {
   availability: string;
 };
 
+export type ApiStock = {
+  id: string;
+  stockQuantity: number;
+  tracking: boolean;
+  threshold: number | null;
+};
+
 export type ProductConfigPayload = {
   productId: string;
   assignments: ApiAssignment[];
   rules: ApiRule[];
   library: ApiAttribute[];
   variants: ApiVariant[];
+  stock: ApiStock[];
+  stockError: string | null;
 };
 
 export function loadAdminProducts(): Promise<CatalogApiResult<{ products: ApiProductSummary[] }>> {
@@ -220,5 +229,17 @@ export function publishConfiguration(productId: string): Promise<CatalogApiResul
   return call("/api/admin/product-config", {
     method: "POST",
     body: JSON.stringify({ action: "publish", productId }),
+  });
+}
+
+export function adjustStock(
+  variantId: string,
+  delta: number,
+  reason: string,
+  note: string | null = null,
+): Promise<CatalogApiResult<{ stockQuantity: number }>> {
+  return call("/api/admin/product-config", {
+    method: "POST",
+    body: JSON.stringify({ action: "stock", variantId, delta, reason, note }),
   });
 }

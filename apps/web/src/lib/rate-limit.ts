@@ -169,6 +169,8 @@ export const RATE_LIMITS = {
   upload: { limit: 40, windowMs: 60_000 },
   /** A delivery quote may be a courier call; the checkout asks once per address change. */
   deliveryQuote: { limit: 30, windowMs: 60_000 },
+  /** The checkout re-checks each line once per submit; a scripted retry should not become a loop. */
+  catalogVariant: { limit: 60, windowMs: 60_000 },
   /** A staff read that names customer rows: cheap, finished, and never hammered by a script. */
   adminRead: { limit: 60, windowMs: 60_000 },
   /** A staff write to the product catalogue: a human pace, and a retry still fits the window. */

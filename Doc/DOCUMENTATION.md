@@ -3634,3 +3634,11 @@ The product configuration screen now generates variants from the ticked attribut
 (`publish_product_configuration`) and lists the engine's own variants with SKU, both currencies and
 availability, marking a missing price in red. `POST /api/admin/product-config` takes
 `action: "generate" | "publish"`, with the rule save as the default action.
+
+### 2026-12-08 — variant stock and the checkout re-check
+
+`SQL/0017_variant_stock.sql` adds the stock level to `product_variants`, `adjust_variant_stock()` (row lock,
+clamp at zero, movement written in the same transaction) and `variant_stock_state()`; the product
+configuration screen shows a Stock card per variant and says so when the migration has not been run.
+`POST /api/catalog/variant` re-reads the catalogue for every cart line, and the checkout refuses an order
+whose combination is no longer offered, is out of stock, or whose price moved, naming each line.

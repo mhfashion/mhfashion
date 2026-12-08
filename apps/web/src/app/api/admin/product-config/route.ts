@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { adminGuardOptionsFromProcess, authorizeAdmin, unauthorizedResponse } from "@/lib/admin-api-guard";
 import { RATE_LIMITS, enforceRateLimit } from "@/lib/rate-limit";
 import {
-  generateVariants, listAdminProducts, listAttributes, listCompatibilityRules, listProductAssignments,
-  productConfiguration, publishProductConfiguration, saveCompatibilityRule, saveProductAttributes,
+  adjustVariantStock, generateVariants, listAdminProducts, listAttributes, listCompatibilityRules,
+  listProductAssignments, listVariantStock, productConfiguration, publishProductConfiguration,
+  saveCompatibilityRule, saveProductAttributes,
 } from "@/lib/product-catalog";
 
 export const dynamic = "force-dynamic";
@@ -38,11 +39,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "invalid_product" }, { status: 400, headers: NO_STORE });
   }
 
-  const [assignments, rules, library, snapshot] = await Promise.all([
+  const [assignments, rules, library, snapshot, stock] = await Promise.all([
     listProductAssignments(productId),
     listCompatibilityRules(productId),
     listAttributes(),
     productConfiguration(productId),
+    listVariantStock(productId),
   ]);
   const failure = [assignments, rules, library, snapshot].find((result) => !result.ok);
   if (failure && !failure.ok) {
@@ -57,6 +59,8 @@ export async function GET(request: Request) {
       rules: rules.ok ? rules.data : [],
       library: library.ok ? library.data : [],
       variants: snapshot.ok ? snapshot.data.variants : [],
+      stock: stock.ok ? stock.data : [],
+      stockError: stock.ok ? null : stock.error ?? "failed",
     },
     { headers: NO_STORE },
   );
@@ -125,6 +129,29 @@ export async function POST(request: Request) {
 
   const productId = typeof body.productId === "string" ? body.productId : "";
   const action = typeof body.action === "string" ? body.action : "rule";
+
+  if (action === "stock") {
+    const variantId = typeof body.variantId === "string" ? body.variantId : "";
+    const delta = typeof body.delta === "number" ? body.delta : Number(body.delta);
+    if (!UUID.test(variantId) || !Number.isInteger(delta) || delta === 0) {
+      return NextResponse.json({ error: "invalid_stock_change" }, { status: 400, headers: NO_STORE });
+    }
+    const adjusted = await adjustVariantStock(
+      variantId,
+      delta,
+      String(body.reason ?? "adjustment"),
+      typeof body.note === "string" && body.note.trim() ? body.note.trim() : null,
+      decision.role,
+    );
+    if (!adjusted.ok) {
+      const status = adjusted.issues.length > 0 ? 422 : adjusted.error === "not-configured" ? 503 : 409;
+      return NextResponse.json(
+        { error: adjusted.error ?? "invalid", issues: adjusted.issues },
+        { status, headers: NO_STORE },
+      );
+    }
+    return NextResponse.json({ stockQuantity: adjusted.data.stockQuantity }, { headers: NO_STORE });
+  }
 
   if (action === "generate" || action === "publish") {
     if (!UUID.test(productId)) {
