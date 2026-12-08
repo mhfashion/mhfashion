@@ -4,9 +4,20 @@ const path = require("node:path");
 const test = require("node:test");
 const { loadModule } = require("./helpers/load-ts-module.cjs");
 
-const { fillShelf } = loadModule("apps/web/src/lib/product-shelves.ts");
+const { fillShelf, isTeeProduct } = loadModule("apps/web/src/lib/product-shelves.ts");
 
 const product = (id) => ({ id, name: id, slug: id });
+
+test("only the tee kinds are kept out of the one-per-row list", () => {
+  assert.equal(isTeeProduct({ productType: "T-Shirt" }), true);
+  assert.equal(isTeeProduct({ productType: "Kids T-Shirt" }), true);
+  assert.equal(isTeeProduct({ productType: "Tee" }), true);
+  assert.equal(isTeeProduct({ productType: "tshirt" }), true);
+  assert.equal(isTeeProduct({ productType: "Phone Cover" }), false);
+  assert.equal(isTeeProduct({ productType: "Bag" }), false);
+  assert.equal(isTeeProduct({ productType: "Cup" }), false);
+  assert.equal(isTeeProduct({}), false, "a product without a type is not a tee");
+});
 
 test("a short shelf is filled from the next candidates", () => {
   const shelf = fillShelf([product("new-1")], [product("old-1"), product("old-2"), product("old-3")]);

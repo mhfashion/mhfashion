@@ -12,7 +12,7 @@ import ProductRow from "@/components/ProductRow";
 import ProductStrip from "@/components/ProductStrip";
 import T from "@/components/T";
 import { getAllProducts, getBestSellers, getNewArrivals } from "@/lib/products";
-import { fillShelf } from "@/lib/product-shelves";
+import { fillShelf, isTeeProduct } from "@/lib/product-shelves";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +22,9 @@ export default async function HomePage() {
   // card. Both shelves fill to a full row, their own picks first.
   const popular = fillShelf(bestSellers, [...newArrivals, ...catalogue]);
   const fresh = fillShelf(newArrivals, [...bestSellers, ...catalogue]);
-  const shelved = new Set([...popular, ...fresh].map((product) => product.id));
-  const more = catalogue.filter((product) => !shelved.has(product.id));
+  // The rows under the shelves are the other kinds of product — phone covers, bags, cups — not the rest of
+  // the tees: the owner wants those shown one per row (2026-12-08).
+  const more = catalogue.filter((product) => !isTeeProduct(product));
 
   return (
     <main>

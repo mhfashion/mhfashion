@@ -1052,11 +1052,14 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Tests: `tests/product-card-box.test.cjs`.
 
 ## Home "More Products" list (`components/ProductRow.tsx`, `app/page.tsx`)
-- Below the two shelves the home page lists **every product the shelves do not show, one per row**
+- Below the two shelves the home page lists the **non-tee products — phone covers, bags, cups — one per row**
   (`[data-more-products]`, `[data-product-row]`): 64/80 px picture, name, price range, Buy. The owner asked for
-  it twice (2026-12-08); do not fold it back into a grid.
-- The list is `getAllProducts(60)` minus the ids already on the shelves (`shelved`), so no product appears twice
-  and a short catalogue simply shows fewer rows (`home.moreEmpty` when there are none).
+  it three times (2026-12-08); do not fold it back into a grid and do not fill it with leftover T-shirts — that
+  was the exact complaint against the first version.
+- `isTeeProduct` (`lib/product-shelves.ts`) decides what is left out: T-Shirt / Kids T-Shirt / Tee / tshirt are
+  tees, anything else (and a product with no `productType`) is listed.
+- The rows come from `getAllProducts(60)`, so a product on a shelf can appear again in the list — the shelves
+  spread the kinds and the list shows them all. `home.moreEmpty` covers a tee-only catalogue.
 - `ProductRow` uses `ProductCard3D` for a product with no photo, the same one-frame snapshot the cards use.
 - Copy: `home.moreProducts` / `home.moreProductsLead` / `home.moreEmpty` in EN and MY.
 

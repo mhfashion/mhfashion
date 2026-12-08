@@ -3507,3 +3507,12 @@ the catalogue, one product per row. Verified with a catalogue of tees + Phone Co
 showed Butterfly Effect, Nyein Linen Set, Skull Case, Tote Bag, Morning Cup, and the list carried the remaining
 tees. The product page's enlarged 3D view also gained a rotate control (drag handle, two arrows, degree readout,
 arrow keys) that actually turns the garment — 18° → 78° with two taps, 294° after a 120 px drag.
+
+### 2026-12-08 (later) — the rows are the other kinds, not the leftover tees
+
+The first one-per-row list was filled with the products the shelves did not use, which on the owner's catalogue
+meant a column of T-shirts — exactly what they rejected. The list is now the shop's **non-tee** products (phone
+cover, bag, cup, ...) one per row, chosen by `isTeeProduct`; the shelves keep the kind spread they asked for, so
+a cover can appear both in a shelf and in the list. Verified with a catalogue of tees + Phone Cover + Bag + Cup:
+Popular and New Arrivals show Butterfly Effect, Nyein Linen Set, Skull Case, Tote Bag, Morning Cup, and More
+Products lists Nyein Linen Set, Skull Case, Tote Bag, Morning Cup one per row.

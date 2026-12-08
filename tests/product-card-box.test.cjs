@@ -35,8 +35,8 @@ test("the mh-fashion card holds its star row inside the card border", () => {
 test("the home page lists the other products one per row", () => {
   const page = read("apps/web/src/app/page.tsx");
   assert.match(page, /import ProductRow from "@\/components\/ProductRow";/);
-  assert.match(page, /const shelved = new Set\(\[\.\.\.popular, \.\.\.fresh\]\.map\(\(product\) => product\.id\)\);/);
-  assert.match(page, /const more = catalogue\.filter\(\(product\) => !shelved\.has\(product\.id\)\);/);
+  // The rows are the other kinds of product, not the tees the shelves left over.
+  assert.match(page, /const more = catalogue\.filter\(\(product\) => !isTeeProduct\(product\)\);/);
   assert.match(page, /<section data-more-products/);
   assert.match(page, /more\.map\(\(product\) => <ProductRow key=\{product\.id\} product=\{product\} \/>\)/);
 
