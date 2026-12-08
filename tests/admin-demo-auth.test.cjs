@@ -100,3 +100,22 @@ test("with no account, signing in is simply refused", async () => {
     cleanUp();
   }
 });
+
+test("the dashboard and the login screen are wired to the preview account", () => {
+  const { readFileSync } = require("node:fs");
+  const path = require("node:path");
+  const read = (relative) => readFileSync(path.join(__dirname, "..", relative), "utf8");
+
+  const shell = read("apps/web/src/components/admin/AdminShell.tsx");
+  assert.match(shell, /getDemoAdminSession\(\)/, "the gate accepts a preview session");
+  assert.match(shell, /if \(!session\?\.user && !getDemoAdminSession\(\)\)/, "Supabase reporting no session must not bounce a preview admin");
+  assert.match(shell, /signOutDemoAdmin\(\)/, "signing out clears the preview session too");
+
+  const panel = read("apps/web/src/components/admin/AdminAuthPanel.tsx");
+  assert.match(panel, /createDemoAdminAccount/, "the first visit creates the account");
+  assert.match(panel, /signInDemoAdmin/, "a later visit signs in");
+  assert.match(panel, /hasDemoAdminAccount\(\)/, "the screen knows which form to show");
+  assert.match(panel, /data-admin-auth-form=\{preview \? "preview" : "supabase"\}/, "both forms are addressable");
+  assert.match(panel, /data-admin-auth-switch/, "Supabase sign-in stays one click away");
+  assert.doesNotMatch(panel, /const needsSetup = isRegister/, "the preview form is not tied to a register route that does not exist");
+});

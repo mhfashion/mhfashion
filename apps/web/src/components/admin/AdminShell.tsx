@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, Bell, Blocks, Box, CircleHelp, Layers3, Library, ClipboardList, Globe2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X, Images } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { getDemoAdminSession, signOutDemoAdmin } from "@/lib/admin-demo-auth";
 import { ADMIN_NAV } from "@/lib/admin-nav";
 import type { AdminModuleId } from "@/lib/admin-demo-data";
 
@@ -96,22 +97,32 @@ export default function AdminShell({
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       const user = data.session?.user;
-      if (!user) {
+      if (user) {
+        setAdmin({ name: user.user_metadata?.name || user.email || "Admin" });
+        setAuthReady(true);
+        return;
+      }
+      // The dashboard is also a preview workspace: the browser-local admin account signs in without
+      // Supabase, which is the only way in when the project has no confirmed user yet.
+      const demo = getDemoAdminSession();
+      if (demo) {
+        setAdmin({ name: demo.name });
+        setAuthReady(true);
+        return;
+      }
       // A printed sheet's QR links to `/admin?order=…`; keep that URL so the order opens after sign-in.
       const next = `${window.location.pathname}${window.location.search}`;
       router.replace(next === "/admin" ? "/admin/login" : `/admin/login?next=${encodeURIComponent(next)}`);
-      return;
-      }
-      setAdmin({ name: user.user_metadata?.name || user.email || "Admin" });
-      setAuthReady(true);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) router.replace("/admin/login");
+      // Supabase reports "no session" on every load; a demo admin must not be bounced by that.
+      if (!session?.user && !getDemoAdminSession()) router.replace("/admin/login");
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [router]);
 
   async function handleSignOut() {
+    signOutDemoAdmin();
     await supabase.auth.signOut();
     router.replace("/admin/login");
   }

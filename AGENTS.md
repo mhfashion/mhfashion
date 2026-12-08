@@ -1882,6 +1882,12 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   (Node, SSR), and the test stubs deliberately omit `actualBoundingBoxLeft/Right` to cover it.
 
 ## Super Admin workspace (`apps/web/src/components/admin`, `apps/web/src/lib/admin-demo-*`)
+- **Getting in.** `/admin/login` shows the **preview** form first: it creates a browser-local account
+  (`lib/admin-demo-auth.ts`, key `mh-fashion-admin-demo-account-v1`, PBKDF2-free SHA-256 with a salt, session
+  `mh-fashion-admin-demo-session-v1` with a 7-day life) and opens the dashboard with no backend. Supabase
+  Auth is behind the "Use Supabase Auth instead" toggle. `AdminShell` accepts either session, and its
+  `onAuthStateChange` must keep the `!getDemoAdminSession()` guard or Supabase's "no session" event bounces a
+  preview admin straight back to the login screen. Sign-out clears both.
 - `/admin` is a preview workspace, not a security boundary. The plan keeps public registration
   closed (`/admin/register` does not exist), but `/admin/login` sets up the single browser-local
   demo account when none exists (`needsSetup` in `AdminAuthPanel.tsx`). Without that first-run

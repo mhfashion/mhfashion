@@ -3649,3 +3649,16 @@ The product page reads the engine's compatibility rules and narrows each child b
 once its parent is chosen; a selection a rule just refused is cleared in the same update, a box narrowed to
 one value takes it, and a note tells the customer. A rule that would empty a box is ignored, and a database
 without the engine shows every option.
+
+### 2026-12-08 — the admin dashboard is reachable again
+
+The login screen had become Supabase-only while `/admin/register` stays closed, so a fresh browser could not
+get in: there was no account to create, and a project without a confirmed user (or without keys) answered
+nothing. The dashboard now offers a **preview account** kept in this browser (`lib/admin-demo-auth.ts`):
+first visit creates it (name, email, password — hashed, never stored as typed), later visits sign in, and
+`AdminShell` accepts that session next to a Supabase one. Supabase Auth is still one click away behind
+"Use Supabase Auth instead", and signing out clears both.
+
+Verified in Chromium on the production build: `/admin/login` → create the account → `/admin` renders
+`[data-admin-dashboard]` with 26 orders and Ks 1,164,000 revenue, and `/admin/orders` still loads after a
+navigation.
