@@ -151,9 +151,13 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /scaleMultiplier=\{1\}/);
   assert.equal(/scaleMultiplier=\{1\.32\}/.test(preview), false, "the 1.32x product zoom is gone");
   assert.match(preview, /data-product-zoom/);
-  assert.match(preview, /LOST_IN_SPACE_SAMPLE_SVG/);
-  assert.match(preview, /extract\("Font_Design"\)/);
-  assert.match(preview, /extract\("Back_Design"\)/);
+  // The 3D garment wears the product's own design, never a sample of another product's.
+  assert.equal(/LOST_IN_SPACE_SAMPLE_SVG/.test(preview), false, "the sample artwork is back");
+  assert.match(preview, /productNameArtworkFragment\(\{ slug, name \}\)/);
+  assert.match(preview, /designLayersHaveArtwork\(draftLayers\)/);
+  assert.match(preview, /serializeArtworkSvg\(draftSvgRef\.current\)/);
+  assert.match(preview, /<EditorDesignExport svgRef=\{draftSvgRef\} layers=\{draftLayers\} \/>/);
+  assert.match(preview, /const frontArtwork = productArtworkSvg \?\? \(draftArtwork \|\| \(useProduct3DMockup \? nameArtwork : undefined\)\)/);
   assert.match(preview, /backArtworkSvg=\{backArtwork\}/);
   assert.match(preview, /lightbox && \(src \|\| useProduct3DMockup\)/);
   // hover zoom and the tap-to-enlarge dialog
@@ -282,4 +286,18 @@ test("editor look keys ignore fit and sleeve", () => {
 
 test("without a bucket the editor asks for nothing", () => {
   assert.deepEqual(mockup.editorMockupCandidates("tee", { color: "White" }, { base: "" }), []);
+});
+
+test("the catalogue hands the product's design file to the 3D viewer", () => {
+  const products = readFileSync(path.join(__dirname, "..", "apps/web/src/lib/products.ts"), "utf8");
+  // migration 0014 adds the column; the read retries without it so an un-migrated shop still lists
+  assert.match(products, /const PRODUCT_COLUMNS = `\$\{PRODUCT_COLUMNS_BASE\}, design_svg_url`/);
+  assert.match(products, /designSvgUrl: row\.design_svg_url \?\? undefined/);
+  assert.match(products, /async function withDesignColumn/);
+  assert.match(products, /if \(isMissingDesignColumn\(first\.error\)\) return run\(PRODUCT_COLUMNS_BASE\)/);
+  // every listing goes through it, or one page would keep asking for a column that may not exist
+  const calls = products.match(/withDesignColumn\(\(columns\) => supabase/g) ?? [];
+  assert.ok(calls.length >= 6, `only ${calls.length} listings use the design column`);
+  assert.equal(/\.select\("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable"\)/.test(products), false,
+    "a listing still pins the old column list");
 });

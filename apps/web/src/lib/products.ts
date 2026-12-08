@@ -26,6 +26,8 @@ type ProductRow = {
   is_customizable?: "full" | "partial" | "none" | null;
   /** Free words the owner types when posting the product; migration 0009 folds them into `search_text`. */
   tags?: string[] | null;
+  /** The artwork the 3D mockup prints; migration 0014 adds the column. */
+  design_svg_url?: string | null;
 };
 
 type AttributeLinkRow = { attribute_type_id: string };
@@ -70,6 +72,7 @@ function toProduct(row: ProductRow, ranges: Map<string, PriceRangeRow>): Product
     tags: row.tags?.length ? row.tags : undefined,
     subBrand: row.sub_brand ?? undefined,
     isCustomizable: row.is_customizable ?? undefined,
+    designSvgUrl: row.design_svg_url ?? undefined,
     priceMinKs: range?.price_min_ks ?? 0,
     priceMaxKs: range?.price_max_ks ?? 0,
   };
@@ -120,12 +123,12 @@ export async function getProductOptionGroups(productId: string): Promise<Product
 export async function getNewArrivals(limit = 6): Promise<Product[]> {
   const supabase = getServerSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await withDesignColumn((columns) => supabase
     .from("products")
-    .select("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable")
+    .select(columns)
     .eq("is_new", true)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limit));
 
   if (error) {
     console.error("getNewArrivals failed:", error.message);
@@ -140,12 +143,12 @@ export async function getBestSellers(limit = 6): Promise<Product[]> {
   const supabase = getServerSupabase();
   if (!supabase) return [];
   // No sales-count metric yet — placeholder: non-"new" products, oldest first.
-  const { data, error } = await supabase
+  const { data, error } = await withDesignColumn((columns) => supabase
     .from("products")
-    .select("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable")
+    .select(columns)
     .eq("is_new", false)
     .order("created_at", { ascending: true })
-    .limit(limit);
+    .limit(limit));
 
   if (error) {
     console.error("getBestSellers failed:", error.message);
@@ -159,11 +162,11 @@ export async function getBestSellers(limit = 6): Promise<Product[]> {
 export async function getAllProducts(limit = 60): Promise<Product[]> {
   const supabase = getServerSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await withDesignColumn((columns) => supabase
     .from("products")
-    .select("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable")
+    .select(columns)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limit));
 
   if (error) {
     console.error("getAllProducts failed:", error.message);
@@ -183,7 +186,31 @@ export { normalizeSearchQuery } from "./search-text";
 /** The widest page a search fetches before ranking (Plan §17 S2: 80 rows in, 40 out). */
 export const SEARCH_FETCH_LIMIT = 80;
 
-const PRODUCT_COLUMNS = "id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable";
+const PRODUCT_COLUMNS_BASE = "id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable";
+/** `design_svg_url` arrives with migration 0014; PostgREST rejects an unknown column, so the retry matters. */
+const PRODUCT_COLUMNS = `${PRODUCT_COLUMNS_BASE}, design_svg_url`;
+
+type ProductListResult = { data: ProductRow[] | null; error: { code?: string; message?: string } | null };
+
+function isMissingDesignColumn(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(error) && (error!.code === "42703" || /design_svg_url/i.test(error!.message ?? ""));
+}
+
+/**
+ * A shop that has not run migration 0014 has no `design_svg_url`, and asking for it fails the whole
+ * listing. The retry drops it, so the storefront keeps working between a deploy and a migration.
+ */
+async function withDesignColumn(
+  build: (columns: string) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>,
+): Promise<ProductListResult> {
+  const run = async (columns: string): Promise<ProductListResult> => {
+    const result = await build(columns);
+    return { data: (result.data as ProductRow[] | null) ?? null, error: result.error };
+  };
+  const first = await run(PRODUCT_COLUMNS);
+  if (isMissingDesignColumn(first.error)) return run(PRODUCT_COLUMNS_BASE);
+  return first;
+}
 
 function isMissingSearchText(error: { code?: string; message?: string }): boolean {
   return error.code === "42703" || /search_text/i.test(error.message ?? "");
@@ -230,12 +257,12 @@ export async function searchCatalog(query: string, limit = 40): Promise<SearchOu
   // Migration 0009 puts every searchable field in `search_text` and adds `tags`; a shop that has not run it
   // yet still searches the three old columns without tags, so the storefront keeps working between a deploy
   // and the migration.
-  const attempts: { columns: string; searchText: boolean }[] = [
-    { columns: `${PRODUCT_COLUMNS}, tags`, searchText: true },
-    { columns: PRODUCT_COLUMNS, searchText: true },
-    { columns: `${PRODUCT_COLUMNS}, tags`, searchText: false },
-    { columns: PRODUCT_COLUMNS, searchText: false },
-  ];
+  const attempts: { columns: string; searchText: boolean }[] = [PRODUCT_COLUMNS, PRODUCT_COLUMNS_BASE].flatMap((columns) => [
+    { columns: `${columns}, tags`, searchText: true },
+    { columns, searchText: true },
+    { columns: `${columns}, tags`, searchText: false },
+    { columns, searchText: false },
+  ]);
   let rows: ProductRow[] = [];
   let failure: { code?: string; message?: string } | null = null;
   for (const attempt of attempts) {
@@ -249,7 +276,7 @@ export async function searchCatalog(query: string, limit = 40): Promise<SearchOu
       break;
     }
     failure = result.error;
-    if (!isMissingSearchText(result.error) && !isMissingTags(result.error)) break;
+    if (!isMissingSearchText(result.error) && !isMissingTags(result.error) && !isMissingDesignColumn(result.error)) break;
   }
 
   if (failure) {
@@ -285,17 +312,16 @@ export async function searchCatalog(query: string, limit = 40): Promise<SearchOu
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   const supabase = getServerSupabase();
   if (!supabase) return null;
-  const { data, error } = await supabase
+  const { data, error } = await withDesignColumn((columns) => supabase
     .from("products")
-    .select("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable")
-    .eq("slug", slug)
-    .single();
+    .select(columns)
+    .eq("slug", slug));
 
-  if (error || !data) {
+  const row = data?.[0];
+  if (error || !row) {
     if (error) console.error("getProductBySlug failed:", error.message);
     return null;
   }
-  const row = data as ProductRow;
   const [ranges, variants] = await Promise.all([getPriceRanges([row.id]), getProductVariants(row.id)]);
   return { ...toProduct(row, ranges), ...(variants.length ? { variants } : {}) };
 }
@@ -332,15 +358,15 @@ export async function getProductsBySlugs(slugs: string[]): Promise<Product[]> {
   if (wanted.length === 0) return [];
   const supabase = getServerSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await withDesignColumn((columns) => supabase
     .from("products")
-    .select("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable")
-    .in("slug", wanted);
+    .select(columns)
+    .in("slug", wanted));
   if (error || !data) {
     if (error) console.error("getProductsBySlugs failed:", error.message);
     return [];
   }
-  const rows = data as ProductRow[];
+  const rows = data;
   const ranges = await getPriceRanges(rows.map((row) => row.id));
   const products = rows.map((row) => toProduct(row, ranges));
   return wanted.flatMap((slug) => products.filter((product) => product.slug === slug));
@@ -353,12 +379,12 @@ export async function getProductsBySlugs(slugs: string[]): Promise<Product[]> {
 export async function getProductsBySubBrand(subBrand: string, limit = 24): Promise<Product[]> {
   const supabase = getServerSupabase();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data, error } = await withDesignColumn((columns) => supabase
     .from("products")
-    .select("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable")
+    .select(columns)
     .ilike("sub_brand", subBrand)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limit));
 
   if (error) {
     console.error("getProductsBySubBrand failed:", error.message);

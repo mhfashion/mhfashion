@@ -3404,3 +3404,19 @@ it. The cards now show the real GLB tee wearing the product's design — the loo
 Verified with software WebGL in headless Chromium at 1440x900 and 390x844: all ten home-page cards
 reach `data-product-card-3d="snapshot"` within ~12 s, the print is centred and unclipped, no overflow on
 the phone. Suite: 1122 tests, 1121 pass, 1 skipped.
+
+## 2026-12-08 — The 3D garment wears the product's design
+
+The product page's 3D view rendered a blank tee: the only artwork it could show was a sample SVG of another
+product, and that fetch never parsed (the Illustrator file declares DTD entities, which `DOMParser` reports
+as an error). The viewer now composes the design in three steps:
+
+1. the product's own design file — `products.design_svg_url`, added by `SQL/0014_product_design_svg.sql` and
+   read by `lib/products.ts` with a 42703 retry so an un-migrated shop still lists;
+2. the design open in the editor — the layer list is rendered by a hidden `EditorDesignExport` and serialised
+   with `serializeArtworkSvg`;
+3. the product name, printed the way the card prints it, so a product with no artwork still shows a design.
+
+Verified in headless Chromium at 1366x900 with a stub catalogue: a product with a design file shows the
+design on the chest, a seeded editor draft shows the draft, and a product with neither shows its name.
+Suite: 1123 tests, 1122 pass, 1 skipped.

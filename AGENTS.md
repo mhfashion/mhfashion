@@ -989,6 +989,21 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Verified with software WebGL (swiftshader) at 1440x900 and 390x844: ten home-page cards all reach
   `snapshot` within ~12 s, the print is centred and unclipped, and the phone has no horizontal overflow.
 
+## The product page's 3D garment wears the design (`components/ProductMockupPreview.tsx`)
+- The 3D viewer always has artwork, in this order: the product's own design file (`products.design_svg_url`,
+  migration `SQL/0014_product_design_svg.sql`), else the design open in the editor (`design.kind === "layers"`,
+  serialised from a hidden `EditorDesignExport` through `serializeArtworkSvg`), else the product name print
+  (`productNameArtworkFragment`, the same type the card uses). A blank shirt is a bug, not a state.
+- The Lost-in-Space **sample** artwork fetch is gone on purpose. The Illustrator file it pointed at declares
+  DTD entities, so `DOMParser` reports a parser error and the extract returned nothing — the storefront showed a
+  blank tee. Never reintroduce a sample of another product's design.
+- `products.design_svg_url` is read by `lib/products.ts` (`PRODUCT_COLUMNS`), and every listing goes through
+  `withDesignColumn`, which retries the plain column list on a 42703 so an un-migrated shop still lists. A new
+  product query must use it, or that page alone breaks before the migration runs.
+- A draft layer is validated by `designLayersHaveArtwork` before serialising, and the serialisation waits one
+  `requestAnimationFrame` so the hidden SVG has committed. A shape path needs both `d` and `points`: `points`
+  is what the sanitiser checks, `d` is what paints, so a hand-written draft with only `points` renders nothing.
+
 ## Product shelves and the Nyein brand
 - `components/ProductStrip.tsx` is the only shelf: both the home page and `/nyein` render it, so the two can
   never drift apart. `badges` adds home's BEST SELLER / TRENDING / POPULAR labels; `href` overrides where every

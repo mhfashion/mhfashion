@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
+import EditorDesignExport from "@/components/EditorDesignExport";
+import { productNameArtworkFragment } from "@/components/ProductArtwork";
 import { Product3DMockup, ProductRotation3DIcon } from "@/components/EditorMockupPreview";
 import { useModalFocus } from "@/lib/use-modal-focus";
-import type { DesignOverlay } from "@/lib/design-draft";
+import { designLayersHaveArtwork, type DesignOverlay } from "@/lib/design-draft";
+import { serializeArtworkSvg } from "@/lib/design-export";
 import {
   PRODUCT_PRINT_AREA, isTshirtProductType, mockupCandidates, selectionLabel, type ProductSelection,
 } from "@/lib/product-mockup";
@@ -25,7 +28,6 @@ type Props = {
 };
 
 const ZOOM_SCALE = 2.4;
-const LOST_IN_SPACE_SAMPLE_SVG = "/editor/mockups/designs/lost-in-space-sample.svg";
 const PRODUCT_GARMENT_COLORS: Record<string, string> = {
   Black: "#101214",
   White: "#f5f6f7",
@@ -184,47 +186,31 @@ export default function ProductMockupPreview({
       : undefined,
     [designSvgUrl],
   );
-  const [sampleArtwork, setSampleArtwork] = useState<{ front: string; back: string } | null>(null);
+  // The 3D garment always wears artwork: the product's design file, else the design open in the
+  // editor, else the product name, so the shirt never reads as a blank tee.
+  const draftLayers = design?.kind === "layers" ? design.layers : null;
+  const draftSvgRef = useRef<SVGSVGElement | null>(null);
+  const [draftArtwork, setDraftArtwork] = useState("");
 
   useEffect(() => {
-    if (!useProduct3DMockup || design) return;
-    let active = true;
-    fetch(LOST_IN_SPACE_SAMPLE_SVG)
-      .then((response) => {
-        if (!response.ok) throw new Error("Sample design SVG is unavailable");
-        return response.text();
-      })
-      .then((source) => {
-        const document = new DOMParser().parseFromString(source, "image/svg+xml");
-        const sourceSvg = document.documentElement;
-        if (document.querySelector("parsererror")) throw new Error("Sample design SVG is invalid");
-        const extract = (id: string) => {
-          const group = sourceSvg.querySelector(`[id="${id}"]`);
-          if (!group) return "";
-          const output = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          output.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-          output.setAttribute("viewBox", sourceSvg.getAttribute("viewBox") ?? "0 0 3000 3500");
-          for (const child of Array.from(sourceSvg.children)) {
-            if (["style", "defs", "pattern"].includes(child.tagName.toLowerCase())) {
-              output.appendChild(child.cloneNode(true));
-            }
-          }
-          const artwork = document.createElementNS("http://www.w3.org/2000/svg", "g");
-          artwork.setAttribute("transform", "scale(0.3333333)");
-          artwork.appendChild(group.cloneNode(true));
-          output.appendChild(artwork);
-          return Array.from(output.childNodes).map((node) => new XMLSerializer().serializeToString(node)).join("");
-        };
-        const front = extract("Font_Design");
-        const back = extract("Back_Design");
-        if (active && front && back) setSampleArtwork({ front, back });
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [useProduct3DMockup, design]);
+    if (!useProduct3DMockup) return;
+    if (!draftLayers || !designLayersHaveArtwork(draftLayers)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDraftArtwork("");
+      return;
+    }
+    // A draft is a layer list, not a file: read what the export renderer paints. The frame lets the
+    // hidden SVG commit before its markup is serialised.
+    const frame = requestAnimationFrame(() => {
+      const markup = serializeArtworkSvg(draftSvgRef.current);
+      setDraftArtwork(markup ? `<g>${markup}</g>` : "");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [useProduct3DMockup, draftLayers]);
 
-  const frontArtwork = productArtworkSvg ?? (!design && useProduct3DMockup ? sampleArtwork?.front : undefined);
-  const backArtwork = !design && useProduct3DMockup ? sampleArtwork?.back : undefined;
+  const nameArtwork = useMemo(() => productNameArtworkFragment({ slug, name }), [slug, name]);
+  const frontArtwork = productArtworkSvg ?? (draftArtwork || (useProduct3DMockup ? nameArtwork : undefined));
+  const backArtwork = undefined;
 
   const [zoom, setZoom] = useState({ active: false, x: 50, y: 50 });
   const [lightbox, setLightbox] = useState(false);
@@ -276,6 +262,7 @@ export default function ProductMockupPreview({
 
   return (
     <div className={className}>
+      {draftLayers ? <EditorDesignExport svgRef={draftSvgRef} layers={draftLayers} /> : null}
       <div className="relative">
         {rail}
         <div

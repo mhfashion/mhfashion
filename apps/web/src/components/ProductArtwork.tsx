@@ -78,10 +78,8 @@ function escapeXmlText(value: string): string {
  * name set the way the flat illustration prints it. The 3D decal maps this 1000 x 1200 space onto the
  * chest, so the text is positioned in artwork units, not in the flat SVG's 196 x 198 viewBox.
  */
-export function productCardDesignSvg(product: Product): string {
-  if (product.designSvgUrl) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200"><image href="${escapeXmlText(product.designSvgUrl)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" /></svg>`;
-  }
+/** The product name as an artwork fragment in the 1000 x 1200 print space (no `<svg>` wrapper). */
+export function productNameArtworkFragment(product: { slug: string; name: string }): string {
   const lines = productArtLines(product.name);
   const ink = productArtInk(product.slug, product.name);
   // The chest print is a small part of the shirt, so the name is set to span the artwork width
@@ -90,10 +88,17 @@ export function productCardDesignSvg(product: Product): string {
   const fontSize = Math.min(220, Math.round(700 / (0.62 * longest)));
   const lineHeight = fontSize * 1.06;
   const firstBaseline = 600 - ((lines.length - 1) * lineHeight) / 2;
-  const text = lines
+  return lines
     .map((line, index) => `<text x="500" y="${Math.round(firstBaseline + index * lineHeight)}" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="900" font-size="${fontSize}" letter-spacing="2" fill="${ink}">${escapeXmlText(line)}</text>`)
     .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200">${text}</svg>`;
+}
+
+/** The same name print, wrapped as a standalone document for a caller that needs a whole SVG. */
+export function productCardDesignSvg(product: Product): string {
+  if (product.designSvgUrl) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200"><image href="${escapeXmlText(product.designSvgUrl)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" /></svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200">${productNameArtworkFragment(product)}</svg>`;
 }
 
 /** Splits a product name into at most two short lines so it fits the chest print. */
