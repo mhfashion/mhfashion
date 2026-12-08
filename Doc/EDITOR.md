@@ -259,29 +259,32 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
 - Each placed layer has its own move target, eight resize handles and rotate control. Selecting a placement
   and using **Mockup options → Delete placement** removes only that SVG instance; the Canvas source and
   neighboring placements remain. Placement changes participate in Undo/Redo and the working design
-  draft. The 3D preview consumes the same placement list and scale/offset values for its artwork overlay.
-- The 3D card maps each placement onto the GLB garment, not onto a fixed rectangle. On load it reads the
-  mesh, turns the model so the arms run along X and the front faces +Z, classifies the triangles into the
-  four panels (`front-body`, `back-body`, `left-sleeve`, `right-sleeve`) and measures each panel's surface
-  bounds. The placement's box is projected into that panel, and its artwork texture is cropped to the same
-  box, so a layer sits at the same relative position on the 3D shirt as it does on the SVG path. Moving,
-  scaling or rotating a placement moves, scales or rotates the decal; the back panel is mirrored for the
-  viewer behind the shirt. The card opens at 0° (front). There is no bottom slider: a small in-card
-  rotate icon drags the garment left/right (yaw), and a visually hidden rotation range keeps keyboard
-  control. There is no up/down tilt. The front/back placements follow the turn. The card fits the
-  garment with `EDITOR_FIT_MARGIN` 0.80 — 20% closer than the exact bounding-sphere fit — so it fills
-  more of the frame while the shirt's silhouette stays inside at every yaw.
+  draft. The 3D preview consumes the same placement list and scale/offset values for its artwork placement.
+- The 3D card builds the T-shirt from the SVG mockup's own four panel paths (`lib/svg-garment.ts`,
+  `SvgShirtSurface`): the body is lofted from the `front-body` silhouette, the sleeves are tubes whose
+  radius and length follow the flat sleeve patterns, and the collar follows the front and back
+  necklines. A torso placement is mapped onto the front/back face of the measured body profile
+  (`bodyPlacement`), a sleeve placement onto the tube surface (`sleevePlacement`), and the artwork
+  texture is cropped to the placement box, so a layer sits at the same relative position on the 3D
+  shirt as it does on the SVG path. Moving, scaling or rotating a placement moves, scales or rotates
+  the artwork. The card opens at 0° (front). There is no bottom slider: a small in-card rotate icon
+  drags the garment left/right (yaw), and a visually hidden rotation range keeps keyboard control.
+  There is no up/down tilt. The front/back placements follow the turn. The card fits the garment with
+  `EDITOR_FIT_MARGIN` 0.80 — 20% closer than the exact bounding-sphere fit — so it fills more of the
+  frame while the shirt's silhouette stays inside at every yaw.
 - The mockup follows the Product box. `lib/editor-mockups.ts` maps each `EditorProduct` to an
   `EditorMockupDefinition`: the SVG file, the panel paths, the artwork transforms and the panel
-  bounds. T-Shirt keeps `tshirtpatten.svg` and its authored GLB. Phone switches both cards to
+  bounds. T-Shirt keeps `tshirtpatten.svg` and builds its 3D garment from that file's four paths.
+  Phone switches both cards to
   `public/editor/mockups/2d/phone-cover.svg` — the screen view and the printable case back — and the
   3D card builds its model by extruding the phone's own `back-body` path, because there is no phone
   GLB. The camera module is modelled as a rounded bump with three lenses and a flash. Switching
   product drops placements on panels the new product does not have (the T-shirt sleeves).
-- The 3D model is the SVG mockup's paths in three dimensions: for a product with an authored GLB the
-  model already assembles the panels; for a product without one, `SvgPathGarmentSurface` extrudes the
-  panel outline with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on
-  its panel's face.
+- The 3D model is the SVG mockup's paths in three dimensions. The T-shirt uses `SvgShirtSurface` (the
+  body loft and sleeve tubes above). The phone cover, which has no shirt panels, is built by
+  `SvgPathGarmentSurface`, which extrudes the panel outline with `SVGLoader` + `ExtrudeGeometry` and
+  paints each placement as a textured plane on its panel's face. `GLBGarmentSurface` and the authored
+  GLB remain in the file but are no longer mounted for the T-shirt.
 - The 3D artwork matches the SVG placement in colour, sharpness and position. The texture is
   rasterised at 3 px per artwork unit (2048 px cap), tagged sRGB and drawn with an unlit material,
   so the colour is the same as the SVG and is not shaded. The flat phone face turns mipmaps off so
@@ -291,7 +294,8 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   flipped with a 180 degree rotation about X, not a negative scale, so the body's caps stay
   correctly wound and the far side cannot show through. The product's `caseGradient` is baked
   into vertex colours, and the camera bump and lenses stay lit.
-- The GLB's base-colour map is a mid-grey fabric scan; it is dropped so the shirt keeps the flat
+- In `GLBGarmentSurface` (still in the file but no longer mounted for the T-shirt), the GLB's
+  base-colour map is a mid-grey fabric scan; it is dropped so a garment keeps the flat
   `SVG_MOCKUP_COLOR` of the 2D mockup (the normal and roughness maps keep the folds). A photo layer's
   tone/colour filter is an SVG `filter` attribute on a wrapper `<g>` around the `<image>`, because an
   SVG loaded as an image (the decal texture) ignores the CSS `filter` property but applies the
@@ -302,9 +306,9 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   the 3D decal spans the garment so the artwork continues onto the sleeves. The 2D surface draws an
   amber dashed print-area outline and does not clip the artwork to it. The SVG text is fetched through
   the image proxy, because a public R2 object is readable as an image but not CORS-readable as text.
-- The GLB's embedded textures are decoded from same-origin blob URLs, so the content policy's
-  `connect-src` includes `blob:`. Without it the garment renders untextured and the console reports
-  `THREE.GLTFLoader: Couldn't load texture`.
+- `GLBGarmentSurface`'s embedded textures are decoded from same-origin blob URLs, so the content
+  policy's `connect-src` includes `blob:`. Without it the garment renders untextured and the console
+  reports `THREE.GLTFLoader: Couldn't load texture`.
 - A texture is an SVG loaded as an image, and the browser refuses external resources inside one. A photo
   referenced by URL (the Photos library's Lorem Picsum placeholders, or a licensed R2 photo) therefore
   painted as the browser's broken-image glyph on the decal while the 2D mockup showed the photo. Before the
