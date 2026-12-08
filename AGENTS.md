@@ -172,7 +172,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Tests: `tests/product-mockup.test.cjs`.
 
 ## Editor 3D mockup (`components/EditorMockupPreview.tsx`, `lib/glb-panel-mapping.ts`, `lib/editor-mockups.ts`)
-- **The 3D Mockup is the SVG Mockup's paths in three dimensions.** `lib/editor-mockups.ts` holds one `EditorMockupDefinition` per product: the SVG source, the panel paths, the artwork transforms and the panel bounds. The T-shirt is built by `SvgShirtSurface` from those panel paths (`lib/svg-garment.ts`), not the authored GLB. A product without the four T-shirt panels — the phone cover — has no `modelUrl`, so `SvgPathGarmentSurface` extrudes the product's own `back-body` path with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on its panel's face. Do not special-case a product by name in the component; add a definition instead.
+- **The 3D Mockup is the SVG Mockup's paths in three dimensions.** `lib/editor-mockups.ts` holds one `EditorMockupDefinition` per product: the SVG source, the panel paths, the artwork transforms and the panel bounds. The T-shirt definition carries the authored GLB (`modelUrl`), which already assembles its four panels. A product without a GLB — the phone cover — has no `modelUrl`, so `SvgPathGarmentSurface` extrudes the product's own `back-body` path with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on its panel's face. Do not special-case a product by name in the component; add a definition instead.
 - `EditorProduct` drives both cards. `EditorCanvas` passes `product` to every `EditorMockupPreview`, and `editorMockupFor(product)` selects the panels for the SVG surface, the placement hit test and the 3D model. Product = Phone shows `public/editor/mockups/2d/phone-cover.svg` (front and back panels), never the T-shirt. A product switch filters out placements whose panel the new product does not have (the T-shirt sleeves cannot live on a phone cover).
 - The phone SVG is 3000 x 3500 with `front-body` (screen) and `back-body` (printable case) paths; `PHONE_MOCKUP` copies those `d` strings and `tests/editor-mockup-products.test.cjs` asserts they match the file. The camera module is drawn in the 2D artwork and modelled as a rounded bump with three lenses and a flash in 3D. Its `fitMargin` is 0.95 so the taller case clears the in-card rotate icon; the T-shirt keeps 0.80.
 - The SVG-extruded model uses the **back-body** outline as its body (one silhouette, not both side-by-side views), centres it at 1.35 units, flips SVG's downward Y, and maps a placement's `frame.center`/`width`/`height` through the same scale. `front-body` placements sit on the -Z face with the plane turned 180 degrees; `back-body` placements sit on +Z, which is what the card shows at 0 degrees.
@@ -2027,27 +2027,3 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The smoke base URL is hard-coded (`https://mhfashion.mhfashionmm.workers.dev`); change it in the workflow if
   the Worker's route changes.
 - The suite step needs `MH_TEST_ORIGIN` and `GUIDE_TEST_ORIGIN`; both are set to `http://127.0.0.1:3000`.
-
-## SVG-panel 3D T-shirt (`lib/svg-garment.ts`, `SvgShirtSurface`)
-- The T-shirt 3D card and the product viewer now use `SvgShirtSurface`, built from the SVG mockup's own
-  `front-body`, `back-body`, `left-sleeve` and `right-sleeve` paths. The authored GLB and
-  `GLBGarmentSurface` remain in the file but are no longer mounted for the T-shirt; `modelUrl` only picks
-  the four-panel surface over the phone-cover extrusion.
-- `buildSvgGarment` lofts the body from the front-body silhouette (superellipse sections, `DEPTH_RATIO`
-  0.34, `SECTION_POWER` 2.15), builds the sleeves as tubes from the flat sleeve patterns, and draws the
-  collar/neck ring from the front and back necklines. Artwork is placed by `bodyPlacement` (front/back
-  surface of the body profile) and `sleevePlacement` (tube surface), using the panel's own artwork
-  transform.
-- Use `boundsOf(frontPoints)` for the body scale, not the merged config's measured panel bounds: the
-  parsed SVG can report a different bbox than the path it carries, and the path's own proportions are the
-  shirt's shape.
-- The texture loader must start on a reused plane too. The mount effect starts a load, then the
-  `placements` effect re-runs `rebuildArtwork`; the reuse path has to call `startArtworkTexture`, or the
-  first load is discarded and the plane stays at opacity 0 (the print is invisible).
-- The back artwork is **not** X-flipped on the plane surface; a negative `scale.x` mirrors the design.
-  The sleeve placement is a flat plane on a curved tube, so a very large sleeve print can wrap/clip.
-- `transformPathData` (`lib/editor-svg-shapes.ts`) must treat every pair in a relative `c`/`s`/`q`/`t`
-  command as relative to the **command start**, not the previous pair. The old loop corrupted the
-  merged panel paths (the front body grew from 1711 to 2402 units) and shrank the shirt. Tests:
-  `tests/svg-garment.test.cjs`, the relative-curve cases in `tests/editor-svg-shapes.test.cjs`, and the
-  `SvgShirtSurface` wiring in `tests/glb-mockup.test.cjs`.

@@ -3242,30 +3242,20 @@ Verified in headless Chromium at 1440x900: the 2D SVG Mockup and the 3D decal no
 
 The product-page 3D viewer rebuilt its whole WebGL scene on every render: `Product3DMockup` created a fresh `placements` array and an inline `onError` callback, and `GLBGarmentSurface` listed `onError` in its build effect. A rotation or zoom drag therefore tore the scene down and reloaded every artwork texture, which read as the print appearing and disappearing. `GLBGarmentSurface` and `SvgPathGarmentSurface` now read `onError` through a ref (the build effect no longer depends on it), and `Product3DMockup` memoizes its placements and error callback. `ProductMockupPreview` also memoizes the design SVG string. The authored GLB garment and the SVG-extruded phone cover keep their previous look and placement.
 
-## 2026-12-08 — The 3D T-shirt is built from the SVG mockup's own panels
+## 2026-12-08 — The 3D T-shirt keeps the authored GLB garment
 
-The T-shirt 3D card and the product-page 3D viewer no longer mount the authored GLB. `SvgShirtSurface`
-builds the garment from the SVG mockup's four named paths (`front-body`, `back-body`, `left-sleeve`,
-`right-sleeve`) through the new `lib/svg-garment.ts`: the body is lofted from the front-body silhouette
-with superellipse sections, the sleeves are tubes whose radius and length come from the flat sleeve
-patterns, and the collar follows the front and back necklines. Placements are mapped with
-`bodyPlacement` (front/back face of the body profile) and `sleevePlacement` (tube surface), using each
-panel's own artwork transform. The phone cover keeps the extruded `SvgPathGarmentSurface`.
+The T-shirt 3D card was briefly rebuilt from the SVG mockup's four panel paths (a lofted body with tube
+sleeves). The owner rejected that look: the 3D Mockup must keep the authored GLB garment's real-shirt
+shape, so `EditorMockupPreview` mounts `GLBGarmentSurface` again for both the editor card and the
+product viewer, and `lib/svg-garment.ts` and its tests are removed. The SVG panel paths remain the
+semantic source for the 2D mockup and the print-area mapping; only the 3D surface reverted.
 
-Two defects were fixed on the way. `transformPathData` in `lib/editor-svg-shapes.ts` treated every pair
-of a relative `c`/`s`/`q`/`t` command as relative to the previous pair; the pairs are relative to the
-command start, and the old loop stretched the merged front-body path from 1711 to 2402 units, which
-shrank the 3D shirt. A reused artwork plane also restarted its texture load (`startArtworkTexture`), so
-the print stayed visible after the placements effect re-ran `rebuildArtwork`. Back artwork is no longer
-X-mirrored on the plane.
+One fix from that work is kept: `transformPathData` in `lib/editor-svg-shapes.ts` now measures every
+pair of a relative `c`/`s`/`q`/`t` command from the command start, not from the previous pair. The old
+loop corrupted the merged panel paths (the front body grew from 1711 to 2402 units) whenever an SVG
+with relative curves was parsed, including the R2 mockup SVG read by `lib/svg-mockup.ts`.
+`tests/editor-svg-shapes.test.cjs` pins the relative line and curve cases.
 
-Validation: `npx tsc -p apps/web/tsconfig.json --noEmit` and `npm run build --workspace=apps/web` pass;
-`node --test tests/*.test.cjs` reports **1112 tests, 1111 pass, 0 fail, 1 skipped** against the
-production server. In headless Chromium at 1440x900 with a seeded front placement (blue `F`) and back
-placement (green `B`), the 3D card shows a shirt-shaped red garment at 0° with the blue artwork and no
-green pixels, and at 180° with the green artwork and no blue pixels; the card reports
-"3D Mockup · SVG panels" and the console is clean. `tests/svg-garment.test.cjs` covers the pure geometry,
-and `tests/editor-svg-shapes.test.cjs` / `tests/glb-mockup.test.cjs` cover the path fix and the wiring.
-
-Remaining limitation: a sleeve placement is a flat plane on a curved tube, so a very large sleeve print
-can wrap or clip at the seam. No physical-phone pass was run.
+Validation: `npx tsc -p apps/web/tsconfig.json --noEmit`, `npm run build --workspace=apps/web` and the
+full `node --test tests/*.test.cjs` suite pass; a headless Chromium capture of the editor 3D card shows
+the authored GLB garment again.
