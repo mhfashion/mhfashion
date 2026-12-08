@@ -3617,3 +3617,12 @@ browser demo store, and `GET|DELETE /api/admin/attributes/usage` answers the cou
 archive. `getProductOptionGroups()` now reads `product_option_groups()` and maps it with
 `optionGroupsFromEngine()`, keeping each attribute's own key, so the storefront shows a product's real
 attributes; the 0001 tables remain the fallback when `0016` has not run.
+
+### 2026-12-08 — product configuration: assignment and compatibility
+
+`/admin/product-config` picks a Supabase product, then shows every library attribute as a row to tick, with
+its behaviour (required / optional / hidden), default value, customer visibility and order, saved through
+`save_product_attributes`. The same screen saves one compatibility rule at a time (parent, child, logic,
+what a broken rule does, which values each side may offer) through `save_compatibility_rule`, and lists the
+saved rules. `GET|PUT|POST /api/admin/product-config` authorize before reading, rate limit, validate the
+product id as a UUID and answer `no-store`.

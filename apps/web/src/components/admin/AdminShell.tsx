@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, Box, CircleHelp, Layers3, Library, ClipboardList, Globe2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X, Images } from "lucide-react";
+import { BarChart3, Bell, Blocks, Box, CircleHelp, Layers3, Library, ClipboardList, Globe2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Percent, Crown, Grid3x3, HandCoins, Settings, SlidersHorizontal, Sparkles, Tags, type LucideIcon, Users, X, Images } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ADMIN_NAV } from "@/lib/admin-nav";
 import type { AdminModuleId } from "@/lib/admin-demo-data";
@@ -13,6 +13,7 @@ const NAV_ICONS: Record<AdminModuleId, LucideIcon> = {
   orders: ClipboardList,
   products: Package,
   "product-types": Layers3,
+  "product-config": Blocks,
   photos: Images,
   posts: Newspaper,
   ads: Megaphone,

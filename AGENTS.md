@@ -409,9 +409,16 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   and keeps the attribute's own key, so a non-T-shirt attribute (Brand, Model, Case Type) needs no code.
   `getProductOptionGroups()` asks the engine first and falls back to the 0001 tables only when the function
   is missing.
-- `ADMIN_NAV`, `ADMIN_MODULES`, `NAV_ICONS` and `public/manus-routes.json` all carry the two new entries;
-  the manifest is **sorted by path**, so `attribute-library` precedes `attributes` and `product-types`
-  precedes `products` in `tests/guide-http.test.cjs` too.
+- `ADMIN_NAV`, `ADMIN_MODULES`, `NAV_ICONS` and `public/manus-routes.json` all carry the three engine
+  entries (`product-types`, `product-config`, `attribute-library`); the manifest is **sorted by path**, so
+  `attribute-library` precedes `attributes`, `product-config` precedes `product-types`, and
+  `product-types` precedes `products` in `tests/guide-http.test.cjs` too.
+- `/admin/product-config` is the per-product screen: it lists the **Supabase** products (the browser demo
+  products are not offered), saves the attribute assignment through `save_product_attributes` and one
+  compatibility rule through `save_compatibility_rule`. The compatibility model is per side — which parent
+  values and which child values may be offered — so do not draw it as a 2D matrix; that would promise a
+  cell-level rule the table cannot store.
+- `saveAssignments` numbers `sortOrder` by row position (`index * 10`), so the table order is the page order.
 
 ## Attribute Management (`apps/web/src/lib/admin-attributes.ts`, `components/admin/AdminAttributes.tsx`)
 - `data.attributeChain` is the canonical §4.1 vocabulary (order, label, options, enabled). It is **not** the editor's chain: `lib/editor-attributes.ts` stays static until the editor is reopened (owner directive 1), and the screen says so.

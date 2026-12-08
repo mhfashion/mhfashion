@@ -625,3 +625,99 @@ export function toEngineAttribute(attribute: CatalogAttribute): EngineAttribute 
     })),
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Product configuration: the picker, the assignment and the matrix     */
+/* ------------------------------------------------------------------ */
+
+export type AdminProductSummary = {
+  id: string;
+  slug: string;
+  name: string;
+  typeCode: string | null;
+  typeName: string | null;
+  publicationStatus: string;
+};
+
+export type ProductAssignmentRow = {
+  attributeId: string;
+  key: string;
+  label: string;
+  mode: "required" | "optional" | "hidden";
+  sortOrder: number;
+  defaultValue: string | null;
+  customerVisible: boolean;
+  values: string[];
+};
+
+export async function listAdminProducts(): Promise<CatalogResult<AdminProductSummary[]>> {
+  const client = serverClient();
+  if (!client) return { ok: false, issues: [], error: "not-configured" };
+  const { data, error } = await client
+    .from("products")
+    .select("id, slug, name, publication_status, product_types (code, name)")
+    .order("name", { ascending: true })
+    .limit(500);
+  if (error) return { ok: false, issues: [], error: error.message };
+  return {
+    ok: true,
+    data: ((data ?? []) as Row[]).map((row) => {
+      const type = (row.product_types as { code?: string; name?: string } | null) ?? null;
+      return {
+        id: String(row.id),
+        slug: String(row.slug ?? ""),
+        name: String(row.name ?? ""),
+        typeCode: type?.code ?? null,
+        typeName: type?.name ?? null,
+        publicationStatus: String(row.publication_status ?? "draft"),
+      };
+    }),
+  };
+}
+
+/** The attributes a product sells, in the order the page shows them, with their offered values. */
+export async function listProductAssignments(productId: string): Promise<CatalogResult<ProductAssignmentRow[]>> {
+  const client = serverClient();
+  if (!client) return { ok: false, issues: [], error: "not-configured" };
+  const { data, error } = await client
+    .from("product_attributes")
+    .select("attribute_id, sort_order, mode, default_value, customer_visible, attributes (key, label)")
+    .eq("product_id", productId)
+    .order("sort_order", { ascending: true });
+  if (error) return { ok: false, issues: [], error: error.message };
+
+  const attributeIds = ((data ?? []) as Row[]).map((row) => String(row.attribute_id));
+  if (attributeIds.length === 0) return { ok: true, data: [] };
+
+  const { data: values, error: valueError } = await client
+    .from("attribute_values")
+    .select("attribute_id, value, sort_order")
+    .in("attribute_id", attributeIds)
+    .eq("enabled", true)
+    .is("archived_at", null)
+    .order("sort_order", { ascending: true });
+  if (valueError) return { ok: false, issues: [], error: valueError.message };
+
+  const byAttribute = new Map<string, string[]>();
+  for (const row of (values ?? []) as Row[]) {
+    const id = String(row.attribute_id);
+    byAttribute.set(id, [...(byAttribute.get(id) ?? []), String(row.value)]);
+  }
+
+  return {
+    ok: true,
+    data: ((data ?? []) as Row[]).map((row) => {
+      const attribute = (row.attributes as { key?: string; label?: string } | null) ?? null;
+      return {
+        attributeId: String(row.attribute_id),
+        key: attribute?.key ?? "",
+        label: attribute?.label ?? "",
+        mode: (row.mode as ProductAssignmentRow["mode"] | null) ?? "required",
+        sortOrder: Number(row.sort_order ?? 0),
+        defaultValue: (row.default_value as string | null) ?? null,
+        customerVisible: row.customer_visible !== false,
+        values: byAttribute.get(String(row.attribute_id)) ?? [],
+      };
+    }),
+  };
+}

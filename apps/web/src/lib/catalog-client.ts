@@ -133,3 +133,66 @@ export function archiveAttribute(
     method: "DELETE",
   });
 }
+
+export type ApiProductSummary = {
+  id: string;
+  slug: string;
+  name: string;
+  typeCode: string | null;
+  typeName: string | null;
+  publicationStatus: string;
+};
+
+export type ApiAssignment = {
+  attributeId: string;
+  key: string;
+  label: string;
+  mode: "required" | "optional" | "hidden";
+  sortOrder: number;
+  defaultValue: string | null;
+  customerVisible: boolean;
+  values: string[];
+};
+
+export type ApiRule = {
+  id: string;
+  parent: string;
+  child: string;
+  logic: "and" | "or";
+  mode: "restrict" | "require" | "hide";
+  enabled: boolean;
+  values: { side: "parent" | "child"; value: string; allowed: boolean }[];
+};
+
+export type ProductConfigPayload = {
+  productId: string;
+  assignments: ApiAssignment[];
+  rules: ApiRule[];
+  library: ApiAttribute[];
+};
+
+export function loadAdminProducts(): Promise<CatalogApiResult<{ products: ApiProductSummary[] }>> {
+  return call("/api/admin/product-config");
+}
+
+export function loadProductConfig(productId: string): Promise<CatalogApiResult<ProductConfigPayload>> {
+  return call(`/api/admin/product-config?product=${encodeURIComponent(productId)}`);
+}
+
+export function saveAssignments(
+  productId: string,
+  rows: { key: string; mode: string; sortOrder: number; defaultValue: string | null; customerVisible: boolean }[],
+): Promise<CatalogApiResult<{ applied: number }>> {
+  return call("/api/admin/product-config", { method: "PUT", body: JSON.stringify({ productId, rows }) });
+}
+
+export function saveRule(input: {
+  productId: string;
+  parent: string;
+  child: string;
+  logic: "and" | "or";
+  mode: "restrict" | "require" | "hide";
+  values: { side: "parent" | "child"; value: string; allowed: boolean }[];
+}): Promise<CatalogApiResult<{ ruleId: string }>> {
+  return call("/api/admin/product-config", { method: "POST", body: JSON.stringify(input) });
+}

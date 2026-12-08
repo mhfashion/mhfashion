@@ -36,6 +36,7 @@ export type AdminModuleId =
   | "orders"
   | "products"
   | "product-types"
+  | "product-config"
   | "photos"
   | "posts"
   | "ads"
@@ -777,6 +778,7 @@ export const ADMIN_MODULES: { id: AdminModuleId; label: string }[] = [
   { id: "orders", label: "Orders" },
   { id: "products", label: "Products" },
   { id: "product-types", label: "Product Types" },
+  { id: "product-config", label: "Product Config" },
   { id: "photos", label: "Photos" },
   { id: "posts", label: "Posts" },
   { id: "ads", label: "Ads" },

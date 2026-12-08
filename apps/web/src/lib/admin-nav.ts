@@ -9,6 +9,7 @@ export const ADMIN_NAV: { id: AdminModuleId; label: string; href: string }[] = [
   { id: "orders", label: "Orders", href: "/admin/orders" },
   { id: "products", label: "Products", href: "/admin/products" },
   { id: "product-types", label: "Product Types", href: "/admin/product-types" },
+  { id: "product-config", label: "Product Config", href: "/admin/product-config" },
   { id: "photos", label: "Photos", href: "/admin/photos" },
   { id: "posts", label: "Posts", href: "/admin/posts" },
   { id: "ads", label: "Ads", href: "/admin/ads" },

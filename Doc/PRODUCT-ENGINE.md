@@ -289,3 +289,22 @@ still read when the function is absent, so a database that has not run `0016` ke
 
 **Still to build** (next phases): product → attribute assignment on the product screen, the compatibility
 matrix, the variant generator and inventory, and the checkout's server-side variant re-validation.
+
+## 14. Phase 3 — product configuration (assignment + compatibility)
+
+`/admin/product-config` (`AdminProductConfig.tsx`) works on one catalogue product at a time. A product picker
+lists the Supabase rows (`listAdminProducts`, with the type name and draft state); choosing one loads the
+product's assignment, its compatibility rules and the whole attribute library in one request.
+
+- **Assignment.** Every library attribute is a row: tick it to sell it, then set the behaviour (required /
+  optional / hidden), the default value, whether customers see it, and its position — the table order is the
+  order the product page shows. Saving sends the ticked rows to `save_product_attributes`, which refuses to
+  drop an attribute that still prices a variant and reports the count.
+- **Compatibility.** Pick a parent and a child attribute from the ticked ones, choose the logic (all / any)
+  and what a broken rule does (restrict / require / hide), then tick the values each side may offer. The
+  screen shows the saved rules for the pair and the whole list, so a rule is never invisible.
+- **Route.** `GET /api/admin/product-config` answers the picker; `GET ?product=<uuid>` answers the
+  configuration; `PUT` saves the assignment; `POST` saves a rule. All four authorize first, rate limit, and
+  answer `no-store`; the product id is UUID-checked before it reaches a query.
+
+Next: the variant generator and inventory, then the checkout's server-side re-validation.

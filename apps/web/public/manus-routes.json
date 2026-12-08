@@ -49,6 +49,10 @@
       "title": "Admin Posts"
     },
     {
+      "path": "/admin/product-config",
+      "title": "Admin Product Configuration"
+    },
+    {
       "path": "/admin/product-types",
       "title": "Admin Product Types"
     },
