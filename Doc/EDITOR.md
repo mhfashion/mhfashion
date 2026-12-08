@@ -321,6 +321,16 @@ Nine presets: rectangle, rounded rectangle, ellipse, triangle, diamond, line, ar
   the other card can remain open, and all artwork placements and Canvas layers are preserved. Reopen the SVG
   from the workspace's `Add Mockup` control and reopen the 3D card from the SVG Mockup options menu.
 
+- The SVG card renders the garment with a realistic fabric pass. `components/GarmentRealisticLayer.tsx`
+  draws the original path data and layers a diagonal key/fill light, side and hem shadows, a chest sheen,
+  a knit pattern, `feTurbulence` grain, displaced wrinkle strokes, a collar shadow, an inner edge shadow
+  and a rim light on top. `lib/garment-appearance.ts` derives the palette, the fold zones and the fixed
+  light direction from each component's own bounds, so no path is redrawn or resized. Shadow strength is
+  scaled by the garment's lightness (`palette.shade`), so a white shirt stays white and a black one still
+  shows form. A second, weaker pass is clipped to the print area after the artwork, so a placed design
+  picks up the same folds instead of reading as a flat sticker. This is appearance only: rotation and true
+  depth still belong to the 3D card.
+
 ## 13. Header bar
 
 `components/EditorHeaderBar2.tsx` holds the order-facing controls:

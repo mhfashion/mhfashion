@@ -402,6 +402,33 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Owner rule (2026-11-21): a takedown never touches `orders` — a paid order is still produced and delivered. `recordDesignTakedown` returns `{ ...setDesignStatus(...), designTakedowns: [...] }` and nothing else; `tests/admin-takedown.test.cjs` asserts the orders are byte-identical afterwards.
 - Tests: `tests/admin-takedown.test.cjs`.
 
+## Realistic SVG garment appearance (`lib/garment-appearance.ts`, `components/GarmentRealisticLayer.tsx`)
+- The original SVG paths are the only geometry. `GarmentRealisticLayer` draws the garment's own `d` strings and
+  adds fabric passes on top; it never redraws, resizes or renames a path. `garmentPalette`, `garmentZones` and
+  `zoneStrokes` derive colour and fold geometry from a component's own bounds, so the SVG stays the source of truth.
+- Two modes: `fill` (the renderer paints the base colour — a standalone mockup) and `overlay` (the 2D SVG mockup
+  keeps its `<image>` and only adds the shading passes, so any extra layer in an R2 SVG survives).
+- Passes, in paint order: base fill (fill mode), diagonal key/fill volume gradient, side and hem shadows, chest
+  sheen, knit pattern, `feTurbulence` grain (`mix-blend-mode: overlay`), wrinkle strokes warped by
+  `feDisplacementMap`, collar shadow, inner edge shadow, rim light. Shadow opacity is scaled by `palette.shade`
+  (0.35 white … 1 black) so a white shirt does not turn grey and a black one still shows form.
+- `GARMENT_LIGHT` is fixed; a colour change must never move the key/fill/rim direction.
+- The 2D mockup card mounts it for the T-shirt only (`product === "T-Shirt"`). A second pass after the artwork is
+  clipped to the print area (`data-editor-mockup-print-shading`, `realism={0.5}`), so the print picks up the
+  fabric's folds instead of reading as a sticker. The clip ids come from `useId()` because the surface can mount
+  twice.
+- Zones are fractions of each component's bounds in `ZONE_TABLE` (body / sleeve / neck), so the front and back
+  panels get the same construction without a per-side table. Add a zone there, never in the component.
+- `components` is memoized in `MockupSvgSurface` (`useMemo` on `config`), so dragging artwork does not rebuild the
+  fabric layer. The filters themselves are static; do not put a per-frame value in a filter attribute.
+- This is appearance, not 3D: no rotation, no true perspective. Front/back consistency and rotation stay with the
+  GLB card. The spec's original layer ids (`Font_Print`, `Back_Print`, `Font_Body`, `Back_Body`, `Right_Sleeve`,
+  `Left_Sleeve`, `Neck_Rib`) are not in `public/editor/mockups/2d/tshirtpatten.svg` (it has `front-body` /
+  `back-body` / `left-sleeve` / `right-sleeve`); the renderer takes roles, so the owner's original 7-layer SVG can
+  be dropped in without changing the engine.
+- Tests: `tests/garment-appearance.test.cjs` (palette order, shade factor, zones in bounds, stroke geometry,
+  fixed light, deterministic noise, and the wiring in `EditorMockupPreview`).
+
 ## Product page preview (`components/ProductMockupPreview.tsx`)
 - The media column is `minmax(0,640px)` on `lg`. The photo box is **landscape**, never square: `h-[170px]` on phones, `sm:aspect-[16/10]` above, so the media block costs one photo's height and nothing more. The box is white while a photo is showing (mockups ship on white) and `bg-bg` for the placeholder.
 - The thumbnails are a **rail on the left**, not a strip underneath: `data-product-thumbs` is `absolute inset-y-0 left-0` inside the box's wrapper, the photo gets `ml-12 sm:ml-16`, and the rail scrolls internally with `[scrollbar-width:none]`. Tiles are fixed `h-11 w-11 sm:h-14 sm:w-14` — sizing them with `w-full`/`aspect-square` let a classic scrollbar narrow the rail and squash them to 41px.

@@ -3276,3 +3276,27 @@ Verified in headless Chromium on a temporary preview route (since the local cata
 scroll overflow, and the garment's pixels sit inside the box with margin on all four sides. The route
 was removed after the check; `tests/product-mockup.test.cjs` pins the rail and the `scaleMultiplier={1}`
 wiring.
+
+## 2026-12-08 — Realistic SVG garment appearance (stage 1)
+
+The SVG Mockup card no longer paints the garment as a flat vector. `lib/garment-appearance.ts` derives a
+lightness-aware palette, deterministic fold zones per component role and a fixed key/fill/rim light
+direction from each component's own bounds; `components/GarmentRealisticLayer.tsx` paints those passes over
+the original path data: diagonal volume gradient, side and hem shadows, chest sheen, knit pattern,
+`feTurbulence` grain, `feDisplacementMap`-warped wrinkle strokes, collar shadow, inner edge shadow and rim
+light. The paths are only ever read (`d`, `bounds`), so the SVG stays the editable source of truth.
+
+The 2D card mounts the renderer in `overlay` mode, so the SVG image underneath survives (an R2 SVG's extra
+layers are not lost), and a second pass at `realism={0.5}` is clipped to the print area after the artwork,
+so a placed design picks up the fabric folds. Shadow passes weaken on light colours (`palette.shade` 0.35
+for white, 1 for black), which keeps a white shirt from turning grey.
+
+Verified in headless Chromium: the standalone render at 1440 (red, black, white, green) shows volume,
+folds and rim light on every colour; the editor card shows the same passes at 292×313; and after adding a
+text layer and dragging it onto `front-body`, the placement renders with one print-shading group over it.
+`tsc` clean; full suite 1114 tests, 1113 pass, 0 fail, 1 skipped.
+
+Still open from the brief: WebGL/GLSL shading and Canvas 2D texture processing, true perspective print
+mapping, and the original 7-layer SVG (`Font_Print`, `Back_Print`, `Font_Body`, `Back_Body`,
+`Right_Sleeve`, `Left_Sleeve`, `Neck_Rib`) — the repository's `tshirtpatten.svg` carries the four panel
+paths only. The renderer takes roles, so that file can be dropped in without changing the engine.

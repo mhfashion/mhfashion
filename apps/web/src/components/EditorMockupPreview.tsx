@@ -11,6 +11,8 @@ import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mocku
 import type { EditorProduct } from "@/lib/editor-product";
 import { PHONE_MOCKUP, mockupPrintAreaFor, printAreaFromArtwork, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId } from "@/lib/editor-mockups";
 import { mergeSvgMockupConfig, parseSvgMockup, type SvgMockupPrintArea, type SvgMockupReading } from "@/lib/svg-mockup";
+import GarmentRealisticLayer from "@/components/GarmentRealisticLayer";
+import type { GarmentComponent } from "@/lib/garment-appearance";
 import {
   artworkTextureDocument,
   buildGlbPanelRegions,
@@ -100,6 +102,16 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
   const view = config.viewBox ?? { x: 0, y: 0, width: 3000, height: 3500 };
   const svgRef = useRef<SVGSVGElement>(null);
   const [unitScale, setUnitScale] = useState(1);
+  // Fabric shading is derived from the SVG's own panel paths; nothing is redrawn.
+  const realisticComponents = useMemo<GarmentComponent[]>(() => {
+    if (product !== "T-Shirt") return [];
+    return (Object.entries(config.panels) as [MockupPanelId, EditorMockupPanel][]).map(([id, panel]) => ({
+      id,
+      path: panel.path,
+      role: id.includes("sleeve") ? "sleeve" : "body",
+      bounds: panel.bounds,
+    }));
+  }, [product, config]);
   const [hoveredHandle, setHoveredHandle] = useState<string | null>(null);
   useEffect(() => {
     const svg = svgRef.current;
@@ -146,6 +158,9 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
         onError={(event) => event.currentTarget.setAttribute("href", config.svgFallback)}
         x={view.x} y={view.y} width={view.width} height={view.height} preserveAspectRatio="xMidYMid meet"
       />
+      {realisticComponents.length > 0 ? (
+        <GarmentRealisticLayer components={realisticComponents} color={SVG_MOCKUP_COLOR} mode="overlay" />
+      ) : null}
       <defs>
         <pattern id="editor-mockup-grid" width="300" height="350" patternUnits="userSpaceOnUse">
           <path d="M 300 0 L 0 0 0 350" fill="none" stroke="#3d84b8" strokeOpacity="0.48" strokeWidth="8" />
@@ -164,6 +179,11 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
                 <g transform={`translate(${artwork.x} ${artwork.y}) scale(${artwork.scaleX} ${artwork.scaleY})`} dangerouslySetInnerHTML={{ __html: placement.artworkSvg }} />
               </g>
             ))}
+            {printArea && placements.some((placement) => placement.panel === panel) ? (
+              <g data-editor-mockup-print-shading="true">
+                <GarmentRealisticLayer components={realisticComponents} color={SVG_MOCKUP_COLOR} mode="overlay" realism={0.5} contactShadow={false} printAreaPath={printArea.path} />
+              </g>
+            ) : null}
             {printArea && (
               <path d={printArea.path} fill="none" stroke="#f59e0b" strokeOpacity="0.75" strokeWidth="8" strokeDasharray="24 16" pointerEvents="none" data-editor-mockup-print-area={printArea.id} />
             )}
