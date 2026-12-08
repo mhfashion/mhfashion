@@ -221,6 +221,26 @@ test("the editor keeps its open design so the product page can preview it", () =
   assert.match(canvas, /Restored the design from your last visit/);
 });
 
+test("a colour photo replaces the 3D garment, and the rotate button brings it back", () => {
+  const preview = readFileSync(path.join(__dirname, "..", "apps/web/src/components/ProductMockupPreview.tsx"), "utf8");
+  // A T-shirt keeps its look photos: they are fetched once a photo is picked, never on load.
+  assert.equal(/useProduct3DMockup \? \[\] : mockupCandidates/.test(preview), false, "a T-shirt lost its look photos");
+  assert.match(preview, /const \[show3d, setShow3d\] = useState\(true\)/);
+  assert.match(preview, /useProduct3DMockup && show3d\s*\n\s*\? \[\]\s*\n\s*: mockupCandidates\(/);
+  // 3D is the default view; a look photo takes over, and the rotate button returns the garment.
+  assert.match(preview, /const show3dView = useProduct3DMockup && \(show3d \|\| !src\)/);
+  assert.match(preview, /\{show3dView \? \(\s*\n\s*<div data-product-3d-viewer/, "the media box no longer follows the view");
+  // picking a rail tile selects the colour and shows that close-up
+  assert.match(preview, /onSelectColour\?\.\(thumb\.name\);\s*\n\s*\/\/[^\n]*\n\s*setShow3d\(false\)/);
+  // the rotate button sits where the garment's own icon does and brings the 3D view back
+  assert.match(preview, /data-product-3d-switch/);
+  assert.match(preview, /aria-label="Show 3D mockup"/);
+  assert.match(preview, /onClick=\{\(\) => setShow3d\(true\)\}/);
+  // the enlarged view follows the box rather than always mounting the 3D model
+  const lightboxBlock = preview.slice(preview.indexOf("data-product-lightbox"));
+  assert.match(lightboxBlock, /\{show3dView \? \(\s*\n\s*<Product3DMockup/);
+});
+
 test("colour thumbnails skip the generic default look", () => {
   const all = mockup.mockupCandidates("chaos-theory", { color: "Navy" }, { base: "https://cdn.test", extensions: ["webp"], legacy: false });
   assert.deepEqual(all, ["https://cdn.test/mockups/product/chaos-theory/navy.webp", "https://cdn.test/mockups/product/chaos-theory/default.webp"]);

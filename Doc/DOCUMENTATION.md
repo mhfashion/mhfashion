@@ -3360,3 +3360,26 @@ Verified in Chromium at 1440 x 900 against a stub catalogue: the dialog reports 
 inputs and no rotate icon, and the screenshot shows only the shirt and the X. `tests/product-mockup.test.cjs`
 now slices the lightbox block out of the source and fails if `showControls={false}` or the removal of
 `showRotationControl` drifts.
+
+## 2026-12-08 — The colour rail drives the media box
+
+The product page's left rail is the product's close-ups: one tile per colour, showing that colour's
+R2 look photo (`mockups/product/<slug>/<colour>-<fit>-<sleeve>.<ext>`) and the colour swatch when the
+bucket has no photo yet. Picking a tile now also swaps the media box to that photo, and the round rotate
+button at the bottom centre brings the 3D GLB back.
+
+- `ProductMockupPreview` keeps a `show3d` flag (default `true`). A tile click calls `onSelectColour` and
+  `setShow3d(false)`; the switch button calls `setShow3d(true)`. `show3dView = useProduct3DMockup &&
+  (show3d || !src)` means a colour with no photo keeps the 3D garment rather than an empty box.
+- Look photos are only requested once a tile is picked: `candidates` is `[]` while `show3d` is on, so a
+  T-shirt page fires no mockup requests on load (the rail's own tiles already load the photos they show).
+- The rotate glyph moved out of `EditorMockupPreview` as `ProductRotation3DIcon` with a `marker` prop; the
+  switch button draws it with `marker={false}` so `[data-product-3d-rotation-icon]` still means the drag
+  handle only.
+- The enlarged lightbox follows the same branch, so zooming a photo shows the photo, not the garment.
+
+Verified in Chromium at 1440x900 and 390x844 against a stub catalogue plus three generated look photos:
+load = 3D, White tile = white photo with the switch button, rotate = 3D garment back, Red then Black tiles
+= their photos. No horizontal overflow on the phone; the switch button measures 44x44 there.
+`tests/product-mockup.test.cjs` pins the flag, the gated candidates, the tile handler, the switch button
+and the lightbox branch.

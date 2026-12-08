@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
-import { Product3DMockup } from "@/components/EditorMockupPreview";
+import { Product3DMockup, ProductRotation3DIcon } from "@/components/EditorMockupPreview";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import type { DesignOverlay } from "@/lib/design-draft";
 import {
@@ -161,12 +161,19 @@ export default function ProductMockupPreview({
   const { color, fit, sleeve, size } = selection;
   const normalizedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space");
+  // The 3D garment is the default view; picking a colour photo shows that close-up, and the rotate
+  // button brings the garment back. A look with no photo keeps the 3D view, and a T-shirt asks the
+  // bucket for nothing until a photo is picked.
+  const [show3d, setShow3d] = useState(true);
   const candidates = useMemo(
-    () => useProduct3DMockup ? [] : mockupCandidates(slug, { color, fit, sleeve }, { set: "product", fallback: imageUrl ?? null }),
-    [slug, color, fit, sleeve, imageUrl, useProduct3DMockup],
+    () => (useProduct3DMockup && show3d
+      ? []
+      : mockupCandidates(slug, { color, fit, sleeve }, { set: "product", fallback: imageUrl ?? null })),
+    [slug, color, fit, sleeve, imageUrl, show3d, useProduct3DMockup],
   );
   const { src, advance, imgRef } = useFallbackImage(candidates);
-  const status = useProduct3DMockup ? "3d" : !src ? "empty" : src === imageUrl ? "catalog" : "mockup";
+  const show3dView = useProduct3DMockup && (show3d || !src);
+  const status = show3dView ? "3d" : !src ? "empty" : src === imageUrl ? "catalog" : "mockup";
   const label = selectionLabel({ color, fit, sleeve });
   // The 3D surface reloads its artwork when this string changes, so keep it stable across the
   // rotation/zoom renders of the same design.
@@ -257,7 +264,11 @@ export default function ProductMockupPreview({
           className={thumb.className}
           candidates={thumb.candidates}
           selected={color === thumb.name}
-          onSelect={() => onSelectColour?.(thumb.name)}
+          onSelect={() => {
+            onSelectColour?.(thumb.name);
+            // The rail is the product's close-ups: picking one shows that photo in the media box.
+            setShow3d(false);
+          }}
         />
       ))}
     </div>
@@ -276,7 +287,7 @@ export default function ProductMockupPreview({
           // letterbox bars disappear into the photo.
           className={`group relative h-[170px] overflow-hidden rounded-2xl border border-border/70 sm:aspect-[16/10] sm:h-auto ${src ? "bg-white" : "bg-bg"} ${rail ? "ml-12 sm:ml-16" : ""}`}
         >
-          {useProduct3DMockup ? (
+          {show3dView ? (
             <div data-product-3d-viewer className="h-full w-full">
               <Product3DMockup
                 garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
@@ -320,6 +331,18 @@ export default function ProductMockupPreview({
               <span className="pointer-events-none absolute bottom-2 right-2 hidden items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[9px] font-bold text-white shadow-sm group-hover:flex">
                 <Maximize2 size={10} /> Zoom
               </span>
+              {useProduct3DMockup ? (
+                <button
+                  type="button"
+                  aria-label="Show 3D mockup"
+                  title="Show the 3D mockup"
+                  data-product-3d-switch
+                  onClick={() => setShow3d(true)}
+                  className="absolute bottom-3 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full bg-white/95 text-text-primary shadow-md ring-1 ring-border/70 backdrop-blur [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                >
+                  <ProductRotation3DIcon marker={false} />
+                </button>
+              ) : null}
             </>
           ) : (
             <div data-product-preview-empty role="status" className="flex h-full w-full items-center justify-center text-xs text-text-muted">
@@ -349,7 +372,7 @@ export default function ProductMockupPreview({
             <X size={16} />
           </button>
           <div className="relative aspect-square w-full max-w-[min(92vw,640px)]">
-            {useProduct3DMockup ? (
+            {show3dView ? (
               <Product3DMockup
                 garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
                 garmentSize={size ?? undefined}

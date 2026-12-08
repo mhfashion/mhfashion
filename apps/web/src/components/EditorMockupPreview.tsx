@@ -1341,9 +1341,9 @@ function ThreeDPreview({ rotation, config, onModelError, placements }: { rotatio
 /** Compact product-page viewer that reuses the same real GLB garment as the Editor. */
 const PRODUCT_SIZE_SCALE: Record<string, number> = { XS: 0.94, S: 0.97, M: 1, L: 1.03, XL: 1.06, XXL: 1.09 };
 
-function ProductRotation3DIcon() {
+export function ProductRotation3DIcon({ marker = true }: { marker?: boolean } = {}) {
   return (
-    <svg data-product-3d-rotation-icon aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
+    <svg data-product-3d-rotation-icon={marker ? "true" : undefined} aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round">
       <path d="M16 10 21 13.1 16 16.2 11 13.1 16 10Z" />
       <path d="M11 13.1v5.8l5 3.1 5-3.1v-5.8M16 16.2V22" />
       <path d="M5 12.2c3-7.1 19-7.1 22 0" />
