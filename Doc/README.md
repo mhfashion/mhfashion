@@ -13,6 +13,7 @@ test checks that every file here is listed.
 | `R2-STORAGE.md` | the R2 bucket layout, key patterns and upload rules | the bucket layout changes |
 | `APP.md` | the Flutter app in `App/`: screens, the shared catalogue, delivery fees and orders | a screen, a data source or the app's build changes |
 | `ASSETS-WORKER-DEPLOY.md` | the two workflow files for the assets Worker and the bucket backup, kept here until a token with the `workflow` scope adds them | they are added to `.github/workflows/` |
+| `PRODUCT-ENGINE.md` | the Universal Product Configuration Engine: data model, capabilities, compatibility semantics, variants, pricing, publishing and the staged plan | the engine's schema, rules or phases change |
 
 Related places: `Plan/PLAN.md` (Part I project plan, Part II editor plan), `SQL/` (numbered migrations),
 `Worker/assets.ts` (the R2 asset Worker, once built), `App/` (the Flutter app), `AGENTS.md` (agent rules) and `README.md` (repository map).

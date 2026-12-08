@@ -345,6 +345,36 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Tests: `tests/admin-price-table.test.cjs`.
 
 
+## Universal Product Configuration Engine (`SQL/0015`, `lib/product-engine.ts`)
+- The engine is **one** model for every product type: `product_types` (code, capabilities, editor profile,
+  layout, pricing mode, inventory policy) + the shared attribute library + compatibility rules + variants.
+  Never add a table, column or component per category. `Doc/PRODUCT-ENGINE.md` is the architecture and the
+  phase plan; read it before touching any of this.
+- `SQL/0012` still owns the pricing tables and functions; `0015` **extends in place** (`add column if not
+  exists`) and adds the missing modules. Do not rewrite 0012.
+- `product_types.capabilities` holds the eleven `supports_*` keys; a feature exists only when its type
+  declares it. A type without `supports_editor` is sold as shown — that is the "purchasable but not
+  customizable" case, not an error.
+- Compatibility is `(parent, child, logic and|or, mode restrict|require|hide, values)`. `compatible_values()`
+  in SQL and `compatibleValues()` in `lib/product-engine.ts` must stay identical: the storefront, the admin
+  grid and the generator all read one of them. `reconcileSelection()` clears a child a changed parent no
+  longer allows.
+- Variant identity is `variant_signature(jsonb)` = sorted `key=value` joined with `|`; the TS twin is
+  `variantSignature()`. `generate_product_variants()` only inserts new signatures, skips hidden attributes
+  and keeps early stops for optional ones.
+- `resolve_variant_price()`: a fixed `variant_prices` row wins, otherwise base + per-value surcharges with
+  the product's rounding; MMK and USD are computed independently and never converted unless
+  `product_pricing.convert_currency` is on.
+- Publishing goes through `publish_product_configuration()` (refuses active variants missing a price,
+  snapshots into `product_configuration_versions`, supersedes the previous one). `readinessReport()` /
+  `canPublish()` decide what blocks: only `missing`/`error`, never `unsupported`/`warning`.
+- Archiving is a status change (`archive_product()`), never a delete — orders, designs and price history
+  keep their references.
+- The storefront must render from `product_configuration(product_id)` and re-validate the chosen variant and
+  its price on the server; client-submitted prices are never trusted.
+- Tests: `tests/product-engine.test.cjs` (matrix, AND/OR, hide, stale child, generator, signature parity,
+  pricing, sellability, readiness, and that the migration creates every table and function).
+
 ## Attribute Management (`apps/web/src/lib/admin-attributes.ts`, `components/admin/AdminAttributes.tsx`)
 - `data.attributeChain` is the canonical §4.1 vocabulary (order, label, options, enabled). It is **not** the editor's chain: `lib/editor-attributes.ts` stays static until the editor is reopened (owner directive 1), and the screen says so.
 - The chain drives the pricing grid's labels and column order (`scopeAttributes` ranks by chain position), and `tshirtPostDraftFrom(post, chainAsPostAttributes(data))` seeds a new post from the enabled attributes. Stored posts keep their own options — do not "normalise" them against the chain, or an admin edit would silently rewrite published posts.

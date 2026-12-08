@@ -3563,3 +3563,24 @@ picks the layer, and the drag writes the canvas transform — so the artwork tra
 surfaces always agree. Measured in Chromium at 1440x900: a 50 x 35 px mockup drag moved the artwork 50 x 35 px
 (canvas layer 512 units, 149.6 px) and a 40 px canvas drag moved the mockup 13.35 px; the card itself never
 moved. A press on empty mockup space still drags the card, and the design is never clipped to the print area.
+
+### 2026-12-08 — Universal Product Configuration Engine, phase 1
+
+The owner's specification asks for one configuration engine for every product type instead of per-category
+tables and screens. Phase 1 is shipped: `SQL/0015_product_configuration_engine.sql` extends the existing
+0012 tables in place and adds product types (with capability profiles), the compatibility matrix
+(`attribute_compatibility_rules` + `_values`, AND/OR, restrict/require/hide), rule-based pricing
+(`product_pricing`, `product_price_rules`), inventory movements, metadata-driven custom fields, the
+integration registry, configuration versions and an audit history. Its functions are
+`variant_signature()`, `compatible_values()`, `generate_product_variants()`, `resolve_variant_price()`,
+`publish_product_configuration()`, `archive_product()` and `product_configuration()` (the storefront read).
+Ten product types are seeded and existing products are linked by their current `product_type`, so nothing
+leaves the shop.
+
+`apps/web/src/lib/product-engine.ts` mirrors the rules for the screens and the tests: capability keys,
+compatibility filtering with AND/OR, selection reconciliation, the combination generator, the price resolver
+(fixed wins, rounding, no silent currency conversion), sellability, and the readiness checker that blocks
+only on `missing`/`error`. `tests/product-engine.test.cjs` covers all of it against the owner's Fabric
+Type → GSM table. `Doc/PRODUCT-ENGINE.md` records the architecture and the remaining phases (admin API and
+screens, generator UI, pricing/inventory UI, customer API and checkout re-validation, migration and
+deploy).
