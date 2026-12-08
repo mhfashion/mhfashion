@@ -1038,26 +1038,27 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   own heading ("Your reviews · n · average"), so the two never pretend to be the same set.
 
 ## Product card geometry (`components/ProductCard.tsx`)
-- The card is **content-sized**: the article is `flex min-h-0 w-full min-w-0 flex-col` and the picture box is
-  `relative block aspect-square w-full`. Do not put `h-full aspect-square` back on the article: with an
-  auto-height parent `h-full` resolves from the content and the ratio then drove the **width**, so on
-  `/mh-fashion` the card was 263 px wide inside a 231 px box and its price row hung past the card border.
-- The card's parent is only a border + padding shell (`rounded-xl border ... p-1.5 sm:p-2.5`). Never make that
-  shell `aspect-square overflow-hidden` — the square cut the price row off (products, new, popular, search,
-  wishlist all did before 2026-12-08). Every listing now renders the same card: square picture, name, price
-  box, Buy.
-- A wrapper that adds a row **under** the card (`/mh-fashion`'s star line) must be `flex flex-col`. A block
-  wrapper sized itself from the card's `h-full` and ignored the star row, so the star line painted outside the
-  card border. Verified at 1366x900 and 390x844: card inside its box on all six listing pages.
+- The card is a **square**, and that is the owner's box size: `flex h-full aspect-square min-h-0 w-full min-w-0
+  flex-col`, with the picture link `relative block min-h-0 flex-1 overflow-hidden rounded-lg` filling whatever
+  the name and price leave. Do **not** give the picture its own `aspect-square`: that was tried on 2026-12-08 and
+  every card grew ~110 px taller, which the owner rejected ("I asked you to equalise the boxes, not change the
+  box size").
+- The square only resolves when the parent has a definite height. A wrapper that also holds a row **under** the
+  card (`/mh-fashion`'s star line) must be `flex flex-col` and put the card in an `aspect-square w-full min-h-0`
+  slot; in a plain block wrapper the card sizes itself from its content, overflows the border and the star row
+  paints outside it.
+- Listing shells (`/products`, `/new`, `/popular`, `/search`, `/wishlist`) keep `aspect-square overflow-hidden`
+  wrappers: they give the card the definite height the square needs.
 - Tests: `tests/product-card-box.test.cjs`.
 
-## The footer is content-sized
-- `Footer` carries no `min-h`: the old `min-h-[862px] md:min-h-[349px]` padded the desktop footer out by 72 px
-  of empty page under the payment row (owner, 2026-12-08). It keeps `pt-6`, `pb-[calc(4.5rem+env(safe-area-inset-bottom))]`
-  for the fixed phone tab bar, and `md:pb-6`.
-- Consequence: the footer's height follows its copy (EN 301 / MY 313 at 1366; 785 / 847 at 390), so a language
-  switch moves the copyright bar by that much. The link lists keep `data-tight-line`, so the blocks themselves
-  do not grow. `tests/myanmar-typography.test.cjs` no longer pins the footer height.
+## Home "More Products" list (`components/ProductRow.tsx`, `app/page.tsx`)
+- Below the two shelves the home page lists **every product the shelves do not show, one per row**
+  (`[data-more-products]`, `[data-product-row]`): 64/80 px picture, name, price range, Buy. The owner asked for
+  it twice (2026-12-08); do not fold it back into a grid.
+- The list is `getAllProducts(60)` minus the ids already on the shelves (`shelved`), so no product appears twice
+  and a short catalogue simply shows fewer rows (`home.moreEmpty` when there are none).
+- `ProductRow` uses `ProductCard3D` for a product with no photo, the same one-frame snapshot the cards use.
+- Copy: `home.moreProducts` / `home.moreProductsLead` / `home.moreEmpty` in EN and MY.
 
 ## Home shelves fill a full row (`lib/product-shelves.ts`)
 - `fillShelf(primary, extra, limit)` keeps the shelf's own picks first and tops the row up from the next

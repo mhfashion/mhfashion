@@ -55,7 +55,7 @@ export default function WishlistPage() {
           {count ? (
             <div data-wishlist-items className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               {items.map((product) => (
-                <div key={product.id} data-wishlist-item={product.id} className="rounded-xl border border-border bg-bg-surface p-1.5 shadow-sm sm:p-2.5">
+                <div key={product.id} data-wishlist-item={product.id} className="aspect-square overflow-hidden rounded-xl border border-border bg-bg-surface p-1.5 shadow-sm sm:p-2.5">
                   <ProductCard product={product} />
                 </div>
               ))}

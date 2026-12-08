@@ -3480,13 +3480,20 @@ other list and the full catalogue, own picks first and no duplicates. Both home 
 verified on the home page at 1366x900 (New Arrivals: Chaos Theory, Lost in Space, X Marks, Dreaming, Shadow
 Hunter). Suite: 1136 tests, 1135 pass, 1 skipped.
 
-## 2026-12-08 — No empty bands, one card shape
+## 2026-12-08 — No empty bands, and the card box stays square
 
 The footer pinned `min-h-[862px]` (phone) / `md:min-h-[349px]`, which left a 72 px band of empty page under the
-payment row on every screen; it is content-sized now. The product card carried `h-full aspect-square` on its
-article, so where the parent had no definite height the ratio drove the **width**: on `/mh-fashion` the card was
-263 px inside a 231 px box and its price row and star line painted outside the card border. The card is now
-content-sized with a square picture box, the six listing pages wrap it in a plain border shell instead of an
-`aspect-square overflow-hidden` one, and `/mh-fashion`'s wrapper is a flex column so its star row stays inside.
-Measured: no card overflows its box on `/mh-fashion`, `/products`, `/popular`, `/new`, `/wishlist` and `/search`
-at 1366x900 and 390x844; suite 1140 tests, 1139 pass, 1 skipped.
+payment row on every screen; it is content-sized now.
+
+The product card keeps the square box it always had. On `/mh-fashion` the card's `h-full aspect-square` resolved
+its square from the content height, because the wrapper was a plain block: the card was 263 px inside a 231 px
+box and its price row and star line painted outside the border. The wrapper is now a flex column and the card
+sits in an `aspect-square w-full min-h-0` slot, so the square resolves from the width and everything stays
+inside. A first attempt made the picture box itself square and left the card content-sized — every card grew
+~110 px taller and the owner asked for the original box back the same day; `tests/product-card-box.test.cjs`
+pins the square.
+
+The home page also gained the **More Products** list the owner asked for twice: every product the two shelves do
+not show, one per row (picture, name, price, Buy). Measured at 1366x900 and 390x844: 7 rows, no horizontal
+overflow, no card outside its box on `/mh-fashion`, `/products`, `/popular`, `/new`, `/wishlist` and `/search`.
+Suite 1141 tests, 1140 pass, 1 skipped.

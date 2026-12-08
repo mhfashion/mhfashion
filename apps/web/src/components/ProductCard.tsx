@@ -15,8 +15,8 @@ export default function ProductCard({ product, boxed = false, href }: { product:
   const productUrl = href ?? `/products/${product.slug}`;
 
   return (
-    <article className={`group flex min-h-0 w-full min-w-0 flex-col ${boxed ? "rounded-xl border border-border/70 bg-bg p-2 shadow-sm transition-colors hover:border-accent/50 sm:p-2.5" : ""}`}>
-      <a href={productUrl} className={`relative block aspect-square w-full overflow-hidden rounded-lg ${boxed ? "border border-border/60 bg-bg-surface" : "bg-bg-surface"}`}>
+    <article className={`group flex h-full aspect-square min-h-0 w-full min-w-0 flex-col ${boxed ? "rounded-xl border border-border/70 bg-bg p-2 shadow-sm transition-colors hover:border-accent/50 sm:p-2.5" : ""}`}>
+      <a href={productUrl} className={`relative block min-h-0 flex-1 overflow-hidden rounded-lg ${boxed ? "border border-border/60 bg-bg-surface" : "bg-bg-surface"}`}>
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />

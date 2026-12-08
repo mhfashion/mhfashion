@@ -1,13 +1,14 @@
 import {
   ArrowRight,
   Heart,
+  List,
   Palette,
-  ShoppingBag,
 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AdSlotBanner from "@/components/AdSlotBanner";
 import CategoryRow from "@/components/CategoryRow";
+import ProductRow from "@/components/ProductRow";
 import ProductStrip from "@/components/ProductStrip";
 import T from "@/components/T";
 import { getAllProducts, getBestSellers, getNewArrivals } from "@/lib/products";
@@ -16,11 +17,13 @@ import { fillShelf } from "@/lib/product-shelves";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [newArrivals, bestSellers, catalogue] = await Promise.all([getNewArrivals(6), getBestSellers(6), getAllProducts(12)]);
+  const [newArrivals, bestSellers, catalogue] = await Promise.all([getNewArrivals(6), getBestSellers(6), getAllProducts(60)]);
   // A young catalogue can have one "new" product and one "old" one, which left a shelf showing a single
   // card. Both shelves fill to a full row, their own picks first.
   const popular = fillShelf(bestSellers, [...newArrivals, ...catalogue]);
   const fresh = fillShelf(newArrivals, [...bestSellers, ...catalogue]);
+  const shelved = new Set([...popular, ...fresh].map((product) => product.id));
+  const more = catalogue.filter((product) => !shelved.has(product.id));
 
   return (
     <main>
@@ -39,6 +42,8 @@ export default async function HomePage() {
 
           <section className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><Heart size={17} className="text-accent" /> <T k="home.popular" /></h2><a href="/products" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={popular} badges /></section>
           <section className="mb-6"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><Palette size={17} className="text-accent" /> <T k="home.newArrivals" /></h2><a href="/products?new=true" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div><ProductStrip products={fresh} badges /></section>
+
+          <section data-more-products className="mb-6"><div className="mb-1 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-black sm:text-base"><List size={17} className="text-accent" /> <T k="home.moreProducts" /></h2><a href="/products" className="text-[10px] font-semibold text-accent sm:text-xs"><T k="home.viewAll" /> <ArrowRight size={13} className="ml-1 inline" /></a></div>{more.length ? <><p className="mb-1 text-[10px] text-text-muted sm:text-xs"><T k="home.moreProductsLead" /></p><div>{more.map((product) => <ProductRow key={product.id} product={product} />)}</div></> : <p className="text-[10px] text-text-muted sm:text-xs"><T k="home.moreEmpty" /></p>}</section>
 
           <AdSlotBanner slot="home-lower" />
           <section className="mb-6 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]"><a href="/categories/t-shirts" className="group relative min-h-[168px] overflow-hidden rounded-2xl bg-gradient-to-r from-[#f5f5f2] to-[#dfe8d9] p-5 sm:p-7"><div className="relative z-10"><h2 className="text-xl font-black sm:text-2xl"><T k="home.promoTitle" /></h2><p className="mt-1 text-xs text-text-secondary"><T k="home.promoSub" /></p><span className="mt-5 inline-flex h-7 min-w-[97px] items-center justify-center rounded-full bg-accent px-3 text-[10px] font-bold leading-none text-accent-foreground"><T k="home.promoCta" /> <ArrowRight size={13} className="ml-1" /></span></div><div className="absolute -bottom-20 right-[-10px] h-48 w-48 rounded-full bg-white/80" /><span className="absolute bottom-5 right-9 text-4xl font-black text-[#85ad69]/60">MH</span></a><a href="/account" className="relative h-[252px] overflow-hidden rounded-2xl bg-gradient-to-br from-[#d7f5a8] via-[#79bf20] to-[#4e9e12] p-5 text-white sm:p-7"><p className="text-xs font-bold uppercase tracking-[0.15em] text-white/80"><T k="home.rewards" /></p><h2 className="mt-2 text-2xl font-black"><T k="home.rewardsTitle1" /><br /><T k="home.rewardsTitle2" /></h2><p className="mt-1 text-xs text-white/85"><T k="home.rewardsSub" /></p><span className="mt-4 inline-flex h-7 min-w-[129px] items-center justify-center rounded-full bg-white px-3 text-[10px] font-bold leading-none text-[#4e9e12]"><T k="home.rewardsCta" /> <ArrowRight size={13} className="ml-1" /></span><SparkleDecoration /></a></section>

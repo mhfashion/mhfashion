@@ -27,6 +27,8 @@ const en: Dictionary = {
   "home.rewards": "Rewards", "home.rewardsTitle1": "Get Rewards", "home.rewardsTitle2": "with MH Points!", "home.rewardsSub": "Shop more, earn more.", "home.rewardsCta": "Learn More",
   "home.categoryHeading": "SHOP BY CATEGORY", "home.categoryViewAll": "View all",
   "home.emptyStrip": "Products will appear here soon.",
+  "home.moreProducts": "More Products", "home.moreProductsLead": "Every other piece in the shop, one per row.",
+  "home.moreEmpty": "Every product is already on this page.",
   "cart.subtitle": "Review your selected designs before checkout.",
 
   "guide.heroTag": "Everything you need to know", "guide.earnTitle1": "Earn Points", "guide.earnTitle2": "with Every Order!", "guide.earnSub": "Shop · Learn · Earn", "guide.joinNow": "Join Now",
@@ -120,6 +122,8 @@ const my: Dictionary = {
   "home.rewards": "ဆုလာဘ်များ", "home.rewardsTitle1": "ဆုလာဘ် ရယူပါ", "home.rewardsTitle2": "MH Point နဲ့!", "home.rewardsSub": "ပိုဝယ်လေ ပိုရလေ။", "home.rewardsCta": "ပိုမို လေ့လာရန်",
   "home.categoryHeading": "အမျိုးအစားအလိုက် ဝယ်ယူရန်", "home.categoryViewAll": "အားလုံး ကြည့်ရန်",
   "home.emptyStrip": "ထုတ်ကုန်များ မကြာမီ ဒီနေရာမှာ ပေါ်လာပါမည်။",
+  "home.moreProducts": "နောက်ထပ် ထုတ်ကုန်များ", "home.moreProductsLead": "ဆိုင်ထဲက ကျန်တဲ့ ပစ္စည်းတွေကို တစ်တန်းစီ ပြထားပါတယ်။",
+  "home.moreEmpty": "ထုတ်ကုန်အားလုံး ဒီစာမျက်နှာမှာ ပြပြီးပါပြီ။",
   "cart.subtitle": "မဝယ်မီ သင်ရွေးထားတဲ့ ဒီဇိုင်းများကို ပြန်စစ်ပါ။",
   "guide.heroTag": "သိသင့်သမျှ အားလုံး", "guide.earnTitle1": "Point ရယူပါ", "guide.earnTitle2": "အော်ဒါတိုင်းနဲ့!", "guide.earnSub": "ဝယ် · လေ့လာ · ရယူ", "guide.joinNow": "ယခု ပါဝင်ပါ",
   "guide.learnCreate1": "လေ့လာပါ။ ဖန်တီးပါ။", "guide.learnCreate2": "ခံစားပါ!", "guide.browseAll": "လမ်းညွှန် အားလုံး ကြည့်ရန်", "guide.noGuidesMatch": "သင့်ရှာဖွေမှုနဲ့ ကိုက်ညီတဲ့ လမ်းညွှန် မရှိပါ။",
