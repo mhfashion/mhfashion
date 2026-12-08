@@ -3321,3 +3321,29 @@ this affected the GLB surface too and is fixed for all three surfaces.
 
 Verified: `tsc` clean, production build clean, 1114 tests (1113 pass, 0 fail, 1 skipped), and the GLB card
 renders correctly at 1440x900 with a 2x pixel ratio.
+
+## 2026-12-08 — Product cards draw their own image when the catalogue has none
+
+The seeded catalogue rows carry no `image_url` and the R2 bucket has no `mockups/product/<slug>/...` look
+yet, so every shop card showed the empty shirt glyph. `components/ProductArtwork.tsx` now draws the product
+itself as an inline SVG: a studio backdrop, a contact shadow and the silhouette of the product's own type —
+tee, hoodie, polo, jersey, cap (side view), cup, tote bag, phone case or football — with the product name
+printed on it and a small accent rule underneath. The type comes from `productType` (falling back to the
+name, e.g. "Tote Bag" → bag), so a card never shows a garment the shop does not sell. The garment colour is
+a deterministic pick from a ten-colour palette keyed by `slug|name`, and the print ink flips between dark
+and light by the garment's luminance. Names are balanced onto one or two lines (≤ 8 characters stay on one)
+and the type size is computed from a 0.72 em uppercase advance, which keeps "CHAOS THEORY" and "SHADOW
+HUNTER" inside the chest instead of running off the shoulders.
+
+`ProductCard` uses the artwork only when `product.imageUrl` is absent, so a real photo (catalogue or R2)
+still wins. The square viewBox (`22 26 196 198`) letterboxes with `preserveAspectRatio="xMidYMid meet"`
+inside the wide card photo box, and the studio gradient lives on the wrapper element, so the side bars are
+seamless and the garment is never cropped. The wishlist heart moved onto a translucent white chip with a
+dark ink, because a `text-text-primary` heart was white-on-white once the image became light; the accent
+fill still marks a saved product.
+
+Verified against a stub PostgREST catalogue on a production build at 1440 x 900 and 390 x 844: the home
+shelf shows five differently coloured tees, `/products` shows cap, hoodie, cup, tote, phone case and tees
+with the right silhouette each, and the heart is readable on every card. `tests/product-artwork.test.cjs`
+pins the type map, the line fitting, the deterministic colour and the card wiring. TypeScript, ESLint and
+the full suite pass (1,119 tests: 1,118 pass, 0 fail, 1 skipped).

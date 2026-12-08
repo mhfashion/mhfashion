@@ -971,6 +971,21 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `isDesignEditable` reads `subBrand` as well as `isCustomizable`, so a Nyein row is ready-made even when the
   column is unset. Ready-made products hide the Edit design action and show `READY_MADE_NOTE` instead.
 
+## Product card artwork (`apps/web/src/components/ProductArtwork.tsx`)
+- A card with no `product.imageUrl` draws the product instead of showing an empty glyph. `productArtKind`
+  maps `productType` (falling back to the name) to tee / hoodie / polo / jersey / cap / cup / bag / phone /
+  ball, so a card never shows a garment the shop does not sell. Add a kind there and in `PRINT_AREA` rather
+  than special-casing a product by name.
+- The colour is deterministic (`productArtColor` on `slug|name`) and the print ink flips by luminance.
+  `productArtLines` balances a name onto one or two lines (≤ 8 characters stay on one) and the type size
+  uses a 0.72 em uppercase advance — the 0.6 estimate ran "CHAOS THEORY" off the shoulders.
+- The studio gradient is on the wrapper element and the SVG is a square viewBox with
+  `preserveAspectRatio="xMidYMid meet"`, so the wide card photo box letterboxes without a seam or a crop.
+  A background `<rect>` inside the SVG would only cover the square and leave mismatched side bars.
+- The wishlist heart sits on `rounded-full bg-white/85 text-[#1a1f16]`: a `text-text-primary` heart was
+  white-on-white once the image became light. Keep the accent fill for a saved product.
+- Tests: `tests/product-artwork.test.cjs`.
+
 ## Asset store (`apps/web/src/lib/asset-store.ts`)
 - Two buckets, Plan §12.2.1: `mh-fashion-assets` (public — fonts, designs, elements, brushes, text-styles, mockups,
   models, textures, posts, jersey-mockups, site) and `mh-fashion-private` (catalog snapshots, uploads, saved,

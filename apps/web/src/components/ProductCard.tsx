@@ -1,6 +1,7 @@
 "use client";
 
-import { Heart, Shirt } from "lucide-react";
+import { Heart } from "lucide-react";
+import ProductArtwork from "@/components/ProductArtwork";
 import type { Product } from "@/lib/types";
 import { useCurrency } from "@/lib/currency-context";
 import { useI18n } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export default function ProductCard({ product, boxed = false, href }: { product:
           // eslint-disable-next-line @next/next/no-img-element
           <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
         ) : (
-          <span className="flex h-full w-full items-center justify-center"><Shirt size={22} className="text-border-light" /></span>
+          <ProductArtwork product={product} />
         )}
 
         {product.isNew && (
@@ -38,9 +39,9 @@ export default function ProductCard({ product, boxed = false, href }: { product:
           aria-pressed={favorited}
           data-wishlist-toggle={product.id}
           data-wishlisted={favorited ? "true" : "false"}
-          className="absolute right-1.5 top-1.5"
+          className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/85 text-[#1a1f16] shadow-sm backdrop-blur-[2px]"
         >
-          <Heart size={13} className={`${favorited ? "text-accent" : "text-text-primary"} sm:h-[15px] sm:w-[15px]`} fill={favorited ? "currentColor" : "none"} />
+          <Heart size={13} className={favorited ? "text-accent" : ""} fill={favorited ? "currentColor" : "none"} />
         </button>
       </a>
 
