@@ -721,3 +721,63 @@ export async function listProductAssignments(productId: string): Promise<Catalog
     }),
   };
 }
+
+export type ConfigurationVariant = {
+  id: string;
+  signature: string;
+  sku: string | null;
+  status: string | null;
+  options: Record<string, string>;
+  priceKs: number | null;
+  priceUsd: number | null;
+  availability: string;
+};
+
+export type ProductConfigurationSnapshot = {
+  variants: ConfigurationVariant[];
+  attributes: { attribute_id: string; sort_order: number; mode: string }[];
+  values: { attribute_id: string; value: string }[];
+};
+
+/** The engine's own view of a product: its attributes, offered values and variants with prices. */
+export async function productConfiguration(productId: string): Promise<CatalogResult<ProductConfigurationSnapshot>> {
+  const client = serverClient();
+  if (!client) return { ok: false, issues: [], error: "not-configured" };
+  const { data, error } = await client.rpc("product_configuration", { p_product_id: productId });
+  if (error) return { ok: false, issues: [], error: error.message };
+  const snapshot = (data ?? {}) as Record<string, unknown>;
+  const variants = Array.isArray(snapshot.variants) ? (snapshot.variants as Row[]) : [];
+  return {
+    ok: true,
+    data: {
+      variants: variants.map((row) => ({
+        id: String(row.id),
+        signature: String(row.signature ?? ""),
+        sku: (row.sku as string | null) ?? null,
+        status: (row.status as string | null) ?? null,
+        options: (row.options as Record<string, string> | null) ?? {},
+        priceKs: row.price_ks === null || row.price_ks === undefined ? null : Number(row.price_ks),
+        priceUsd: row.price_usd === null || row.price_usd === undefined ? null : Number(row.price_usd),
+        availability: String(row.availability ?? "Available"),
+      })),
+      attributes: Array.isArray(snapshot.attributes) ? (snapshot.attributes as ProductConfigurationSnapshot["attributes"]) : [],
+      values: Array.isArray(snapshot.values) ? (snapshot.values as ProductConfigurationSnapshot["values"]) : [],
+    },
+  };
+}
+
+/** Publish the current configuration as a version, which is what makes it the live one. */
+export async function publishProductConfiguration(
+  productId: string,
+  actor: string,
+): Promise<CatalogResult<{ version: number }>> {
+  const client = serverClient();
+  if (!client) return { ok: false, issues: [], error: "not-configured" };
+  const { data, error } = await client.rpc("publish_product_configuration", {
+    p_product_id: productId,
+    p_actor: actor,
+  });
+  if (error) return { ok: false, issues: [], error: error.message };
+  const row = (data ?? {}) as Row;
+  return { ok: true, data: { version: Number(row.version ?? 0) } };
+}

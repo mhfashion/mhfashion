@@ -308,3 +308,22 @@ product's assignment, its compatibility rules and the whole attribute library in
   answer `no-store`; the product id is UUID-checked before it reaches a query.
 
 Next: the variant generator and inventory, then the checkout's server-side re-validation.
+
+## 15. Phase 4 — the variant generator and publishing
+
+The configuration screen's **Variants** card is the last step of the loop: *Generate* calls
+`generate_product_variants(product_id, actor)`, which reads the ticked attributes (and the compatibility
+rules) and creates one variant per valid combination; *Publish* calls `publish_product_configuration`,
+which supersedes the previous version and stores the snapshot (product, attributes, variants, prices,
+rules, pricing) as the new published version.
+
+The list itself comes from `product_configuration(product_id)` — the engine's own view — so the screen shows
+the same combination text, SKU, both currencies and availability the storefront reads. A variant with a
+missing price is marked **Missing** in red rather than shown as free, which is the same rule the Price Table
+and `variantIsSellable` apply.
+
+Both actions are `POST /api/admin/product-config` with `action: "generate" | "publish"`; the rule save keeps
+`action: "rule"` as its default, so an older caller keeps working.
+
+Still open: inventory (the engine has `inventory_movements` but `product_variants` has no stock column yet, so
+stock needs a decision on where the level lives) and the checkout's server-side re-validation.

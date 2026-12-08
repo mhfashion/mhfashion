@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Save, ShieldCheck, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Check, Layers, Loader2, Save, ShieldCheck, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminBadge, AdminButton, AdminCard, AdminCardHeader, AdminEmpty, AdminField, AdminSelect } from "@/components/admin/AdminUi";
 import {
-  loadAdminProducts, loadProductConfig, saveAssignments, saveRule,
-  type ApiAssignment, type ApiAttribute, type ApiProductSummary, type ApiRule, type CatalogIssue,
+  generateVariants, loadAdminProducts, loadProductConfig, publishConfiguration, saveAssignments, saveRule,
+  type ApiAssignment, type ApiAttribute, type ApiProductSummary, type ApiRule, type ApiVariant, type CatalogIssue,
 } from "@/lib/catalog-client";
 
 /**
@@ -48,6 +48,7 @@ export default function AdminProductConfig() {
   const [productId, setProductId] = useState("");
   const [assignments, setAssignments] = useState<AssignmentDraft[]>([]);
   const [rules, setRules] = useState<ApiRule[]>([]);
+  const [variants, setVariants] = useState<ApiVariant[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -76,6 +77,7 @@ export default function AdminProductConfig() {
     }
     setAssignments(draftFromLibrary(result.data.library, result.data.assignments));
     setRules(result.data.rules);
+    setVariants(result.data.variants);
     setParent("");
     setChild("");
     setAllowed({});
@@ -121,6 +123,34 @@ export default function AdminProductConfig() {
     }
     setIssues([]);
     setNotice(`${result.data.applied} attributes saved. The product page shows them in this order.`);
+    await loadConfig(productId);
+  }
+
+  async function generate() {
+    if (!productId) return;
+    setSaving(true);
+    const result = await generateVariants(productId);
+    setSaving(false);
+    if (!result.ok) {
+      setIssues([{ field: "variants", message: result.message }]);
+      return;
+    }
+    setIssues([]);
+    setNotice(`${result.data.created} variants created from the ticked attributes.`);
+    await loadConfig(productId);
+  }
+
+  async function publish() {
+    if (!productId) return;
+    setSaving(true);
+    const result = await publishConfiguration(productId);
+    setSaving(false);
+    if (!result.ok) {
+      setIssues([{ field: "publish", message: result.message }]);
+      return;
+    }
+    setIssues([]);
+    setNotice(`Configuration published as version ${result.data.version}.`);
     await loadConfig(productId);
   }
 
@@ -371,6 +401,53 @@ export default function AdminProductConfig() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </AdminCard>
+
+            <AdminCard>
+              <AdminCardHeader
+                title="Variants"
+                description="One row per sellable combination. Generate reads the ticked attributes; publish makes this configuration the live version."
+                actions={
+                  <div className="flex gap-1.5">
+                    <AdminButton variant="ghost" onClick={() => void generate()} disabled={saving} data-config-generate>
+                      {saving ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />} Generate
+                    </AdminButton>
+                    <AdminButton onClick={() => void publish()} disabled={saving} data-config-publish>
+                      <ShieldCheck size={14} /> Publish
+                    </AdminButton>
+                  </div>
+                }
+              />
+              {variants.length === 0 ? (
+                <AdminEmpty title="No variants yet" description="Generate them from the attributes this product sells, then price them in the Price Table." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-[11px]">
+                    <thead className="text-[10px] uppercase tracking-wide text-[#7b8794]">
+                      <tr>
+                        <th className="py-2 pr-3">Combination</th>
+                        <th className="py-2 pr-3">SKU</th>
+                        <th className="py-2 pr-3">Price (Ks)</th>
+                        <th className="py-2 pr-3">Price (USD)</th>
+                        <th className="py-2 pr-3">Availability</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {variants.map((variant) => (
+                        <tr key={variant.id} data-config-variant={variant.signature} className="border-t border-[#edf0f3]">
+                          <td className="py-2 pr-3 text-[#1d2733]">
+                            {Object.entries(variant.options).map(([key, value]) => `${key}: ${value}`).join(" · ") || variant.signature}
+                          </td>
+                          <td className="py-2 pr-3 font-mono text-[10px] text-[#5c6873]">{variant.sku ?? "—"}</td>
+                          <td className="py-2 pr-3">{variant.priceKs === null ? <span className="text-[#a63a3a]">Missing</span> : variant.priceKs.toLocaleString()}</td>
+                          <td className="py-2 pr-3">{variant.priceUsd === null ? <span className="text-[#a63a3a]">Missing</span> : variant.priceUsd.toFixed(2)}</td>
+                          <td className="py-2 pr-3">{variant.availability}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </AdminCard>
           </>

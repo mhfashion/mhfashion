@@ -164,11 +164,23 @@ export type ApiRule = {
   values: { side: "parent" | "child"; value: string; allowed: boolean }[];
 };
 
+export type ApiVariant = {
+  id: string;
+  signature: string;
+  sku: string | null;
+  status: string | null;
+  options: Record<string, string>;
+  priceKs: number | null;
+  priceUsd: number | null;
+  availability: string;
+};
+
 export type ProductConfigPayload = {
   productId: string;
   assignments: ApiAssignment[];
   rules: ApiRule[];
   library: ApiAttribute[];
+  variants: ApiVariant[];
 };
 
 export function loadAdminProducts(): Promise<CatalogApiResult<{ products: ApiProductSummary[] }>> {
@@ -195,4 +207,18 @@ export function saveRule(input: {
   values: { side: "parent" | "child"; value: string; allowed: boolean }[];
 }): Promise<CatalogApiResult<{ ruleId: string }>> {
   return call("/api/admin/product-config", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function generateVariants(productId: string): Promise<CatalogApiResult<{ created: number }>> {
+  return call("/api/admin/product-config", {
+    method: "POST",
+    body: JSON.stringify({ action: "generate", productId }),
+  });
+}
+
+export function publishConfiguration(productId: string): Promise<CatalogApiResult<{ version: number }>> {
+  return call("/api/admin/product-config", {
+    method: "POST",
+    body: JSON.stringify({ action: "publish", productId }),
+  });
 }

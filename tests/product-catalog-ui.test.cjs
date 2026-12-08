@@ -72,7 +72,7 @@ test("the configuration screen assigns attributes and saves compatibility rules"
   assert.match(configScreen, /saveAssignments/, "the assignment is saved through the API");
   assert.match(configScreen, /saveRule/, "the rule is saved through the API");
   assert.doesNotMatch(configScreen, /useAdminDemoData/, "it never reads the browser demo store");
-  for (const marker of ["data-config-attribute=", "data-config-mode=", "data-config-save", "data-config-rule-save", "data-config-value="]) {
+  for (const marker of ["data-config-attribute=", "data-config-mode=", "data-config-save", "data-config-rule-save", "data-config-value=", "data-config-generate", "data-config-publish", "data-config-variant="]) {
     assert.ok(configScreen.includes(marker), `${marker} is addressable`);
   }
   assert.match(configScreen, /mode === "restrict"|"restrict"/, "the rule mode is explained");
@@ -89,4 +89,13 @@ test("the configuration route authorizes before it reads a body", () => {
   }
   assert.match(configRoute, /UUID\.test\(productId\)/, "the product id is validated");
   assert.match(configRoute, /RATE_LIMITS\.adminWrite/, "writes are rate limited");
+});
+
+test("variants are generated and published through the same guarded route", () => {
+  assert.match(configScreen, /generateVariants/, "the screen generates variants");
+  assert.match(configScreen, /publishConfiguration/, "the screen publishes the configuration");
+  assert.match(configRoute, /action === "generate"/, "the route branches on the action");
+  assert.match(configRoute, /publishProductConfiguration/, "publishing goes through the repository wrapper");
+  assert.match(read("apps/web/src/lib/product-catalog.ts"), /rpc\("publish_product_configuration"/, "which calls the database function");
+  assert.match(configRoute, /productConfiguration/, "the variant list comes from the engine snapshot");
 });

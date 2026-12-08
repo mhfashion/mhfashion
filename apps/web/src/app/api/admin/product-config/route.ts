@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { adminGuardOptionsFromProcess, authorizeAdmin, unauthorizedResponse } from "@/lib/admin-api-guard";
 import { RATE_LIMITS, enforceRateLimit } from "@/lib/rate-limit";
 import {
-  listAdminProducts, listAttributes, listCompatibilityRules, listProductAssignments,
-  saveCompatibilityRule, saveProductAttributes,
+  generateVariants, listAdminProducts, listAttributes, listCompatibilityRules, listProductAssignments,
+  productConfiguration, publishProductConfiguration, saveCompatibilityRule, saveProductAttributes,
 } from "@/lib/product-catalog";
 
 export const dynamic = "force-dynamic";
@@ -38,12 +38,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "invalid_product" }, { status: 400, headers: NO_STORE });
   }
 
-  const [assignments, rules, library] = await Promise.all([
+  const [assignments, rules, library, snapshot] = await Promise.all([
     listProductAssignments(productId),
     listCompatibilityRules(productId),
     listAttributes(),
+    productConfiguration(productId),
   ]);
-  const failure = [assignments, rules, library].find((result) => !result.ok);
+  const failure = [assignments, rules, library, snapshot].find((result) => !result.ok);
   if (failure && !failure.ok) {
     const status = failure.error === "not-configured" ? 503 : 500;
     return NextResponse.json({ error: failure.error ?? "failed" }, { status, headers: NO_STORE });
@@ -55,6 +56,7 @@ export async function GET(request: Request) {
       assignments: assignments.ok ? assignments.data : [],
       rules: rules.ok ? rules.data : [],
       library: library.ok ? library.data : [],
+      variants: snapshot.ok ? snapshot.data.variants : [],
     },
     { headers: NO_STORE },
   );
@@ -122,6 +124,28 @@ export async function POST(request: Request) {
   }
 
   const productId = typeof body.productId === "string" ? body.productId : "";
+  const action = typeof body.action === "string" ? body.action : "rule";
+
+  if (action === "generate" || action === "publish") {
+    if (!UUID.test(productId)) {
+      return NextResponse.json({ error: "invalid_product" }, { status: 400, headers: NO_STORE });
+    }
+    if (action === "generate") {
+      const generated = await generateVariants(productId, decision.role);
+      if (!generated.ok) {
+        const status = generated.error === "not-configured" ? 503 : 409;
+        return NextResponse.json({ error: generated.error ?? "failed" }, { status, headers: NO_STORE });
+      }
+      return NextResponse.json({ created: generated.data.created }, { headers: NO_STORE });
+    }
+    const published = await publishProductConfiguration(productId, decision.role);
+    if (!published.ok) {
+      const status = published.error === "not-configured" ? 503 : 409;
+      return NextResponse.json({ error: published.error ?? "failed" }, { status, headers: NO_STORE });
+    }
+    return NextResponse.json({ version: published.data.version }, { headers: NO_STORE });
+  }
+
   const parent = typeof body.parent === "string" ? body.parent : "";
   const child = typeof body.child === "string" ? body.child : "";
   if (!UUID.test(productId) || !parent || !child) {

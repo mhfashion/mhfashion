@@ -3626,3 +3626,11 @@ its behaviour (required / optional / hidden), default value, customer visibility
 what a broken rule does, which values each side may offer) through `save_compatibility_rule`, and lists the
 saved rules. `GET|PUT|POST /api/admin/product-config` authorize before reading, rate limit, validate the
 product id as a UUID and answer `no-store`.
+
+### 2026-12-08 — variant generation and publishing
+
+The product configuration screen now generates variants from the ticked attributes
+(`generate_product_variants`), publishes the configuration as a version
+(`publish_product_configuration`) and lists the engine's own variants with SKU, both currencies and
+availability, marking a missing price in red. `POST /api/admin/product-config` takes
+`action: "generate" | "publish"`, with the rule save as the default action.
