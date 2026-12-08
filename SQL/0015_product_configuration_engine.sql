@@ -14,6 +14,286 @@
 -- storefront keep working while the engine is switched on.
 
 -- ============================================================
+-- ============================================================
+-- 0. Prerequisites
+-- ============================================================
+-- This file must run on a database where 0012 may never have been applied. Every object it needs is
+-- created here with `if not exists`, so the engine can be installed in one pass and a database that
+-- already has them is left untouched.
+create extension if not exists pgcrypto;
+
+-- `is_super_admin()` comes from 0007; create it only when that migration is missing, so an existing
+-- definition is never replaced.
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'is_super_admin'
+  ) then
+    create table if not exists public.user_roles (
+      user_id uuid primary key references auth.users (id) on delete cascade,
+      username text not null unique,
+      role text not null default 'admin',
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+    execute $fn$
+      create or replace function public.is_super_admin()
+      returns boolean
+      language sql
+      stable
+      security definer
+      set search_path = public
+      as $body$
+        select exists (
+          select 1 from public.user_roles
+          where user_id = (select auth.uid())
+            and role in ('super_admin', 'admin')
+        );
+      $body$;
+    $fn$;
+  end if;
+end $$;
+
+-- The 0012 base tables. `create table if not exists` leaves an existing table (and its data) alone.
+create table if not exists public.attributes (
+  id uuid primary key default gen_random_uuid(),
+  key text not null unique,
+  label text not null,
+  sort_order integer not null default 0,
+  enabled boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.product_attributes (
+  product_id uuid not null references public.products (id) on delete cascade,
+  attribute_id uuid not null references public.attributes (id) on delete cascade,
+  sort_order integer not null default 0,
+  primary key (product_id, attribute_id)
+);
+
+create table if not exists public.product_variants (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.products (id) on delete cascade,
+  signature text not null,
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (product_id, signature)
+);
+
+create table if not exists public.variant_options (
+  variant_id uuid not null references public.product_variants (id) on delete cascade,
+  attribute_id uuid not null references public.attributes (id) on delete cascade,
+  value text not null,
+  primary key (variant_id, attribute_id)
+);
+
+create table if not exists public.variant_prices (
+  variant_id uuid primary key references public.product_variants (id) on delete cascade,
+  price_ks integer check (price_ks > 0),
+  price_usd numeric(10, 2) check (price_usd > 0),
+  availability text not null default 'Available'
+    check (availability in ('Available', 'Out of Stock', 'Temporarily Unavailable', 'Disabled')),
+  stock_quantity integer,
+  low_stock_threshold integer,
+  restock_quantity integer,
+  stock_tracking boolean not null default false,
+  sku text,
+  note text,
+  disable_reason text,
+  version integer not null default 1,
+  updated_by text not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.product_availability (
+  product_id uuid primary key references public.products (id) on delete cascade,
+  availability text not null default 'Available'
+    check (availability in ('Available', 'Out of Stock', 'Temporarily Unavailable', 'Disabled')),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.option_availability (
+  product_id uuid not null references public.products (id) on delete cascade,
+  attribute_id uuid not null references public.attributes (id) on delete cascade,
+  value text not null,
+  availability text not null default 'Available'
+    check (availability in ('Available', 'Out of Stock', 'Temporarily Unavailable', 'Disabled')),
+  primary key (product_id, attribute_id, value)
+);
+
+create table if not exists public.price_history (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.products (id) on delete cascade,
+  variant_id uuid references public.product_variants (id) on delete set null,
+  signature text not null,
+  old_price_ks integer,
+  new_price_ks integer check (new_price_ks > 0),
+  old_price_usd numeric(10, 2),
+  new_price_usd numeric(10, 2),
+  old_availability text,
+  new_availability text,
+  note text,
+  changed_by text not null,
+  changed_at timestamptz not null default now()
+);
+
+create index if not exists price_history_product_idx on public.price_history (product_id, changed_at desc);
+create index if not exists variant_options_value_idx on public.variant_options (attribute_id, value);
+create index if not exists product_variants_product_idx on public.product_variants (product_id);
+
+-- The price write, the sellable view and the storefront read, exactly as 0012 defines them.
+create or replace function public.set_variant_price(
+  p_variant_id uuid,
+  p_price_ks integer,
+  p_price_usd numeric,
+  p_availability text,
+  p_expected_version integer,
+  p_actor text
+) returns public.variant_prices
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  current_price public.variant_prices;
+  variant public.product_variants;
+  next_price public.variant_prices;
+begin
+  if p_price_ks is null and p_price_usd is null then
+    raise exception 'a variant needs at least one price';
+  end if;
+  if p_price_ks is not null and p_price_ks <= 0 then
+    raise exception 'MMK price must be more than zero';
+  end if;
+  if p_price_usd is not null and p_price_usd <= 0 then
+    raise exception 'USD price must be more than zero';
+  end if;
+  if p_availability is not null
+     and p_availability not in ('Available', 'Out of Stock', 'Temporarily Unavailable', 'Disabled') then
+    raise exception 'unknown availability %', p_availability;
+  end if;
+
+  select * into current_price from public.variant_prices where variant_id = p_variant_id for update;
+  if not found then
+    raise exception 'variant % has no price row', p_variant_id;
+  end if;
+  if current_price.version <> p_expected_version then
+    raise exception 'version conflict on variant %', p_variant_id using errcode = '40001';
+  end if;
+
+  select * into variant from public.product_variants where id = p_variant_id;
+
+  update public.variant_prices
+     set price_ks = coalesce(p_price_ks, price_ks),
+         price_usd = coalesce(p_price_usd, price_usd),
+         availability = coalesce(p_availability, availability),
+         version = version + 1,
+         updated_by = p_actor,
+         updated_at = now()
+   where variant_id = p_variant_id
+   returning * into next_price;
+
+  insert into public.price_history (
+    product_id, variant_id, signature, old_price_ks, new_price_ks,
+    old_price_usd, new_price_usd, old_availability, new_availability, changed_by
+  ) values (
+    variant.product_id, p_variant_id, variant.signature, current_price.price_ks, next_price.price_ks,
+    current_price.price_usd, next_price.price_usd, current_price.availability, next_price.availability, p_actor
+  );
+
+  return next_price;
+end;
+$$;
+
+alter table public.attributes enable row level security;
+alter table public.product_attributes enable row level security;
+alter table public.product_variants enable row level security;
+alter table public.variant_options enable row level security;
+alter table public.variant_prices enable row level security;
+alter table public.price_history enable row level security;
+
+drop policy if exists "variant prices are public" on public.variant_prices;
+drop policy if exists "product variants are public" on public.product_variants;
+drop policy if exists "variant options are public" on public.variant_options;
+drop policy if exists "attributes are public" on public.attributes;
+drop policy if exists "attribute values are public" on public.attribute_values;
+drop policy if exists "product attributes are public" on public.product_attributes;
+drop policy if exists "price history is admin only" on public.price_history;
+
+create policy "variant prices are public" on public.variant_prices for select using (true);
+create policy "product variants are public" on public.product_variants for select using (true);
+create policy "variant options are public" on public.variant_options for select using (true);
+create policy "attributes are public" on public.attributes for select using (true);
+create policy "attribute values are public" on public.attribute_values for select using (true);
+create policy "product attributes are public" on public.product_attributes for select using (true);
+create policy "price history is admin only" on public.price_history for select using (public.is_super_admin());
+
+create or replace view public.sellable_variants as
+select
+  v.id as variant_id,
+  v.product_id,
+  v.signature,
+  p.price_ks,
+  p.price_usd
+from public.product_variants v
+join public.variant_prices p on p.variant_id = v.id
+join public.product_availability pa on pa.product_id = v.product_id
+where v.enabled
+  and p.price_ks is not null
+  and p.price_usd is not null
+  and p.availability = 'Available'
+  and pa.availability = 'Available'
+  and not exists (
+    select 1
+    from public.variant_options o
+    join public.option_availability oa
+      on oa.product_id = v.product_id
+     and oa.attribute_id = o.attribute_id
+     and oa.value = o.value
+    where o.variant_id = v.id
+      and oa.availability <> 'Available'
+  );
+
+create or replace function public.product_variant_prices(p_product_id uuid)
+returns table (signature text, options jsonb, price_ks integer, price_usd numeric, availability text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    v.signature,
+    coalesce(jsonb_object_agg(a.key, o.value) filter (where a.key is not null), '{}'::jsonb) as options,
+    p.price_ks,
+    p.price_usd,
+    p.availability
+  from public.product_variants v
+  join public.variant_prices p on p.variant_id = v.id
+  left join public.variant_options o on o.variant_id = v.id
+  left join public.attributes a on a.id = o.attribute_id
+  where v.product_id = p_product_id
+    and v.enabled
+  group by v.id, v.signature, p.price_ks, p.price_usd, p.availability
+  order by v.signature;
+$$;
+
+grant execute on function public.product_variant_prices(uuid) to anon, authenticated;
+grant execute on function public.set_variant_price(uuid, integer, numeric, text, integer, text) to authenticated;
+
+-- `attribute_values` predates this file (0001 owns the legacy shape). Create the canonical table only
+-- when nothing exists, so a fresh database can install the engine without running 0001 first.
+create table if not exists public.attribute_values (
+  id uuid primary key default gen_random_uuid(),
+  attribute_id uuid references public.attributes (id) on delete cascade,
+  value text not null,
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================
 -- 1. Product types and their capability profiles
 -- ============================================================
 create table if not exists public.product_types (

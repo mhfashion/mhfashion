@@ -232,3 +232,16 @@ storefront reads `product_variant_prices()` and shows "Missing price" instead of
   variant) and `save_product_attributes()` (same guard when an attribute is removed).
 * `tests/product-catalog.test.cjs` — the validators, the cycle detector, the migration's guarantees and
   the route wiring.
+
+## 12. Installing on a database where 0012 never ran
+
+The first attempt failed with `42P01: relation "public.attributes" does not exist`: the project's database
+had `0001` (the legacy attribute tables) but not `0012`, so `attributes`, `product_variants`,
+`variant_prices` and the rest were absent. `SQL/0015` now opens with a **prerequisites** section that
+creates every object it depends on (`create table if not exists` for the 0012 base tables,
+`create or replace` for `set_variant_price()`, `sellable_variants`, `product_variant_prices()`, and
+`user_roles` + `is_super_admin()` only when 0007 is missing). Re-running it is safe: every table, index,
+policy and seed is written idempotently, so a half-applied run can simply be repeated.
+
+Order: `0015` → `0016`. `0016` creates the 0001 legacy tables empty when they are missing, so it also runs
+in one pass on a fresh database.

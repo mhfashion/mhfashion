@@ -252,3 +252,26 @@ test("the migration creates the engine tables and the functions the app calls", 
   assert.match(sql, /alter table public\.products[\s\S]*?add column if not exists product_type_id/, "products gain a type");
   assert.match(sql, /on conflict \(code\) do nothing/, "the seeded types are re-runnable");
 });
+
+test("0015 installs the tables it depends on, so 0012 need not have run", () => {
+  const creates = sql.indexOf("create table if not exists public.attributes (");
+  const alters = sql.indexOf("add column if not exists attribute_id uuid references public.attributes");
+  assert.ok(creates > -1, "attributes is created by 0015 itself");
+  assert.ok(alters > creates, "and it exists before attribute_values references it");
+  for (const table of [
+    "product_attributes",
+    "product_variants",
+    "variant_options",
+    "variant_prices",
+    "product_availability",
+    "option_availability",
+    "price_history",
+  ]) {
+    assert.match(sql, new RegExp(`create table if not exists public[.]${table} [(]`), `${table} is bootstrapped`);
+  }
+  assert.match(sql, /create or replace function public[.]set_variant_price[(]/, "the price write is present");
+  assert.match(sql, /create or replace view public[.]sellable_variants/, "the sellable view is present");
+  assert.match(sql, /create or replace function public[.]product_variant_prices[(]/, "the storefront read is present");
+  // `is_super_admin()` is only created when 0007 never ran, so an existing definition is never replaced.
+  assert.match(sql, /if not exists \(\s*select 1\s*from pg_proc p/, "the role helper is created conditionally");
+});

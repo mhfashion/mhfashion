@@ -374,6 +374,14 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   its price on the server; client-submitted prices are never trusted.
 - Tests: `tests/product-engine.test.cjs` (matrix, AND/OR, hide, stale child, generator, signature parity,
   pricing, sellability, readiness, and that the migration creates every table and function).
+- **`SQL/0015` installs the tables it needs.** It begins with a prerequisites section that creates the 0012
+  base tables (`attributes`, `product_attributes`, `product_variants`, `variant_options`, `variant_prices`,
+  `product_availability`, `option_availability`, `price_history`), `set_variant_price()`,
+  `sellable_variants`, `product_variant_prices()` and — only when 0007 never ran — `user_roles` +
+  `is_super_admin()`, each with `if not exists` / `create or replace`. The owner reported
+  `42P01 relation "public.attributes" does not exist` because 0012 had never been applied; do not remove
+  that bootstrap and do not assume 0012 ran first. `0016` likewise creates 0001's legacy tables empty when
+  they are missing.
 - **The two attribute schemas are real.** 0001 created `attribute_types` / `attribute_values(attribute_type_id)`
   / `product_attribute_types`; 0012 created `attributes` / `product_attributes` and its own
   `attribute_values` definition **never ran** (the table existed), so a live `attribute_values` has the 0001

@@ -13,6 +13,24 @@
 -- Nothing is renamed or dropped, every step is idempotent, and a row that already has a canonical
 -- counterpart is not duplicated.
 
+-- 0001's tables hold the legacy rows. On a database where 0001 was never applied they are created empty
+-- here, so this file still runs in one pass and simply has nothing to migrate.
+create table if not exists public.attribute_types (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  display_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.product_attribute_types (
+  product_id uuid not null references public.products (id) on delete cascade,
+  attribute_type_id uuid not null references public.attribute_types (id) on delete cascade,
+  primary key (product_id, attribute_type_id)
+);
+
+alter table public.attribute_values
+  add column if not exists attribute_type_id uuid references public.attribute_types (id) on delete cascade;
+
 -- ============================================================
 -- 1. Legacy attribute types become library attributes
 -- ============================================================
@@ -54,18 +72,8 @@ update public.attribute_values av
  where av.attribute_id is null
    and av.attribute_type_id = at.id;
 
-insert into public.attribute_values (attribute_id, value, sort_order, enabled)
-select av.attribute_id, av.value, 0, true
-from public.attribute_values av
-where av.attribute_id is not null
-  and not exists (
-    select 1 from public.attribute_values existing
-    where existing.attribute_id = av.attribute_id
-      and existing.value = av.value
-      and existing.id <> av.id
-  )
-on conflict do nothing;
-
+-- The legacy value row *is* the canonical row once it has its attribute_id, so there is nothing to copy:
+-- one table, one row per value.
 -- ============================================================
 -- 3. Legacy product links become product_attributes rows
 -- ============================================================
