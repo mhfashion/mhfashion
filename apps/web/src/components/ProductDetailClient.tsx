@@ -3,7 +3,7 @@
 import { Check, Heart, Minus, Plus, Ruler, Share2, ShoppingCart } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import ProductCard from "@/components/ProductCard";
+import ProductStrip from "@/components/ProductStrip";
 import ProductMockupPreview from "@/components/ProductMockupPreview";
 import ProductSizeChart from "@/components/ProductSizeChart";
 import { useCart } from "@/lib/cart-context";
@@ -296,7 +296,7 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
         </div>
       </section>
 
-      {related.length > 0 && <section className="mt-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-base font-black">{t("product.related")}</h2><a href="/popular" className="text-[10px] font-bold text-accent">See more →</a></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{related.map((item) => <ProductCard key={item.id} product={item} boxed />)}</div></section>}
+      {related.length > 0 && <section className="mt-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-base font-black">{t("product.related")}</h2><a href="/popular" className="text-[10px] font-bold text-accent">See more →</a></div><ProductStrip products={related} limit={related.length} /></section>}
     </>
   );
 }

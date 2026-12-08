@@ -3420,3 +3420,13 @@ as an error). The viewer now composes the design in three steps:
 Verified in headless Chromium at 1366x900 with a stub catalogue: a product with a design file shows the
 design on the chest, a seeded editor draft shows the draft, and a product with neither shows its name.
 Suite: 1123 tests, 1122 pass, 1 skipped.
+
+## 2026-12-08 — Related Products uses the shop shelf, two rows of it
+
+The product page's Related Products block drew four `boxed` cards on a four-column grid, so each card was
+larger than the same product on the home page. It now renders `ProductStrip`, the shelf the home page and
+`/nyein` use, and the page asks for ten products instead of four — five across on a wide screen, two rows.
+
+Verified in headless Chromium: 1440x900 shows five columns of 266 px square cards (the home shelf measures
+263 px with its own padding), two rows, and 390x844 shows two columns of 181 px cards with no overflow.
+Suite: 1123 tests, 1122 pass, 1 skipped.

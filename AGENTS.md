@@ -1005,8 +1005,10 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   is what the sanitiser checks, `d` is what paints, so a hand-written draft with only `points` renders nothing.
 
 ## Product shelves and the Nyein brand
-- `components/ProductStrip.tsx` is the only shelf: both the home page and `/nyein` render it, so the two can
-  never drift apart. `badges` adds home's BEST SELLER / TRENDING / POPULAR labels; `href` overrides where every
+- `components/ProductStrip.tsx` is the only shelf: the home page, `/nyein` **and the product page's Related
+  Products** render it, so the card size cannot drift between them. The related list is ten products (two rows
+  of five on a wide screen); it used to be four `boxed` cards on a four-column grid, which made them bigger
+  than every other shelf. `badges` adds home's BEST SELLER / TRENDING / POPULAR labels; `href` overrides where every
   card link points (the Nyein page falls back to `NYEIN_PIECES`, whose slugs are not in the database, and points
   those cards at `/products` instead of a 404).
 - `NyeinPieceCard` was deleted on purpose: it gave the Nyein page its own Buy / Add to Cart pair, and the boxes

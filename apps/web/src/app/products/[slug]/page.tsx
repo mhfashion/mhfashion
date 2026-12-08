@@ -31,9 +31,10 @@ export default async function ProductDetailPage({ params }: PageProps) {
     getBestSellers(8),
     getProductOptionGroups(product.id),
   ]);
+  // Two shelves' worth: the strip lays five across on a wide screen, so ten fills two rows.
   const related = [...newArrivals, ...bestSellers]
     .filter((item, index, all) => item.id !== product.id && all.findIndex((candidate) => candidate.id === item.id) === index)
-    .slice(0, 4);
+    .slice(0, 10);
 
   return (
     <div>
