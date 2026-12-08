@@ -3584,3 +3584,25 @@ only on `missing`/`error`. `tests/product-engine.test.cjs` covers all of it agai
 Type → GSM table. `Doc/PRODUCT-ENGINE.md` records the architecture and the remaining phases (admin API and
 screens, generator UI, pricing/inventory UI, customer API and checkout re-validation, migration and
 deploy).
+
+### 2026-12-08 — product management audit, schema reconciliation and admin write paths
+
+The targeted product-management request began with an audit, and the audit found a real fault: 0001 created
+`attribute_types` / `attribute_values(attribute_type_id)` / `product_attribute_types`, while 0012's own
+`attribute_values` definition was a no-op because the table already existed. `SQL/0016` migrates the legacy
+rows into the canonical 0012/0015 model (attribute types → `attributes`, values → `attribute_id`, product
+links → `product_attributes`) and adds `product_option_groups(product_id)` — canonical rows first, legacy
+rows only as a fallback — so the storefront can read one call without blanking while a catalogue is
+migrated. It also adds `attribute_usage()`, `archive_attribute()` (refuses a priced or sold attribute unless
+confirmed), `save_compatibility_rule()` and `save_product_attributes()`, both of which refuse a change that
+would leave a priced variant outside its rule instead of deleting it silently. `SQL/0015` now adds
+`attribute_values.attribute_id` before its functions use it.
+
+`apps/web/src/lib/product-catalog.ts` is the server repository and the shared rule set (product-type,
+attribute, value, assignment and compatibility validation, the compatibility cycle detector, usage counts,
+archiving, variant generation), and `/api/admin/product-types` + `/api/admin/attributes` expose it behind
+`authorizeAdmin`, rate limited and never cached. The currency policy is unchanged in the database: one
+currency is a draft price, and `variantIsSellable`, `readinessReport` and `publish_product_configuration()`
+all require both before a variant can be sold. `Doc/PRODUCT-ENGINE.md` §10 records the implementation map
+and §11 what this phase added; the remaining screens (product types, attribute library, compatibility
+matrix, variants, inventory) and the storefront switch-over are the next phases.

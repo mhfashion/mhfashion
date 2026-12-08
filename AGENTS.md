@@ -374,6 +374,23 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   its price on the server; client-submitted prices are never trusted.
 - Tests: `tests/product-engine.test.cjs` (matrix, AND/OR, hide, stale child, generator, signature parity,
   pricing, sellability, readiness, and that the migration creates every table and function).
+- **The two attribute schemas are real.** 0001 created `attribute_types` / `attribute_values(attribute_type_id)`
+  / `product_attribute_types`; 0012 created `attributes` / `product_attributes` and its own
+  `attribute_values` definition **never ran** (the table existed), so a live `attribute_values` has the 0001
+  shape. 0012/0015 is the canonical model; the 0001 tables are legacy but `getProductOptionGroups()` still
+  reads them. `SQL/0016` migrates legacy rows into the canonical model and adds
+  `product_option_groups(product_id)`, which reads canonical rows and falls back to legacy only when a
+  product has none. Never add a third attribute table.
+- Admin writes go through `lib/product-catalog.ts` (server only, service role) and
+  `/api/admin/product-types` + `/api/admin/attributes`; `authorizeAdmin` runs before the body is read and
+  an invalid draft answers `422` with `issues`. Multi-row changes call the database functions
+  (`save_product_attributes`, `save_compatibility_rule`, `archive_attribute`) so they are one transaction
+  and cannot orphan a priced variant.
+- One currency is a **draft** price: `variantIsSellable`, `readinessReport` and
+  `publish_product_configuration()` all require both, so admin validation, publish and the storefront agree
+  even though `set_variant_price()` accepts one.
+- Tests: `tests/product-catalog.test.cjs` (validators, cycle detector, migration guarantees, route guard
+  order).
 
 ## Attribute Management (`apps/web/src/lib/admin-attributes.ts`, `components/admin/AdminAttributes.tsx`)
 - `data.attributeChain` is the canonical §4.1 vocabulary (order, label, options, enabled). It is **not** the editor's chain: `lib/editor-attributes.ts` stays static until the editor is reopened (owner directive 1), and the screen says so.

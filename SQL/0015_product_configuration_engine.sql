@@ -67,6 +67,14 @@ alter table public.attributes
   add column if not exists archived_at timestamptz,
   add column if not exists updated_at timestamptz not null default now();
 
+-- 0001 created `attribute_values` with `attribute_type_id`, so 0012's `create table if not exists` was a
+-- no-op and the table never received `attribute_id`. Add it here, before anything below references it;
+-- 0016 backfills it from the legacy `attribute_type_id` column.
+alter table public.attribute_values
+  add column if not exists attribute_id uuid references public.attributes (id) on delete cascade;
+
+create index if not exists attribute_values_attribute_id_idx on public.attribute_values (attribute_id);
+
 alter table public.attribute_values
   add column if not exists code text,
   add column if not exists image_url text,

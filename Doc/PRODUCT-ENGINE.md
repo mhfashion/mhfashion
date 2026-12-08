@@ -159,3 +159,76 @@ keep selling while the engine takes over module by module.
 * `product_configuration()` returns an empty attribute list for an unconfigured product, which is the
   signal for the storefront to fall back to its current option source until that product is migrated.
 * Archiving is a status change, never a delete: orders, designs and price history keep their references.
+
+## 10. Audit of the existing implementation (2026-12-08)
+
+### 10.1 The schema discrepancy, resolved
+
+Two attribute models exist, and they are not the same tables:
+
+* `0001_initial_schema.sql` created `attribute_types`, `attribute_values` (with `attribute_type_id`) and
+  `product_attribute_types`.
+* `0012_pricing_management.sql` created `attributes`, `product_attributes`, `product_variants`,
+  `variant_options`, `variant_prices` — and a second `attribute_values` definition that **never ran**,
+  because the table already existed from 0001. So on a live database that table only ever had the 0001
+  shape (`attribute_type_id`), while `variant_options.attribute_id` pointed at `attributes`.
+
+**Authoritative model:** 0012/0015 (`attributes` → `attribute_values.attribute_id` → `product_attributes`
+→ `product_variants` → `variant_options` → `variant_prices`). The 0001 tables are the **legacy** shape and
+stay in place, because `getProductOptionGroups()` still reads them.
+
+`SQL/0015` now adds `attribute_values.attribute_id` before it uses it, and `SQL/0016` migrates the legacy
+rows into the canonical model (attribute types → `attributes`, values → `attribute_id`, product links →
+`product_attributes`) and adds `product_option_groups(product_id)`, which reads the canonical rows and
+falls back to the legacy ones only when a product has none. That is the one call the storefront needs, and
+it cannot blank a page while a catalogue is still being migrated.
+
+### 10.2 Implementation map
+
+| Feature | Source of truth today | Missing behaviour |
+| --- | --- | --- |
+| Product list, create, edit | `components/admin/AdminProducts.tsx` over `useAdminDemoData()` (browser store) | no Supabase read/write, no type-driven attribute columns |
+| Product types | fixed `AdminProductCategory` union + `CATEGORY_POST_ATTRIBUTES` in `admin-demo-data.ts` | no rows, no create/archive, no capabilities |
+| Attribute library | `data.attributeChain` in the browser store (`lib/admin-attributes.ts`) | no DB CRUD, no per-product override, no input types |
+| Attribute values | `options` arrays on the chain entries | no value codes, images, colours, availability |
+| Product ↔ attribute assignment | `productAttributeKeys()` / `productPricingAttributes()` in the browser store | no DB assignment, no per-product mode |
+| Compatibility | `lib/attribute-rules.ts` (`cascadeAllows`, `cascadeOptions`) + `data.attributeCascade` | no product-specific rows, no AND/OR, no matrix UI, no server validation |
+| Variants | `lib/pricing-variants.ts` (`variantRows`, `saveVariantChanges`) over `data.productPrices` | not generated from the DB assignment; no SKU/status |
+| Prices | `variant_prices` (0012) read by `product_variant_prices()`; the admin screen edits the browser store | admin writes do not reach Supabase |
+| Option boxes | `getProductOptionGroups()` (0001 tables) | not compatibility-aware, fixed cart keys |
+| Variant lookup | `lib/variant-price.ts#findVariant` | matches a full map, but only the keys it knows |
+| Cart | `lib/cart-items.ts` (`cartItemKey`, `variant.extras`) | already generic, nothing to change |
+
+Files that will change as the remaining phases land: `AdminProducts.tsx`, `AdminAttributes.tsx`,
+`AdminPricingManagement.tsx`, `lib/products.ts` (option groups), `lib/product-options.ts` (dynamic keys),
+`components/ProductDetailClient.tsx` (rules-aware boxes), `lib/variant-price.ts` (dynamic match), and the
+new screens for product types, the attribute library, the compatibility matrix, variants and inventory.
+
+Files that must not change: `lib/pricing-variants.ts`'s price model (one manual price per full
+combination), `lib/cart-items.ts`, the orders/delivery/inventory/settlement modules, the editor and its
+mockups, the Header Bar.
+
+### 10.3 The currency contract
+
+`set_variant_price()` accepts one currency, `sellable_variants` requires both, and the Plan requires both
+for a sellable variant. Nothing is changed in the database: a single currency is a **draft** price, and
+three places agree that it is not sellable — `variantIsSellable()` (screen), `readinessReport()` (publish
+check) and `publish_product_configuration()` (refuses an active variant with a missing price). The
+storefront reads `product_variant_prices()` and shows "Missing price" instead of a number.
+
+## 11. Phase 1b — what this change adds
+
+* `lib/product-catalog.ts` — the server repository for product types, the attribute library, per-product
+  assignment, compatibility rules, usage counts, archiving and variant generation. All validation is pure
+  and exported (`validateProductTypeDraft`, `validateAttributeDraft`, `validateValueDraft`,
+  `validateAssignment`, `validateCompatibilityDraft`, `detectCompatibilityCycle`), so the screens and the
+  tests share one rule set. Multi-row writes go through the database functions, so they are one
+  transaction.
+* `POST/GET/PATCH/DELETE /api/admin/product-types` and `POST/GET/PATCH /api/admin/attributes`, both
+  behind `authorizeAdmin` (guard before body read), rate limited (`adminRead` 60/min, `adminWrite`
+  30/min), `Cache-Control: no-store`, `422` with the issue list for an invalid draft.
+* `SQL/0016` — the legacy migration, `product_option_groups()`, `attribute_usage()`,
+  `archive_attribute()`, `save_compatibility_rule()` (refuses a change that would orphan a priced
+  variant) and `save_product_attributes()` (same guard when an attribute is removed).
+* `tests/product-catalog.test.cjs` — the validators, the cycle detector, the migration's guarantees and
+  the route wiring.

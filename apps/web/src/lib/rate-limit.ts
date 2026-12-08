@@ -171,6 +171,8 @@ export const RATE_LIMITS = {
   deliveryQuote: { limit: 30, windowMs: 60_000 },
   /** A staff read that names customer rows: cheap, finished, and never hammered by a script. */
   adminRead: { limit: 60, windowMs: 60_000 },
+  /** A staff write to the product catalogue: a human pace, and a retry still fits the window. */
+  adminWrite: { limit: 30, windowMs: 60_000 },
   /** The 3D decal embeds a photo per placement, so one editor session can ask for a few. */
   imageProxy: { limit: 120, windowMs: 60_000 },
 } satisfies Record<string, RateLimitRule>;
