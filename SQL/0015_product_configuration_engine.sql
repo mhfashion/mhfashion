@@ -572,7 +572,7 @@ as $$
       and av.availability = 'Available'
   ),
   applicable as (
-    select r.id, r.logic, r.mode
+    select r.id, r.logic, r.mode, r.parent_attribute_id
     from public.attribute_compatibility_rules r
     where r.child_attribute_id = p_child_attribute_id
       and r.enabled
@@ -718,47 +718,62 @@ security definer
 set search_path = public
 as $$
 declare
-  variant public.product_variants;
-  fixed public.variant_prices;
-  pricing public.product_pricing;
+  product_id uuid;
+  fixed_ks integer;
+  fixed_usd numeric;
+  pricing_mode text;
+  base_ks integer;
+  base_usd numeric;
+  rounding text;
+  exchange_rate numeric;
+  convert_currency boolean;
   ks numeric;
   usd numeric;
 begin
-  select * into variant from public.product_variants where id = p_variant_id;
-  if not found then
+  select v.product_id into product_id from public.product_variants v where v.id = p_variant_id;
+  if product_id is null then
     return;
   end if;
-  select * into fixed from public.variant_prices where variant_id = p_variant_id;
-  select * into pricing from public.product_pricing where product_id = variant.product_id;
 
-  if fixed.price_ks is not null or fixed.price_usd is not null or pricing.mode is distinct from 'rule' then
-    price_ks := fixed.price_ks;
-    price_usd := fixed.price_usd;
+  -- Scalar selects: a missing row leaves the variable NULL instead of leaving a record unassigned.
+  select p.price_ks, p.price_usd
+    into fixed_ks, fixed_usd
+    from public.variant_prices p
+   where p.variant_id = p_variant_id;
+
+  select pc.mode, pc.base_price_ks, pc.base_price_usd, pc.rounding, pc.exchange_rate, pc.convert_currency
+    into pricing_mode, base_ks, base_usd, rounding, exchange_rate, convert_currency
+    from public.product_pricing pc
+   where pc.product_id = product_id;
+
+  if fixed_ks is not null or fixed_usd is not null or coalesce(pricing_mode, 'fixed') <> 'rule' then
+    price_ks := fixed_ks;
+    price_usd := fixed_usd;
     return next;
     return;
   end if;
 
-  select coalesce(pricing.base_price_ks, 0) + coalesce(sum(r.surcharge_ks), 0)
+  select coalesce(base_ks, 0) + coalesce(sum(r.surcharge_ks), 0)
     into ks
     from public.variant_options o
     left join public.product_price_rules r
-      on r.product_id = variant.product_id
+      on r.product_id = product_id
      and r.attribute_id = o.attribute_id
      and r.value = o.value
      and r.enabled
     where o.variant_id = p_variant_id;
 
-  select coalesce(pricing.base_price_usd, 0) + coalesce(sum(r.surcharge_usd), 0)
+  select coalesce(base_usd, 0) + coalesce(sum(r.surcharge_usd), 0)
     into usd
     from public.variant_options o
     left join public.product_price_rules r
-      on r.product_id = variant.product_id
+      on r.product_id = product_id
      and r.attribute_id = o.attribute_id
      and r.value = o.value
      and r.enabled
     where o.variant_id = p_variant_id;
 
-  price_ks := case pricing.rounding
+  price_ks := case coalesce(rounding, 'none')
     when 'nearest_100' then (round(ks / 100.0) * 100)::integer
     when 'nearest_500' then (round(ks / 500.0) * 500)::integer
     when 'nearest_1000' then (round(ks / 1000.0) * 1000)::integer
@@ -767,11 +782,11 @@ begin
   end;
   price_usd := round(usd, 2);
 
-  if pricing.convert_currency and pricing.exchange_rate is not null and pricing.exchange_rate > 0 then
+  if coalesce(convert_currency, false) and exchange_rate is not null and exchange_rate > 0 then
     if price_ks is not null then
-      price_usd := round(price_ks / pricing.exchange_rate, 2);
+      price_usd := round(price_ks / exchange_rate, 2);
     elsif price_usd is not null then
-      price_ks := (price_usd * pricing.exchange_rate)::integer;
+      price_ks := (price_usd * exchange_rate)::integer;
     end if;
   end if;
   return next;
@@ -1051,12 +1066,25 @@ values
     'fixed', '{"track": true, "allow_backorder": false}'::jsonb)
 on conflict (code) do nothing;
 
-update public.products p
-   set product_type_id = t.id
-  from public.product_types t
- where p.product_type_id is null
-   and p.product_type is not null
-   and lower(trim(p.product_type)) in (lower(t.name), lower(t.code));
+-- `products.product_type` arrives with 0002. Link by it only when it exists, so a catalogue without
+-- that column still installs the engine and simply has nothing to link.
+do $$
+begin
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public' and table_name = 'products' and column_name = 'product_type'
+  ) then
+    execute $q$
+      update public.products p
+         set product_type_id = t.id
+        from public.product_types t
+       where p.product_type_id is null
+         and p.product_type is not null
+         and lower(trim(p.product_type)) in (lower(t.name), lower(t.code))
+    $q$;
+  end if;
+end $$;
 
 -- Every existing product keeps selling: a row with no type simply has no engine profile yet.
 update public.products

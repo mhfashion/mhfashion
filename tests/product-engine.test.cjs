@@ -276,6 +276,13 @@ test("0015 installs the tables it depends on, so 0012 need not have run", () => 
   assert.match(sql, /if not exists [(]\s*select 1\s*from pg_proc p/, "the role helper is created conditionally");
 });
 
+test("compatible_values carries the parent id it matches on", () => {
+  const body = sql.slice(sql.indexOf("create or replace function public.compatible_values("));
+  const cte = body.slice(0, body.indexOf("matched as ("));
+  assert.match(cte, /select r\.id, r\.logic, r\.mode, r\.parent_attribute_id/, "the CTE selects it");
+  assert.match(body, /pa\.id = a\.parent_attribute_id/, "and the filter reads it from the same CTE");
+});
+
 test("0015 adds every attribute_values column its functions read", () => {
   // 0012's definition of this table never ran, so a live database only has 0001's three columns.
   const columns = [

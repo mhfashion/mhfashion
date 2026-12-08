@@ -252,3 +252,10 @@ and `enabled` (0012's definition never ran) while `product_configuration()` and 
 `0015` now adds every `attribute_values` column its functions use — `sort_order`, `enabled`, `code`,
 `image_url`, `hex`, `availability`, `archived_at`, `metadata`, `updated_at` — before the index and the
 functions that read them, and `tests/product-engine.test.cjs` pins the list and the order.
+
+The third run failed with `42703: column a.parent_attribute_id does not exist` inside `compatible_values`: the
+`applicable` CTE selected `id, logic, mode` but the match filter reads `a.parent_attribute_id`. The CTE now
+selects it, and a test pins the pair. The same review pass found two more latent faults that would have
+surfaced next: `resolve_variant_price` read fields off a `select * into` record that can be unassigned (no
+price row, no pricing row), so it now uses scalar variables with `coalesce`; and the product-type link-update
+read `products.product_type`, which only exists when 0002 ran, so it is wrapped in an existence check.
