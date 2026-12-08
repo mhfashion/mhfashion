@@ -95,7 +95,9 @@ test("the product page reads the attributes instead of carrying its own lists", 
   assert.match(page, /getProductOptionGroups\(product\.id\)/);
   assert.match(page, /optionGroups=\{optionGroups\}/);
   assert.match(detail, /resolveProductOptionGroups\(catalogueGroups, \{ readyMade: !designEditable \}\)/);
-  assert.match(detail, /\{optionGroups\.map\(\(group\) => \(/);
+  // The boxes are the resolved groups narrowed by the engine's compatibility rules, never a local list.
+  assert.match(detail, /const visibleGroups = useMemo\(\s*\(\) => narrowOptionGroups\(optionGroups, optionRules, selection\)/);
+  assert.match(detail, /\{visibleGroups\.map\(\(group\) => \(/);
   for (const gone of ["const materials = ", "const gsmOptions = ", "const sizes = ", "const colors = ["]) {
     assert.equal(detail.includes(gone), false, `the hardcoded list came back: ${gone.trim()}`);
   }

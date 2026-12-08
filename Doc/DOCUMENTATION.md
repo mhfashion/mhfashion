@@ -3642,3 +3642,10 @@ clamp at zero, movement written in the same transaction) and `variant_stock_stat
 configuration screen shows a Stock card per variant and says so when the migration has not been run.
 `POST /api/catalog/variant` re-reads the catalogue for every cart line, and the checkout refuses an order
 whose combination is no longer offered, is out of stock, or whose price moved, naming each line.
+
+### 2026-12-08 — the product page narrows its option boxes
+
+The product page reads the engine's compatibility rules and narrows each child box to the allowed values
+once its parent is chosen; a selection a rule just refused is cleared in the same update, a box narrowed to
+one value takes it, and a note tells the customer. A rule that would empty a box is ignored, and a database
+without the engine shows every option.

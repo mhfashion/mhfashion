@@ -343,3 +343,20 @@ it costs now, and whether the cart's price has moved. `CheckoutClient.submit()` 
 `placeOrder` and refuses the order with one sentence per offending line. Only catalogue UUIDs are checked
 (demo products are not in Supabase), and a deployment without a catalogue answers `configured: false` so the
 checkout skips the check rather than claiming a pass it did not perform.
+
+## 17. Phase 6 — the product page narrows with the rules
+
+`getProductOptionRules(product.id)` reads the same `product_configuration(product_id)` payload the admin
+screen uses and keeps only the rules (`parent`, `child`, `logic`, `mode`, `values[]`). `narrowOptionGroups`
+in `lib/product-options.ts` applies them to the boxes:
+
+- A rule acts once its **parent has a value**; a rule that does not list that value is not triggered.
+- The child keeps only the values the rule marks `allowed`. Two rules on one child combine by their logic —
+  `and` intersects, `or` unions — and a rule that would empty a box is ignored, because a blank box cannot
+  be answered.
+- Choosing a value runs the same pass in the same state update: a selection the rule just refused is
+  cleared, and a box narrowed to a single value takes it, so the page never asks for an impossible choice.
+- `[data-option-narrowed]` tells the customer a box is narrowed; the price, cart key and `missingOptionKeys`
+  keep reading the full selection, so nothing downstream changes shape.
+
+A database without the engine has no rules, the page shows every option, and nothing is claimed.

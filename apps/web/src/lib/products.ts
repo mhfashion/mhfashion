@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { ProductOptionGroup } from "./product-options";
-import { optionGroupsFromEngine, optionKeyForAttributeName, type EngineOptionRow } from "./product-options";
+import { optionGroupsFromEngine, optionKeyForAttributeName, type EngineOptionRow, type ProductOptionRule } from "./product-options";
 import { rankSearchResults } from "./search-rank";
 import { likePattern, normalizeSearchQuery, normalizeSearchText } from "./search-text";
 import type { Product } from "./types";
@@ -402,4 +402,33 @@ export async function getProductsBySubBrand(subBrand: string, limit = 24): Promi
   const rows = (data ?? []) as ProductRow[];
   const ranges = await getPriceRanges(rows.map((r) => r.id));
   return rows.map((r) => toProduct(r, ranges));
+}
+
+/**
+ * The compatibility rules the product page narrows its boxes with. One call answers the whole
+ * configuration; a database without the engine simply has no rules, and the page shows every option.
+ */
+export async function getProductOptionRules(productId: string): Promise<ProductOptionRule[]> {
+  const supabase = getServerSupabase();
+  if (!supabase || !productId) return [];
+  const { data, error } = await supabase.rpc("product_configuration", { p_product_id: productId });
+  if (error || !data) {
+    if (error) console.error("product_configuration failed:", error.message);
+    return [];
+  }
+  const rules = (data as { rules?: unknown }).rules;
+  if (!Array.isArray(rules)) return [];
+  return (rules as { parent?: string; child?: string; logic?: string; mode?: string; values?: { side?: string; value?: string; allowed?: boolean }[] }[])
+    .filter((rule) => typeof rule.parent === "string" && typeof rule.child === "string")
+    .map((rule) => ({
+      parent: String(rule.parent),
+      child: String(rule.child),
+      logic: rule.logic === "or" ? "or" : "and",
+      mode: rule.mode ?? "restrict",
+      values: (rule.values ?? []).map((entry) => ({
+        side: entry.side === "parent" ? "parent" : "child",
+        value: String(entry.value ?? ""),
+        allowed: entry.allowed !== false,
+      })),
+    }));
 }

@@ -107,6 +107,71 @@ export function optionSelectionLabel(groups: readonly ProductOptionGroup[], sele
     .join(" · ");
 }
 
+/** One compatibility rule as `product_configuration(product_id)` returns it. */
+export type ProductOptionRule = {
+  parent: string;
+  child: string;
+  logic?: "and" | "or" | string;
+  mode?: string;
+  values: { side: "parent" | "child"; value: string; allowed: boolean }[];
+};
+
+/**
+ * The boxes with the compatibility rules applied. A rule narrows its child attribute's options once its
+ * parent has a value: the child may only offer the values the rule allows. Two rules on the same child
+ * combine as their logic says — `and` intersects, `or` unions — and a rule that would empty a box is
+ * ignored, because a blank box cannot be answered.
+ */
+export function narrowOptionGroups(
+  groups: readonly ProductOptionGroup[],
+  rules: readonly ProductOptionRule[] | null | undefined,
+  selection: Record<string, string | null | undefined>,
+): ProductOptionGroup[] {
+  if (!rules?.length) return [...groups];
+  return groups.map((group) => {
+    const applicable = rules.filter((rule) => rule.child === group.key);
+    if (!applicable.length) return group;
+
+    const allowedSets: { logic: "and" | "or"; allowed: Set<string> }[] = [];
+    for (const rule of applicable) {
+      const chosen = selection[rule.parent];
+      if (!chosen) continue;
+      const parentValues = rule.values.filter((entry) => entry.side === "parent" && entry.allowed).map((entry) => entry.value);
+      if (parentValues.length > 0 && !parentValues.includes(chosen)) continue;
+      const childValues = rule.values.filter((entry) => entry.side === "child" && entry.allowed).map((entry) => entry.value);
+      if (!childValues.length) continue;
+      allowedSets.push({ logic: rule.logic === "or" ? "or" : "and", allowed: new Set(childValues) });
+    }
+    if (!allowedSets.length) return group;
+
+    let allowed: Set<string>;
+    if (allowedSets.some((entry) => entry.logic === "or")) {
+      allowed = new Set(allowedSets.flatMap((entry) => [...entry.allowed]));
+    } else {
+      allowed = new Set(allowedSets[0].allowed);
+      for (const entry of allowedSets.slice(1)) {
+        allowed = new Set([...allowed].filter((value) => entry.allowed.has(value)));
+      }
+    }
+
+    const options = group.options.filter((option) => allowed.has(option));
+    return options.length ? { ...group, options } : group;
+  });
+}
+
+/** The chosen values a rule has just made impossible, so the page can clear them. */
+export function invalidSelectionKeys(
+  groups: readonly ProductOptionGroup[],
+  selection: Record<string, string | null | undefined>,
+): string[] {
+  return groups
+    .filter((group) => {
+      const chosen = selection[group.key];
+      return Boolean(chosen) && !group.options.includes(chosen as string);
+    })
+    .map((group) => group.key);
+}
+
 /** One row of `product_option_groups(product_id)` from the engine (SQL/0016). */
 export type EngineOptionRow = {
   attribute_key?: string | null;

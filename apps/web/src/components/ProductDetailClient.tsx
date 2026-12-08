@@ -16,8 +16,10 @@ import {
   CART_VARIANT_KEYS,
   defaultOptionSelection,
   missingOptionKeys,
+  narrowOptionGroups,
   resolveProductOptionGroups,
   type ProductOptionGroup,
+  type ProductOptionRule,
 } from "@/lib/product-options";
 import { useI18n } from "@/lib/i18n";
 import type { Product } from "@/lib/types";
@@ -27,6 +29,8 @@ type Props = {
   related: Product[];
   /** The admin's ticked attribute rows; `null` means the catalogue has none yet. */
   optionGroups?: ProductOptionGroup[] | null;
+  /** The compatibility rules from the engine; empty when the product has none. */
+  optionRules?: ProductOptionRule[] | null;
 };
 type Tab = "details" | "specifications" | "size" | "reviews" | "shipping";
 
@@ -76,7 +80,7 @@ function OptionGroup({ title, children, action }: { title: string; children: Rea
   );
 }
 
-export default function ProductDetailClient({ product, related, optionGroups: catalogueGroups = null }: Props) {
+export default function ProductDetailClient({ product, related, optionGroups: catalogueGroups = null, optionRules = null }: Props) {
   const router = useRouter();
   const { addItem } = useCart();
   const { formatPrice, formatRangeKs } = useCurrency();
@@ -92,9 +96,32 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
     for (const group of optionGroups) {
       if (PRESELECTED_GROUPS.includes(group.key) && !initial[group.key]) initial[group.key] = group.options[0];
     }
+    // A rule may narrow a box to one value before the shopper touches anything; take it.
+    for (const group of narrowOptionGroups(optionGroups, optionRules, initial)) {
+      if (!initial[group.key] && group.options.length === 1) initial[group.key] = group.options[0];
+    }
     return initial;
   });
-  const selectOption = (key: string, value: string) => setSelection((current) => ({ ...current, [key]: value }));
+  /**
+   * Choosing a value can make a sibling choice impossible (Sublimation drops every cotton fabric), so the
+   * same update clears what the rule just refused and takes a value that became the only one offered.
+   */
+  const selectOption = (key: string, value: string) =>
+    setSelection((current) => {
+      const next: Record<string, string> = { ...current, [key]: value };
+      const narrowed = narrowOptionGroups(optionGroups, optionRules, next);
+      for (const group of narrowed) {
+        if (next[group.key] && !group.options.includes(next[group.key])) delete next[group.key];
+        if (!next[group.key] && group.options.length === 1) next[group.key] = group.options[0];
+      }
+      return next;
+    });
+  // The boxes the customer sees: the catalogue's own options, narrowed by the compatibility rules.
+  const visibleGroups = useMemo(
+    () => narrowOptionGroups(optionGroups, optionRules, selection),
+    [optionGroups, optionRules, selection],
+  );
+  const narrowedCount = visibleGroups.filter((group, index) => group.options.length < (optionGroups[index]?.options.length ?? 0)).length;
   const selectedSize = selection.size ?? null;
   const selectedColor = selection.color ?? null;
   const selectedMaterial = selection.material ?? null;
@@ -255,7 +282,7 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
           <div className="mt-3 flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-2.5 sm:mt-4 sm:gap-2 sm:pb-3"><span data-product-price data-product-price-variant={storedVariant?.signature ?? ""} aria-live="polite" className="text-xl font-black text-accent sm:text-2xl">{price}</span><span className="rounded-full bg-accent/10 px-2 py-1 text-[9px] font-black text-accent sm:text-[10px]">↓ 15%</span><span className="text-[10px] text-text-faint line-through sm:text-xs">28,000 Ks</span></div>
 
           <div className={optionGroups.length ? "mt-2 grid gap-1 xl:grid-cols-2" : "mt-2"}>
-            {optionGroups.map((group) => (
+            {visibleGroups.map((group) => (
               <OptionGroup
                 key={group.key}
                 title={`${group.label}${selection[group.key] && group.key !== "color" ? `: ${selection[group.key]}` : group.key === "color" && selection.color ? `: ${selection.color}` : ""}`}
@@ -284,6 +311,11 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
               </OptionGroup>
             ))}
           </div>
+          {narrowedCount > 0 && (
+            <p data-option-narrowed role="status" className="mt-2 rounded-lg bg-[#f2f8ec] px-2.5 py-1.5 text-[10px] font-semibold text-[#3d5a2a]">
+              {narrowedCount === 1 ? "One option box is" : `${narrowedCount} option boxes are`} narrowed to the combinations this product allows.
+            </p>
+          )}
 
           <div className="mt-3 flex flex-wrap items-center gap-3"><span className="text-xs font-black">{t("product.quantity")}</span><div className="flex items-center rounded-full border border-border bg-bg"><button type="button" aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))} className="p-2.5"><Minus size={14} /></button><span data-product-quantity aria-live="polite" className="min-w-8 text-center text-sm font-bold">{quantity}</span><button type="button" aria-label="Increase quantity" onClick={() => setQuantity((value) => value + 1)} className="p-2.5"><Plus size={14} /></button></div><span className="flex items-center gap-1 text-[11px] font-bold text-accent"><Check size={14} /> {t("product.inStock")}</span></div>
           <div className={`mt-3 grid gap-1 sm:gap-1.5 ${designEditable ? "grid-cols-3" : "grid-cols-2"}`}><button type="button" onClick={buyNow} data-buy-now className="min-w-0 whitespace-nowrap rounded-lg bg-accent px-1 py-2.5 text-[9px] font-black text-accent-foreground shadow-sm transition hover:opacity-85 sm:px-2 sm:text-xs"><ShoppingCart size={12} className="mr-0.5 inline sm:mr-1 sm:h-[14px] sm:w-[14px]" />{t("product.buyNow")}</button><button type="button" onClick={addToCart} data-add-to-cart className="min-w-0 whitespace-nowrap rounded-lg border-2 border-accent px-1 py-2.5 text-[9px] font-black text-accent transition hover:bg-accent hover:text-accent-foreground sm:px-2 sm:text-xs">{added ? t("product.addedToCart") : t("product.addToCart")}</button>{designEditable ? <a href={`/create?product=${encodeURIComponent(product.slug)}`} className="min-w-0 whitespace-nowrap rounded-lg border border-border px-1 py-2.5 text-center text-[9px] font-black text-text-primary transition hover:border-accent hover:text-accent sm:px-2 sm:text-xs">{t("product.editDesign")}</a> : null}</div>

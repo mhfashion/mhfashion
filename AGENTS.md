@@ -424,6 +424,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `inventory_movements` row in one transaction. The configuration screen's Stock card reports
   `stock-not-installed` until the migration runs; do not fall back to summing movements, that hides the
   clamp.
+- The product page narrows its boxes with the engine's rules: `getProductOptionRules(product.id)` reads
+  `product_configuration`, and `narrowOptionGroups` keeps only the allowed child values once the parent is
+  chosen (`and` intersects, `or` unions, an empty result is ignored so a box is never blank). `selectOption`
+  clears a value a rule just refused and takes a single-value box in the same state update; the render uses
+  `visibleGroups`, the price/cart key/`missingOptionKeys` keep the full `optionGroups`.
 - The checkout re-checks each line through the **public** `POST /api/catalog/variant` (only catalogue UUIDs;
   demo products are not in Supabase) and refuses an order whose combination is gone, out of stock, or whose
   price moved. A deployment with no catalogue answers `configured: false`, and the checkout then skips the
