@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Search as SearchIcon } from "lucide-react";
 import Header from "@/components/Header";
 import ProductCard from "@/components/ProductCard";
-import SearchField from "@/components/SearchField";
 import T from "@/components/T";
 import { normalizeSearchQuery, searchCatalog } from "@/lib/products";
 import { SEARCH_CAPS } from "@/lib/search-caps";
@@ -30,16 +29,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <div><Header /><main className="w-full bg-bg px-4 py-5 sm:px-6 lg:px-8 lg:py-8"><div className="mx-auto max-w-[1480px]">
-      {searching ? null : (
+      {/* No search field on this page: the header's own field is the one input (owner, 2026-12-08). The
+          results view keeps an sr-only h1 so the page still has exactly one heading. */}
+      {searching ? (
+        <h1 className="sr-only"><T k="search.title" /></h1>
+      ) : (
         <div className="mb-5">
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-accent"><T k="search.kicker" /></p>
           <h1 className="mt-2 text-2xl font-black sm:text-4xl"><T k="search.title" /></h1>
         </div>
       )}
-
-      <form action="/search" method="get" role="search" data-search-form className="flex max-w-xl items-center gap-2 rounded-full border border-border bg-bg-surface px-3 py-1.5">
-        <SearchField initial={raw} />
-      </form>
 
       {searching ? (
         products.length ? (

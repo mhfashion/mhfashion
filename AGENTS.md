@@ -1490,6 +1490,16 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Never `git reset --hard origin/main` without a `git fetch` first: the tracking ref lags, and the
   reset silently drops local commits that were already pushed (recover them from the pushed branch).
 
+## No search bar on a listing page (owner, 2026-12-08)
+- The header's search box is the shop's **only** search input. `/search` used to render its own rounded
+  bar (`data-search-form`, `components/SearchField.tsx`) under the header; the owner rejected it — *"never
+  keep a search bar like this"* — so the component and the form are deleted.
+- `/search` still answers `?q=` (the header, the suggestion panel and `MobileNav` push that URL) and keeps
+  `data-search-results` / `data-search-empty` / `data-search-idle`; the results view carries an `sr-only`
+  `<h1>` so the route keeps exactly one heading.
+- Never navigate a "View All" to `/search?q=…`: a collection row goes to `/collections?category=<slug>`
+  (that is how the owner found the bar in the first place).
+
 ## Search text (`apps/web/src/lib/search-text.ts`, Plan §17 S1/S2/S5)
 - `normalizeSearchText` is the one fold: NFC, zero-width removed, spaces collapsed, lower case, and each run of
   Myanmar signs that follows a consonant put into Unicode's storage order (medial ya/ra/wa/ha, e, i/u/ai, anusvara,

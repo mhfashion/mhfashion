@@ -20,7 +20,11 @@ test("a query answers with product cards only", async () => {
   assert.equal(html.includes("role=\"tablist\""), false, "no tab strip at all");
   assert.equal(html.includes("results for"), false, "the answer does not restate the query");
   assert.equal(html.includes(">Shop<"), false, "the page kicker is not shown over the answer");
-  assert.equal(/<h1[\s>]/.test(html), false, "no page title sits over the answer");
+  // Nothing is painted over the grid. The results view does carry a screen-reader-only <h1> because the
+  // accessibility sweep requires exactly one heading per route, so only a visible title would fail here.
+  for (const tag of html.match(/<h1[^>]*>/g) ?? []) {
+    assert.match(tag, /sr-only/, "no page title sits over the answer");
+  }
 });
 
 test("a query with no product match shows the empty state instead of other groups", async () => {

@@ -3541,3 +3541,12 @@ show the same eight featured products). Popular Products links to `/popular`, Ne
 and every collection render through `ProductGridMore`: two rows of cards and a "More (n)" button that reveals two
 more rows each press, the column count measured from the grid so a phone shows 2 x 2 and a desktop 2 x 5.
 Measured: `/new` and `/popular` 10 cards + "More (5)" → 15 cards; at 390x844 4 cards + "More (11)" → 8 cards.
+
+### 2026-12-08 — the search page lost its own search bar
+
+The owner reached `/search?q=Phone Cover` from a collection's View All and rejected the page's own rounded
+search bar. `components/SearchField.tsx` and the `data-search-form` form are deleted: the header's box (desktop,
+compact popover and the phone drawer form) is the shop's only input. `/search?q=` still answers with the product
+cards, keeps its `data-search-*` markers, gains an `sr-only` `<h1>` for the results view, and the idle copy now
+points at the header box. Verified in Chromium: `main input[type="search"]` = 0 on `/search?q=Phone Cover` and on
+`/collections?category=phone-covers`, one header field, one `<h1>`.

@@ -54,7 +54,6 @@ test("the search page's labels are all translated", () => {
     assert.ok(keys.has(key), `the search page needs ${key}`);
   }
   assert.equal(read("apps/web/src/app/search/page.tsx").includes("data-search-tab"), false, "the page has no group tabs");
-  assert.ok(read("apps/web/src/components/SearchField.tsx").includes('t("search.inputLabel")'));
 });
 
 test("Myanmar text gets the line box it needs, and only in Myanmar", () => {

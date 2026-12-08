@@ -210,12 +210,13 @@ test("one search answer carries products only", () => {
 test("the search page and both header fields are wired", () => {
   const read = (relativePath) => readFileSync(path.join(__dirname, "..", relativePath), "utf8");
   const page = read("apps/web/src/app/search/page.tsx");
-  for (const marker of ["data-search-form", "data-search-results", "data-search-result", "data-search-empty", "data-search-idle", "SearchField", "normalizeSearchQuery", "searchCatalog", "robots: { index: false, follow: true }"]) {
+  for (const marker of ["data-search-results", "data-search-result", "data-search-empty", "data-search-idle", "normalizeSearchQuery", "searchCatalog", "robots: { index: false, follow: true }"]) {
     assert.ok(page.includes(marker), `search page is missing ${marker}`);
   }
-  // The field and the tab strip are client components so their labels follow the chosen language.
-  assert.ok(read("apps/web/src/components/SearchField.tsx").includes('name="q"'), "the field still submits q");
-  assert.ok(read("apps/web/src/components/SearchField.tsx").includes('event.key !== "Escape"'), "Esc clears the field");
+  // The page carries no field of its own: the header's search box is the only input (owner, 2026-12-08).
+  assert.equal(page.includes("data-search-form"), false, "the page's own search bar is back");
+  assert.equal(page.includes("SearchField"), false, "the page's own search bar is back");
+  assert.equal(page.includes('type="search"'), false, "the page renders no search input");
   // A search answer is the product grid alone: no group tabs, no result-count sentence over it.
   assert.equal(page.includes("SearchTabs"), false, "the tab strip is gone");
   assert.equal(page.includes("data-search-tab"), false, "no group tab is rendered");
