@@ -3471,3 +3471,11 @@ corner at 1440x900 and 390x844 with no overlap on the rotate icon. Suite: 1123 t
 
 Measured in headless Chromium at 1366x700: size 40x28 each, swatches 28x28, every pill 28 tall, and a
 pointer move over the media box leaves no transform on the zoom layer. Suite: 1132 tests, 1131 pass, 1 skipped.
+
+## 2026-12-08 — Home shelves fill their row
+
+New Arrivals showed a single card because the catalogue holds one `is_new` product and the old fallback only
+swapped lists when the new list was empty. `fillShelf` (lib/product-shelves.ts) now tops each row up from the
+other list and the full catalogue, own picks first and no duplicates. Both home shelves render five cards;
+verified on the home page at 1366x900 (New Arrivals: Chaos Theory, Lost in Space, X Marks, Dreaming, Shadow
+Hunter). Suite: 1136 tests, 1135 pass, 1 skipped.

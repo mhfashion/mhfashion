@@ -1037,6 +1037,14 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The static "4.9 / 126 reviews" figures stay the shop's imported demo numbers; the local list carries its
   own heading ("Your reviews · n · average"), so the two never pretend to be the same set.
 
+## Home shelves fill a full row (`lib/product-shelves.ts`)
+- `fillShelf(primary, extra, limit)` keeps the shelf's own picks first and tops the row up from the next
+  candidates, de-duplicated by id. The home page calls it twice — Popular from `getBestSellers`, New Arrivals
+  from `getNewArrivals`, each topped up from the other list and `getAllProducts(12)`.
+- Why: a young catalogue can hold one `is_new` row, and the old `newArrivals.length ? newArrivals : products`
+  fallback showed a **single card** in a five-column row. Do not go back to that ternary.
+- The badges are BEST SELLER / TRENDING / POPULAR by position, so a filled row makes no false "new" claim.
+
 ## Product shelves and the Nyein brand
 - `components/ProductStrip.tsx` is the only shelf: the home page, `/nyein` **and the product page's Related
   Products** render it, so the card size cannot drift between them. The related list is ten products (two rows
