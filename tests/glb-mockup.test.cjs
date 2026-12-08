@@ -103,17 +103,17 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
   assert.match(canvas, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}[\s\S]*?data-editor-mockup-close=/);
 });
 
-test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{config\.modelUrl\} modelFallback=\{config\.modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
+test("the 3D surface is the SVG garment and mirrors every placed layer", () => {
+  assert.match(component, /<SvgShirtSurface rotation=\{rotation\} config=\{config\} fitMargin=\{config\.fitMargin\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} \/>/);
   assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /buildSvgGarment\(config\.panels, SVG_GARMENT_TARGET_HEIGHT\)/);
+  assert.match(component, /bodyPlacement\(frame, assembly\.panelBounds/);
+  assert.match(component, /sleevePlacement\(frame, sleeve, assembly\.scale\)/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
-  assert.match(component, /new DecalGeometry\(/);
-  assert.match(component, /hitMesh/);
-  assert.match(component, /hitPoint/);
-  assert.match(component, /decal\.name = `svg-artwork-\$\{placement\.id\}`/);
-  assert.doesNotMatch(component, /svg-artwork-surface-/);
-  assert.doesNotMatch(component, /new THREE\.PlaneGeometry\(projection\.size\.x/);
-  assert.match(component, /garment\.add\(decals\)/);
+  assert.match(component, /new THREE\.PlaneGeometry\(1, 1\)/);
+  assert.match(component, /svg-shirt-artwork-\$\{placement\.id\}/);
+  assert.match(component, /inlineArtworkImages\(placement\.artworkSvg\)/);
+  assert.match(component, /artworkTextureDocument\(inlined, placement\.bounds\)/);
   assert.doesNotMatch(component, /data-editor-3d-placement-mode="connected-svg"/);
 });
 

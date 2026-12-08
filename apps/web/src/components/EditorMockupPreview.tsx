@@ -23,6 +23,13 @@ import {
   type GlbPanelRegions,
   type MeshGeometryData,
 } from "@/lib/glb-panel-mapping";
+import {
+  bodyPlacement,
+  buildSvgGarment,
+  sleevePlacement,
+  SVG_GARMENT_TARGET_HEIGHT,
+  type SvgGarmentAssembly,
+} from "@/lib/svg-garment";
 
 export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
 export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
@@ -529,7 +536,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
     renderer.domElement.setAttribute("aria-label", "Interactive 3D T-shirt garment");
 
@@ -783,7 +790,7 @@ function SvgPathGarmentSurface({ rotation, config, onError, placements }: { rota
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
     renderer.domElement.setAttribute("aria-label", `Interactive 3D ${config.label.replace(" SVG mockup", "")}`);
 
@@ -995,11 +1002,289 @@ function EditorRotate3DIcon() {
   );
 }
 
+
+/**
+ * The T-shirt built from the SVG mockup's own four panel paths: the body is lofted from the
+ * front-body silhouette, the sleeves are tubes built from the flat sleeve patterns, and the neck
+ * opening follows the front/back necklines. It keeps the authored garment's real-shirt shape
+ * without using the GLB mesh.
+ */
+function SvgShirtSurface({ rotation, config, onError, placements, garmentColor = SVG_MOCKUP_COLOR, fitMargin = config.fitMargin }: { rotation: number; config: EditorMockupDefinition; onError: () => void; placements: MockupArtworkPlacement[]; garmentColor?: string; fitMargin?: number }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef({ rotation });
+  const placementsRef = useRef(placements);
+  const garmentRef = useRef<THREE.Group | null>(null);
+  const assemblyRef = useRef<SvgGarmentAssembly | null>(null);
+  const artworkGroupRef = useRef<THREE.Group | null>(null);
+  const sleeveGroupsRef = useRef<Partial<Record<"left-sleeve" | "right-sleeve", THREE.Group>>>({});
+  const artworkPlanesRef = useRef(new Map<string, THREE.Mesh>());
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    viewRef.current = { rotation };
+  }, [rotation]);
+  useEffect(() => {
+    placementsRef.current = placements;
+  }, [placements]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+
+  const startArtworkTexture = useCallback((mesh: THREE.Mesh, parent: THREE.Group, placement: MockupArtworkPlacement) => {
+    if (!placement.artworkSvg || mesh.userData.textureLoading) return;
+    if ((mesh.material as THREE.MeshBasicMaterial).map) return;
+    mesh.userData.textureLoading = true;
+    const token = (mesh.userData.textureToken ?? 0) + 1;
+    mesh.userData.textureToken = token;
+    void (async () => {
+      try {
+        const inlined = await inlineArtworkImages(placement.artworkSvg);
+        if (mesh.userData.textureToken !== token || mesh.parent !== parent || mesh.userData.disposed) return;
+        const document = artworkTextureDocument(inlined, placement.bounds);
+        new THREE.TextureLoader().load(
+          `data:image/svg+xml;charset=utf-8,${encodeURIComponent(document)}`,
+          (texture) => {
+            if (mesh.userData.textureToken !== token || mesh.parent !== parent || mesh.userData.disposed) {
+              texture.dispose();
+              return;
+            }
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.anisotropy = 8;
+            texture.needsUpdate = true;
+            const material = mesh.material as THREE.MeshBasicMaterial;
+            material.map = texture;
+            material.opacity = 1;
+            material.needsUpdate = true;
+            mesh.userData.textureLoading = false;
+          },
+          undefined,
+          () => { mesh.userData.textureLoading = false; },
+        );
+      } catch {
+        mesh.userData.textureLoading = false;
+      }
+    })();
+  }, []);
+
+  const rebuildArtwork = useCallback((nextPlacements: MockupArtworkPlacement[]) => {
+    const assembly = assemblyRef.current;
+    const artworkGroup = artworkGroupRef.current;
+    if (!assembly || !artworkGroup) return;
+    const wanted = new Set<string>();
+    const disposePlane = (mesh: THREE.Mesh) => {
+      mesh.userData.disposed = true;
+      mesh.parent?.remove(mesh);
+      mesh.geometry.dispose();
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+    };
+    nextPlacements.forEach((placement) => {
+      if (!placement.artworkSvg) return;
+      const panel = placement.panel;
+      const panelDefinition = config.panels[panel];
+      if (!panelDefinition) return;
+      // The torso panels use the mockup's print area; the sleeves keep their own panel transform.
+      const area = panel === "front-body" || panel === "back-body" ? mockupPrintAreaFor(config, panel) : null;
+      const artwork = area?.artwork ?? MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
+      const frame = mockupPlacementFrame(placement, artwork);
+      const isSleeve = panel === "left-sleeve" || panel === "right-sleeve";
+      const parent = isSleeve
+        ? sleeveGroupsRef.current[panel as "left-sleeve" | "right-sleeve"]
+        : artworkGroup;
+      if (!parent) return;
+      let data;
+      if (isSleeve) {
+        const sleeve = assembly.sleeves.find((candidate) => candidate.side === (panel === "left-sleeve" ? "left" : "right"));
+        if (!sleeve) return;
+        data = sleevePlacement(frame, sleeve, assembly.scale);
+      } else {
+        data = bodyPlacement(frame, assembly.panelBounds[panel === "back-body" ? "back-body" : "front-body"], assembly.body, panel === "back-body" ? "back" : "front", assembly.scale);
+      }
+      const textureKey = `${placement.id}|${placement.artworkSvg}|${placement.bounds.x},${placement.bounds.y},${placement.bounds.width},${placement.bounds.height}`;
+      const existing = artworkPlanesRef.current.get(placement.id);
+      if (existing && existing.userData.textureKey === textureKey && existing.userData.panel === panel) {
+        parent.add(existing);
+        existing.position.copy(data.position);
+        existing.quaternion.copy(data.quaternion);
+        existing.scale.set(data.width, data.height, 1);
+        wanted.add(placement.id);
+        startArtworkTexture(existing, parent, placement);
+        return;
+      }
+      if (existing) {
+        disposePlane(existing);
+        artworkPlanesRef.current.delete(placement.id);
+      }
+      const geometry = new THREE.PlaneGeometry(1, 1);
+      const material = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = `svg-shirt-artwork-${placement.id}`;
+      mesh.renderOrder = 2;
+      mesh.userData.textureKey = textureKey;
+      mesh.userData.panel = panel;
+      mesh.position.copy(data.position);
+      mesh.quaternion.copy(data.quaternion);
+      mesh.scale.set(data.width, data.height, 1);
+      parent.add(mesh);
+      artworkPlanesRef.current.set(placement.id, mesh);
+      wanted.add(placement.id);
+      startArtworkTexture(mesh, parent, placement);
+    });
+    artworkPlanesRef.current.forEach((mesh, id) => {
+      if (wanted.has(id)) return;
+      disposePlane(mesh);
+      artworkPlanesRef.current.delete(id);
+    });
+  }, [config, startArtworkTexture]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let disposed = false;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#f7f8fa");
+    const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+    camera.position.set(0, 0, 3.2);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    host.appendChild(renderer.domElement);
+    renderer.domElement.setAttribute("aria-label", "Interactive 3D T-shirt garment");
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88919a, 2.2));
+    const key = new THREE.DirectionalLight(0xffffff, 3.4);
+    key.position.set(2.5, 3.5, 4);
+    key.castShadow = true;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xdbe8ff, 1.4);
+    fill.position.set(-3, 1, 2);
+    scene.add(fill);
+    const backLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    backLight.position.set(0, 1, -4);
+    scene.add(backLight);
+
+    const garment = new THREE.Group();
+    garment.rotation.order = "YXZ";
+    scene.add(garment);
+    garmentRef.current = garment;
+    let sphere: THREE.Sphere | null = null;
+    const fitCameraToGarment = () => {
+      if (!sphere) return;
+      const verticalFov = THREE.MathUtils.degToRad(camera.fov);
+      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(camera.aspect, 0.01));
+      const fitDistance = Math.max(
+        sphere.radius / Math.sin(verticalFov / 2),
+        sphere.radius / Math.sin(horizontalFov / 2),
+      ) * fitMargin;
+      camera.position.set(sphere.center.x, sphere.center.y, sphere.center.z + Math.max(fitDistance, 2.2));
+      camera.lookAt(sphere.center);
+    };
+    const resize = () => {
+      const width = host.clientWidth || 1;
+      const height = host.clientHeight || 1;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      fitCameraToGarment();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    resize();
+
+    let assembly: SvgGarmentAssembly | null = null;
+    try {
+      assembly = buildSvgGarment(config.panels, SVG_GARMENT_TARGET_HEIGHT);
+    } catch {
+      assembly = null;
+    }
+    if (!assembly) {
+      onErrorRef.current();
+      observer.disconnect();
+      renderer.dispose();
+      renderer.domElement.remove();
+      return;
+    }
+    assemblyRef.current = assembly;
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color: garmentColor, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide });
+    const collarMaterial = new THREE.MeshStandardMaterial({ color: garmentColor, roughness: 0.75, metalness: 0.02, side: THREE.DoubleSide });
+    garment.add(new THREE.Mesh(assembly.body.side, bodyMaterial));
+    garment.add(new THREE.Mesh(assembly.body.bottomCap, bodyMaterial));
+    garment.add(new THREE.Mesh(assembly.body.shoulderBand, bodyMaterial));
+    garment.add(new THREE.Mesh(assembly.body.collar, collarMaterial));
+
+    const sleeveGroups: Partial<Record<"left-sleeve" | "right-sleeve", THREE.Group>> = {};
+    const shoulderX = assembly.body.topHalfWidth * 0.88;
+    const shoulderY = assembly.body.topY - 0.02;
+    for (const sleeve of assembly.sleeves) {
+      const group = new THREE.Group();
+      group.add(new THREE.Mesh(sleeve.geometry, bodyMaterial));
+      group.add(new THREE.Mesh(sleeve.cap, bodyMaterial));
+      group.add(new THREE.Mesh(sleeve.cuff, collarMaterial));
+      const sign = sleeve.side === "right" ? 1 : -1;
+      group.position.set(sign * shoulderX, shoulderY, 0);
+      group.rotation.set(0, 0, -sign * THREE.MathUtils.degToRad(35));
+      garment.add(group);
+      sleeveGroups[sleeve.side === "right" ? "right-sleeve" : "left-sleeve"] = group;
+    }
+    sleeveGroupsRef.current = sleeveGroups;
+
+    const artworkGroup = new THREE.Group();
+    artworkGroup.name = "svg-shirt-artwork";
+    garment.add(artworkGroup);
+    artworkGroupRef.current = artworkGroup;
+
+    garment.updateMatrixWorld(true);
+    sphere = new THREE.Box3().setFromObject(garment).getBoundingSphere(new THREE.Sphere());
+    fitCameraToGarment();
+    rebuildArtwork(placementsRef.current);
+
+    let frame = 0;
+    const animate = () => {
+      if (disposed) return;
+      garment.rotation.y = THREE.MathUtils.degToRad(viewRef.current.rotation);
+      renderer.render(scene, camera);
+      frame = requestAnimationFrame(animate);
+    };
+    animate();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.dispose();
+      garment.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => {
+          (material as THREE.Material & { map?: THREE.Texture | null }).map?.dispose();
+          material.dispose();
+        });
+      });
+      renderer.domElement.remove();
+      garmentRef.current = null;
+      assemblyRef.current = null;
+      artworkGroupRef.current = null;
+      sleeveGroupsRef.current = {};
+      artworkPlanesRef.current.clear();
+    };
+  }, [config, garmentColor, fitMargin, rebuildArtwork]);
+
+  useEffect(() => {
+    rebuildArtwork(placements);
+  }, [placements, rebuildArtwork]);
+
+  return <div ref={hostRef} className="absolute inset-0" data-editor-svg-shirt-viewer="true" />;
+}
+
 function ThreeDPreview({ rotation, config, onModelError, placements }: { rotation: number; config: EditorMockupDefinition; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={Object.keys(config.panels).join(",")}>
       {config.modelUrl ? (
-        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={config.modelUrl} modelFallback={config.modelFallback} onError={onModelError} placements={placements} garmentColor={config.modelColor} printAreas={config.printAreas} />
+        <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={onModelError} placements={placements} garmentColor={config.modelColor} />
       ) : (
         <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={placements} />
       )}
@@ -1083,7 +1368,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
-        <GLBGarmentSurface rotation={rotation} onError={handleModelError} placements={placements} garmentColor={garmentColor} />
+        <SvgShirtSurface rotation={rotation} config={TSHIRT_MOCKUP} fitMargin={1.2} onError={handleModelError} placements={placements} garmentColor={garmentColor} />
       </div>
       {showControls ? (
         <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
@@ -1171,7 +1456,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
   return (
     <div data-editor-mockup-preview="true" className="w-full">
       <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] text-text-secondary">
-        <span>{show3D ? (modelFailed ? "3D Mockup · SVG fallback" : config.modelUrl ? "3D Mockup · GLB garment" : "3D Mockup · SVG model") : config.label}</span>
+        <span>{show3D ? (modelFailed ? "3D Mockup · SVG fallback" : "3D Mockup · SVG panels") : config.label}</span>
         {show3D && <span aria-live="polite">↔ {Math.round(rotation)}°</span>}
       </div>
       <div className="relative overflow-visible">

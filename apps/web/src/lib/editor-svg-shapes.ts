@@ -120,24 +120,33 @@ export function transformPathData(d: string, matrix: Matrix): string {
       currentY = y;
       continue;
     }
-    const pairs: [number, number][] = [];
-    for (let at = 0; at + 1 < args.length; at += 2) {
-      const x = relative ? currentX + args[at] : args[at];
-      const y = relative ? currentY + args[at + 1] : args[at + 1];
-      pairs.push([x, y]);
-      currentX = x;
-      currentY = y;
-    }
     if (upper === "M") {
-      startX = pairs[0]?.[0] ?? currentX;
-      startY = pairs[0]?.[1] ?? currentY;
-      out.push(`M ${point(pairs[0][0], pairs[0][1])}`);
-      for (const [x, y] of pairs.slice(1)) out.push(`L ${point(x, y)}`);
-      // A repeated `M` group continues as `L`, exactly as the path grammar says.
+      const firstX = relative ? currentX + args[0] : args[0];
+      const firstY = relative ? currentY + args[1] : args[1];
+      startX = firstX;
+      startY = firstY;
+      out.push(`M ${point(firstX, firstY)}`);
+      currentX = firstX;
+      currentY = firstY;
+      // Any further pairs belong to the same `M` command and continue as `L`; the next loop
+      // iteration reads them as an `L` group, each relative to the point before it.
       command = relative ? "l" : "L";
       continue;
     }
+    // Every pair in a C/S/Q/T group is relative to the point at the command's start, not to the
+    // pair before it. Updating the current point inside the loop corrupted the curves.
+    const baseX = currentX;
+    const baseY = currentY;
+    const pairs: [number, number][] = [];
+    for (let at = 0; at + 1 < args.length; at += 2) {
+      pairs.push([
+        relative ? baseX + args[at] : args[at],
+        relative ? baseY + args[at + 1] : args[at + 1],
+      ]);
+    }
     if (!pairs.length) continue;
+    currentX = pairs[pairs.length - 1][0];
+    currentY = pairs[pairs.length - 1][1];
     out.push(`${upper} ${pairs.map(([x, y]) => point(x, y)).join(" ")}`);
   }
   return out.join(" ");

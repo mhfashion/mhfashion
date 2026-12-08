@@ -77,3 +77,35 @@ test("an empty or shapeless file leaves the built-in patterns alone", () => {
     assert.equal(shapes.svgShapePaths(svg).paths.length, 0, svg);
   }
 });
+
+test("relative curve pairs are measured from the command start, not from the previous pair", () => {
+  // The three pairs of a relative `c` are control 1, control 2 and the end point; all three are
+  // offsets from the command's start. The old loop advanced the current point after each pair, so
+  // control 2 and the end point were shifted by control 1 and the curve was corrupted.
+  assert.equal(
+    shapes.transformPathData("M0 0 c10 0 10 10 0 10", [1, 0, 0, 1, 0, 0]),
+    "M 0 0 C 10 0 10 10 0 10",
+  );
+  assert.equal(
+    shapes.transformPathData("M5 5 q10 10 0 10", [1, 0, 0, 1, 0, 0]),
+    "M 5 5 Q 15 15 5 15",
+  );
+});
+
+test("a relative move with extra pairs continues as lines from the previous point", () => {
+  assert.equal(
+    shapes.transformPathData("m0 0 10 0 0 10", [1, 0, 0, 1, 0, 0]),
+    "M 0 0 L 10 0 L 10 10",
+  );
+});
+
+test("repeated relative line and curve groups advance from the previous group's end", () => {
+  assert.equal(
+    shapes.transformPathData("M0 0 l10 0 0 10", [1, 0, 0, 1, 0, 0]),
+    "M 0 0 L 10 0 L 10 10",
+  );
+  assert.equal(
+    shapes.transformPathData("M0 0 c10 0 10 10 0 10 10 0 10 10 0 10", [1, 0, 0, 1, 0, 0]),
+    "M 0 0 C 10 0 10 10 0 10 C 10 10 10 20 0 20",
+  );
+});
