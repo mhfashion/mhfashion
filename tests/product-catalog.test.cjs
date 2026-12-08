@@ -139,6 +139,14 @@ test("the reconciliation migration maps the legacy tables into the engine model"
   assert.match(engineSql, /add column if not exists attribute_id uuid references public\.attributes/, "0015 prepares attribute_values");
 });
 
+test("the reconciliation SQL never uses a reserved word as an identifier", () => {
+  // `values` is reserved: `values jsonb` in RETURNS TABLE and `as values` are both syntax errors (42601).
+  assert.doesNotMatch(sql, /\bas values\b/, "no unquoted `values` alias");
+  assert.doesNotMatch(sql, /^\s*values (jsonb|text|uuid)/m, "no `values` column");
+  assert.match(sql, /option_values jsonb/, "the option list is called option_values");
+  assert.equal((sql.match(/as option_values/g) || []).length, 2, "both union branches alias it");
+});
+
 test("the admin routes authorize before they read a body", () => {
   for (const route of [typeRoute, attributeRoute]) {
     const guard = route.indexOf("await authorizeAdmin(");

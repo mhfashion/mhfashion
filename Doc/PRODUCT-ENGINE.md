@@ -259,3 +259,8 @@ selects it, and a test pins the pair. The same review pass found two more latent
 surfaced next: `resolve_variant_price` read fields off a `select * into` record that can be unassigned (no
 price row, no pricing row), so it now uses scalar variables with `coalesce`; and the product-type link-update
 read `products.product_type`, which only exists when 0002 ran, so it is wrapped in an existence check.
+
+The fourth run failed with `42601: syntax error at or near "values"` at `values jsonb` in
+`product_option_groups`'s `RETURNS TABLE`: `VALUES` is a reserved word, so it cannot name a column, and the two
+`as values` aliases in the union branches were the same fault. The output column is now `option_values` in both
+branches, and `tests/product-catalog.test.cjs` fails if an unquoted `values` identifier comes back.

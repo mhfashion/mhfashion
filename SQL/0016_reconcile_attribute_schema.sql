@@ -99,7 +99,7 @@ returns table (
   input_type text,
   multi_select boolean,
   sort_order integer,
-  values jsonb
+  option_values jsonb
 )
 language sql
 stable
@@ -135,7 +135,7 @@ as $$
       where v.attribute_id = c.attribute_id
         and v.enabled
         and v.archived_at is null
-    ), '[]'::jsonb) as values
+    ), '[]'::jsonb) as option_values
   from canonical c
   union all
   select
@@ -144,7 +144,7 @@ as $$
       select jsonb_agg(jsonb_build_object('value', v.value) order by v.created_at)
       from public.attribute_values v
       where v.attribute_type_id = l.legacy_id
-    ), '[]'::jsonb) as values
+    ), '[]'::jsonb) as option_values
   from legacy l
   where not exists (select 1 from canonical)
   order by sort_order, label;
