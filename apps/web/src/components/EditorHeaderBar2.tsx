@@ -291,11 +291,14 @@ export default function EditorHeaderBar2({
   onProductChange,
   gsm,
   onGsmChange,
+  onCuttingsChange,
 }: {
   product: EditorProduct;
   onProductChange: (product: EditorProduct) => void;
   gsm: string;
   onGsmChange: (gsm: string) => void;
+  /** Reports the chosen cutting so the 3D card can pick that cutting's model from the GLB shelf. */
+  onCuttingsChange?: (cutting: string) => void;
 }) {
   const [selectedColor, setSelectedColor] = useState("white");
   const [selectedSize, setSelectedSize] = useState("XL");
@@ -308,6 +311,11 @@ export default function EditorHeaderBar2({
   function changeAttribute(patch: Partial<EditorAttributes>) {
     setAttributes((current) => narrowEditorAttributes({ ...current, ...patch }));
   }
+
+  // The 3D card picks its GLB from the shelf by cutting, so the chosen value is reported upward.
+  useEffect(() => {
+    onCuttingsChange?.(attributes.cuttings);
+  }, [attributes.cuttings, onCuttingsChange]);
 
   // Provisional client-side price, matching the storefront's variant model
   // until a real pricing source is connected to /create.

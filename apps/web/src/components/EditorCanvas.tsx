@@ -574,7 +574,7 @@ function ArtworkOverlay({
   );
 }
 
-export default function EditorCanvas({ product }: { product: EditorProduct }) {
+export default function EditorCanvas({ product, cutting = null }: { product: EditorProduct; cutting?: string | null }) {
   // The SVG mockup and its 3D model follow the product: a phone cover shows the phone-cover
   // panels, not the T-shirt ones.
   const mockupConfig = editorMockupFor(product);
@@ -3872,7 +3872,7 @@ export default function EditorCanvas({ product }: { product: EditorProduct }) {
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
-                <EditorMockupPreview mode="3d" product={product} placements={mockupArtworkPlacements} />
+                <EditorMockupPreview mode="3d" product={product} variant={cutting} placements={mockupArtworkPlacements} />
                 <button
                   type="button"
                   data-editor-mockup-close="3d"

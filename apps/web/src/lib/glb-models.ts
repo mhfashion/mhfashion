@@ -1,22 +1,28 @@
 import type { EditorProduct } from "@/lib/editor-product";
 
 /**
- * The GLB shelf. One folder per product: `public/glb/<slug>/model.glb`, listed in `public/glb/manifest.json`.
- * A product with no model is not an error — the editor extrudes the product's own SVG panels into a 3D
- * surface — so adding a model is a folder plus a manifest row, and nothing in the editor changes.
+ * The GLB shelf: `public/glb/<brand>/<product>/<variant>/model.glb`, listed in `public/glb/manifest.json`.
+ *
+ * Brand → product → variant mirrors how the shop actually differs: a T-shirt changes with its cutting
+ * (Crew Neck, V-Neck, Polo, Round Neck), a phone cover with the phone it fits (Samsung → Galaxy S24).
+ * A product with no model is not an error — the editor extrudes the product's own SVG panels — so adding a
+ * model is a folder plus a manifest row, and the editor falls back down the chain by itself.
  */
 
 export const GLB_MODEL_ROOT = "/glb";
 export const GLB_MODEL_FILE = "model.glb";
 export const GLB_MAGIC = "glTF";
+export const GLB_BRANDS = ["MH Fashion", "Nyein"] as const;
+export type GlbBrand = (typeof GLB_BRANDS)[number];
 
 export type GlbModelEntry = {
-  /** Folder name under `public/glb/`; lowercase and dashed so it is safe in a URL. */
-  slug: string;
+  brand: GlbBrand;
   /** The editor product it dresses. */
   product: EditorProduct;
+  /** One or more dashed segments below the product: `crew-neck`, `samsung/galaxy-s24`. */
+  variant: string;
   name: string;
-  /** Public URL, normally `/glb/<slug>/model.glb`. */
+  /** Public URL, normally `/glb/<brand>/<product>/<variant>/model.glb`. */
   url: string;
   /** Tried when `url` fails (an R2 copy, a previous revision). */
   fallback?: string;
@@ -25,30 +31,72 @@ export type GlbModelEntry = {
 
 export type GlbModelManifest = { version: number; note?: string; models: GlbModelEntry[] };
 
-export const isSafeModelSlug = (slug: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
-
-export function glbModelPath(slug: string): string {
-  return `${GLB_MODEL_ROOT}/${slug}/${GLB_MODEL_FILE}`;
+/** The folder name a brand or product uses: `MH Fashion` → `mh-fashion`. */
+export function glbSegment(value: string): string {
+  return value
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
-/** The models the editor knows without reading the manifest, keyed by product. */
-export const GLB_MODELS: Partial<Record<EditorProduct, GlbModelEntry>> = {
-  "T-Shirt": {
-    slug: "t-shirt",
+export const isSafeModelSegment = (segment: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(segment);
+
+/** `samsung/galaxy-s24` is safe; `../etc`, `/abs` and `Samsung` are not. */
+export function isSafeModelVariant(variant: string): boolean {
+  const segments = variant.split("/");
+  return segments.length > 0 && segments.every(isSafeModelSegment);
+}
+
+/** `mh-fashion/t-shirt/crew-neck` — the shelf key of a model. */
+export function glbModelKey(entry: Pick<GlbModelEntry, "brand" | "product" | "variant">): string {
+  return [glbSegment(entry.brand), glbSegment(entry.product), entry.variant].join("/");
+}
+
+export function glbModelPath(key: string): string {
+  return `${GLB_MODEL_ROOT}/${key}/${GLB_MODEL_FILE}`;
+}
+
+export type GlbModelSelection = { brand?: GlbBrand; product: EditorProduct; variant?: string | null };
+
+/**
+ * The chain the editor walks: the exact variant, then its parents (`samsung/galaxy-s24` → `samsung`),
+ * then the product-level model, then nothing (the SVG-extruded surface).
+ */
+export function glbModelCandidates({ brand = "MH Fashion", product, variant }: GlbModelSelection): string[] {
+  const head = `${glbSegment(brand)}/${glbSegment(product)}`;
+  const keys: string[] = [];
+  if (variant && isSafeModelVariant(variant)) {
+    const segments = variant.split("/");
+    for (let length = segments.length; length > 0; length -= 1) keys.push(`${head}/${segments.slice(0, length).join("/")}`);
+  }
+  keys.push(`${head}/default`, head);
+  return keys;
+}
+
+/** The models the editor ships with, keyed by shelf key. */
+export const GLB_MODELS: Record<string, GlbModelEntry> = {
+  "mh-fashion/t-shirt/crew-neck": {
+    brand: "MH Fashion",
     product: "T-Shirt",
-    name: "T-shirt, oversized base",
-    url: glbModelPath("t-shirt"),
+    variant: "crew-neck",
+    name: "T-shirt · Oversized · Crew Neck",
+    url: glbModelPath("mh-fashion/t-shirt/crew-neck"),
   },
 };
 
-export function glbModelFor(product: EditorProduct): GlbModelEntry | null {
-  return GLB_MODELS[product] ?? null;
+export function glbModelFor(selection: GlbModelSelection): GlbModelEntry | null {
+  for (const key of glbModelCandidates(selection)) {
+    const entry = GLB_MODELS[key];
+    if (entry) return entry;
+  }
+  return null;
 }
 
 /**
- * The manifest is the shop's own list: it can name a model the code does not know yet (a bag arrives
- * before its product definition). A malformed row is dropped rather than throwing, so one bad entry cannot
- * take the shelf down; the reason is reported so the check script and a test can name it.
+ * The manifest is the shop's own list: it can name a model the code does not know yet (a bag arrives before
+ * its product definition). A malformed row is dropped rather than throwing, so one bad entry cannot take the
+ * shelf down; the reason is reported so the check script and a test can name it.
  */
 export function parseGlbModelManifest(input: unknown): { manifest: GlbModelManifest; issues: string[] } {
   const issues: string[] = [];
@@ -59,30 +107,37 @@ export function parseGlbModelManifest(input: unknown): { manifest: GlbModelManif
   const seen = new Set<string>();
   const models: GlbModelEntry[] = [];
   for (const raw of source.models as Partial<GlbModelEntry>[]) {
-    const slug = typeof raw?.slug === "string" ? raw.slug.trim() : "";
+    const brand = GLB_BRANDS.find((candidate) => candidate === raw?.brand);
     const product = typeof raw?.product === "string" ? raw.product.trim() : "";
+    const variant = typeof raw?.variant === "string" ? raw.variant.trim() : "";
     const url = typeof raw?.url === "string" ? raw.url.trim() : "";
-    if (!slug || !isSafeModelSlug(slug)) {
-      issues.push(`"${slug || "?"}": the slug must be lowercase and dashed`);
-      continue;
-    }
-    if (seen.has(slug)) {
-      issues.push(`"${slug}": listed twice`);
+    if (!brand) {
+      issues.push(`"${variant || product || "?"}": the brand must be one of ${GLB_BRANDS.join(", ")}`);
       continue;
     }
     if (!product) {
-      issues.push(`"${slug}": no product named`);
+      issues.push(`"${variant || "?"}": no product named`);
+      continue;
+    }
+    if (!variant || !isSafeModelVariant(variant)) {
+      issues.push(`"${variant || "?"}": the variant must be lowercase, dashed and slash-separated`);
       continue;
     }
     if (!url.startsWith("/") && !/^https?:\/\//.test(url)) {
-      issues.push(`"${slug}": the url must be a path or an https address`);
+      issues.push(`"${variant}": the url must be a path or an https address`);
       continue;
     }
-    seen.add(slug);
+    const key = glbModelKey({ brand, product: product as EditorProduct, variant });
+    if (seen.has(key)) {
+      issues.push(`"${key}": listed twice`);
+      continue;
+    }
+    seen.add(key);
     models.push({
-      slug,
+      brand,
       product: product as EditorProduct,
-      name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : slug,
+      variant,
+      name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : key,
       url,
       fallback: typeof raw.fallback === "string" && raw.fallback.trim() ? raw.fallback.trim() : undefined,
       note: typeof raw.note === "string" ? raw.note : undefined,

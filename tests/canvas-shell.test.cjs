@@ -990,7 +990,7 @@ test("Sidebar catalogs come from the MH Fashion design library and uploads honou
 test("editor reuses the existing web-app Header Bar above its full-height workspace", () => {
   assert.match(createRoute, /import Header from "@\/components\/Header"/);
   assert.match(createRoute, /data-editor-shared-header[^]*?<Header \/>/);
-  assert.match(createRoute, /<Header \/>[\s\S]*?<EditorCanvas product=\{product\} \/>/);
+  assert.match(createRoute, /<Header \/>[\s\S]*?<EditorCanvas product=\{product\} cutting=\{cutting\} \/>/);
   assert.match(createRoute, /h-\[calc\(100dvh-var\(--mobile-navigation-height,4rem\)\)\][\s\S]*md:h-dvh/);
   assert.match(header, /import MobileNav from "\.\/MobileNav"/);
   assert.match(header, /import HeaderActions from "\.\/HeaderActions"/);
@@ -1040,8 +1040,8 @@ test("Editor Header Bar 2 uses one uniform box shape, one rounded dropdown, and 
   assert.match(createRoute, /useState<EditorProduct>\(DEFAULT_EDITOR_PRODUCT\)/);
   assert.match(createRoute, /useState\(DEFAULT_EDITOR_GSM\)/);
   assert.match(createRoute, /onProductChange=\{setProduct\}/);
-  assert.match(createRoute, /<EditorCanvas product=\{product\} \/>/);
-  assert.match(createRoute, /<Header \/>[\s\S]*?<EditorHeaderBar2[\s\S]*?\/>[\s\S]*?<EditorCanvas product=\{product\} \/>/);
+  assert.match(createRoute, /<EditorCanvas product=\{product\} cutting=\{cutting\} \/>/);
+  assert.match(createRoute, /<Header \/>[\s\S]*?<EditorHeaderBar2[\s\S]*?\/>[\s\S]*?<EditorCanvas product=\{product\} cutting=\{cutting\} \/>/);
   assert.match(headerBar2, /aria-label="Header Bar 2"/);
   assert.match(headerBar2, /h-11 w-full/);
   assert.match(headerBar2, /const PRODUCT_OPTIONS = \["T-Shirt", "Phone", "Hoodie", "Cup", "Kids", "Bag"\]/);

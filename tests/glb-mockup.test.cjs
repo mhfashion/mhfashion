@@ -8,7 +8,7 @@ const component = readFileSync(path.join(root, "apps/web/src/components/EditorMo
 const canvas = readFileSync(path.join(root, "apps/web/src/components/EditorCanvas.tsx"), "utf8");
 const svg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirtpatten.svg"), "utf8");
 const samplePatternSvg = readFileSync(path.join(root, "apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg"), "utf8");
-const glbPath = path.join(root, "apps/web/public/glb/t-shirt/model.glb");
+const glbPath = path.join(root, "apps/web/public/glb/mh-fashion/t-shirt/crew-neck/model.glb");
 
 test("the T-shirt GLB fallback is a valid under-5 MB glTF binary", () => {
   const bytes = readFileSync(glbPath);
@@ -20,7 +20,7 @@ test("the T-shirt GLB fallback is a valid under-5 MB glTF binary", () => {
 
 test("the live mockup keeps the R2 model URL and local fallback", () => {
   assert.match(component, /models\/t-shirt\.glb/);
-  assert.match(component, /glbModelPath\("t-shirt"\)/, "the fallback comes from the GLB shelf");
+  assert.match(component, /glbModelPath\("mh-fashion\/t-shirt\/crew-neck"\)/, "the fallback comes from the GLB shelf");
   assert.match(component, /GLTFLoader/);
 });
 
@@ -104,7 +104,7 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{config\.modelUrl\} modelFallback=\{config\.modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{modelUrl\} modelFallback=\{modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
   assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(/);

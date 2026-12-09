@@ -26,28 +26,31 @@ for (const model of manifest.models) {
   }
   const file = path.join(root, model.url.replace(/^\//, ""));
   if (!existsSync(file)) {
-    problems.push(`${model.slug}: ${model.url} does not exist`);
+    problems.push(`${shelf.glbModelKey(model)}: ${model.url} does not exist`);
     continue;
   }
   const bytes = readFileSync(file).subarray(0, 4);
   if (!shelf.isGlbBytes(bytes)) {
-    problems.push(`${model.slug}: ${model.url} is not a GLB (no glTF header)`);
+    problems.push(`${shelf.glbModelKey(model)}: ${model.url} is not a GLB (no glTF header)`);
     continue;
   }
   const size = statSync(file).size;
-  console.log(`${model.slug.padEnd(16)} ${(size / 1024 / 1024).toFixed(2)} MB  ${model.url}`);
+  const key = shelf.glbModelKey(model);
+  console.log(`${key.padEnd(38)} ${(size / 1024 / 1024).toFixed(2)} MB  ${model.url}`);
   if (model.fallback) {
     const fallbackFile = path.join(root, model.fallback.replace(/^\//, ""));
     if (model.fallback.startsWith("/") && !existsSync(fallbackFile)) {
-      problems.push(`${model.slug}: fallback ${model.fallback} does not exist`);
+      problems.push(`${shelf.glbModelKey(model)}: fallback ${model.fallback} does not exist`);
     }
   }
 }
 
-for (const product of Object.keys(shelf.GLB_MODELS)) {
-  const entry = shelf.GLB_MODELS[product];
-  if (!manifest.models.some((model) => model.slug === entry.slug)) {
-    problems.push(`${product}: the editor knows "${entry.slug}" but the manifest does not list it`);
+for (const [key, entry] of Object.entries(shelf.GLB_MODELS)) {
+  if (!manifest.models.some((model) => shelf.glbModelKey(model) === key)) {
+    problems.push(`${key}: the editor knows this model but the manifest does not list it`);
+  }
+  if (entry.url !== shelf.glbModelPath(key)) {
+    problems.push(`${key}: the editor's url ${entry.url} is not the shelf path`);
   }
 }
 

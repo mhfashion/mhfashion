@@ -259,22 +259,30 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Tests: `tests/editor-mockup-live-artwork.test.cjs`.
 
 ## GLB shelf (`public/glb/`, `lib/glb-models.ts`)
-- **One folder per product**: `apps/web/public/glb/<slug>/model.glb`, listed in `public/glb/manifest.json`.
-  `glbModelFor(product)` is the only reader; `withGlbModel()` in `EditorMockupPreview.tsx` fills a product
-  definition's `modelUrl`/`modelFallback` from the shelf, so a new model is a folder + a manifest row + a
-  `GLB_MODELS` row — no component change. A product with no shelf row keeps the SVG-extruded 3D surface.
-- The T-shirt's primary URL stays the R2 copy (`models/t-shirt.glb`) and the shelf copy
-  (`/glb/t-shirt/model.glb`) is the fallback; the old `public/editor/mockups/3d/` folder is gone, so do not
-  reintroduce a model path under the 2D mockup tree.
-- Slugs are lowercase-dashed (`isSafeModelSlug`); the file is always `model.glb`; a GLB starts with the four
-  bytes `glTF` (`isGlbBytes`). `parseGlbModelManifest` drops a bad slug / repeat / missing product / bad URL
-  and reports it instead of throwing.
+- **Brand → product → variant**: `apps/web/public/glb/<brand>/<product>/<variant>/model.glb`, listed in
+  `public/glb/manifest.json` (owner, 2026-12-08). Brand folders are `mh-fashion` / `nyein`; product folders
+  are the editor product slug (`t-shirt`, `phone-cover`, `bag`); the variant folder is what actually differs —
+  a T-shirt's cutting (`crew-neck`, `v-neck`, `polo-neck`, `round-neck`), a phone cover's phone
+  (`samsung/galaxy-s24`). A variant may be several slash-separated segments.
+- `glbModelCandidates()` is the fallback chain: the exact variant, then its parents
+  (`samsung/galaxy-s24` → `samsung`), then `<product>/default`, then the product folder itself. `glbModelFor()`
+  returns the first key in `GLB_MODELS`; with no hit the product keeps its own `modelUrl`, and with neither the
+  3D surface is extruded from the SVG panels — a missing model is never an empty card.
+- The editor passes the header's **MH Cuttings** value down (`EditorHeaderBar2` → `onCuttingsChange` →
+  `/create` page state → `EditorCanvas cutting` → `EditorMockupPreview variant`), so dropping a
+  `v-neck/model.glb` folder is all a new cutting needs. Nothing else is keyed by brand yet; the shelf resolver
+  takes one.
+- The T-shirt's primary URL stays the R2 copy (`models/t-shirt.glb`); the shelf copy
+  (`/glb/mh-fashion/t-shirt/crew-neck/model.glb`) is the fallback. The old `public/editor/mockups/3d/` folder is
+  gone — do not put a model back under the 2D mockup tree.
+- Folder segments are lowercase-dashed (`isSafeModelSegment`, `isSafeModelVariant` refuses `../etc`, `Samsung`,
+  `a//b`); the file is always `model.glb`; a GLB starts with the four bytes `glTF` (`isGlbBytes`).
+  `parseGlbModelManifest` drops a bad brand / variant / repeat / url and reports it instead of throwing.
 - `npm run glb:check` (scripts/check-glb-models.cjs) fails on a missing file, a mislabelled file, a bad row,
-  or a product the editor knows that the manifest does not list. Run it after adding a model.
-- Verified 2026-12-08 with the R2 model blocked in Chromium: `/create` requested `/glb/t-shirt/model.glb`
-  (200) and the card read "3D Mockup · GLB garment" with the shirt rendered. `Doc/GLB-MODELS.md` is the
-  document; `tests/glb-models.test.cjs` pins the rules, and `glb-mockup` / `glb-panel-mapping` read the same
-  file.
+  or a key the editor knows that the manifest does not list. Run it after adding a model.
+- Verified 2026-12-08 with the R2 model blocked in Chromium: `/create` requested the shelf GLB (200) and the
+  card read "3D Mockup · GLB garment" with the shirt rendered. `Doc/GLB-MODELS.md` is the document;
+  `tests/glb-models.test.cjs` pins the rules, and `glb-mockup` / `glb-panel-mapping` read the same file.
 
 ## Editor 3D mockup (`components/EditorMockupPreview.tsx`, `lib/glb-panel-mapping.ts`, `lib/editor-mockups.ts`)
 - **The 3D Mockup is the SVG Mockup's paths in three dimensions.** `lib/editor-mockups.ts` holds one `EditorMockupDefinition` per product: the SVG source, the panel paths, the artwork transforms and the panel bounds. The T-shirt definition carries the authored GLB (`modelUrl`), which already assembles its four panels. A product without a GLB — the phone cover — has no `modelUrl`, so `SvgPathGarmentSurface` extrudes the product's own `back-body` path with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on its panel's face. Do not special-case a product by name in the component; add a definition instead.

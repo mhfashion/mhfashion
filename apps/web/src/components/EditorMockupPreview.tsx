@@ -17,7 +17,7 @@ import GarmentRealisticLayer from "@/components/GarmentRealisticLayer";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import type { EditorArtworkLayer } from "@/lib/editor-layers";
 import type { GarmentComponent } from "@/lib/garment-appearance";
-import { glbModelFor, glbModelPath } from "@/lib/glb-models";
+import { glbModelFor, glbModelPath, glbSegment } from "@/lib/glb-models";
 import {
   artworkTextureDocument,
   buildGlbPanelRegions,
@@ -50,7 +50,7 @@ export type MockupLiveArtwork = {
 export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
 export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
 export const EDITOR_TSHIRT_MODEL_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/models/t-shirt.glb";
-export const EDITOR_TSHIRT_MODEL_FALLBACK = glbModelPath("t-shirt");
+export const EDITOR_TSHIRT_MODEL_FALLBACK = glbModelPath("mh-fashion/t-shirt/crew-neck");
 
 const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleeve"] as const;
 /** The editor card fills more of its frame than the product page, which already scales its canvas. */
@@ -105,7 +105,7 @@ const TSHIRT_MOCKUP: EditorMockupDefinition = {
  * authored look it was verified with, and a product with no shelf row keeps the SVG-extruded surface.
  */
 function withGlbModel(definition: EditorMockupDefinition): EditorMockupDefinition {
-  const model = glbModelFor(definition.product);
+  const model = glbModelFor({ product: definition.product });
   if (!model) return definition;
   return {
     ...definition,
@@ -1378,7 +1378,7 @@ function EditorRotate3DIcon() {
 
 const USE_SVG_BUILT_TSHIRT = false;
 
-function ThreeDPreview({ rotation, config, onModelError, placements }: { rotation: number; config: EditorMockupDefinition; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
+function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError, placements }: { rotation: number; config: EditorMockupDefinition; modelUrl?: string; modelFallback?: string; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
   // The T-shirt is built from the SVG panel paths; the authored GLB stays as a fallback if the
   // path mesh cannot be assembled.
   const [svgFailed, setSvgFailed] = useState(false);
@@ -1390,8 +1390,8 @@ function ThreeDPreview({ rotation, config, onModelError, placements }: { rotatio
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={Object.keys(config.panels).join(",")}>
       {svgShirt ? (
         <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={() => setSvgFailed(true)} placements={placements} garmentColor={config.modelColor} />
-      ) : config.modelUrl ? (
-        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={config.modelUrl} modelFallback={config.modelFallback} onError={onModelError} placements={placements} garmentColor={config.modelColor} printAreas={config.printAreas} />
+      ) : modelUrl ? (
+        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={placements} garmentColor={config.modelColor} printAreas={config.printAreas} />
       ) : (
         <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={placements} />
       )}
@@ -1518,9 +1518,14 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", placements = [], showGrid = false, selectedPlacementId = null, live = null, livePick = false, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, onLivePointerDown, onLivePointerMove, onLivePointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; livePick?: boolean; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; onLivePointerDown?: PlacementPointerHandler; onLivePointerMove?: PlacementPointerHandler; onLivePointerUp?: PlacementPointerHandler }) {
+export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, livePick = false, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, onLivePointerDown, onLivePointerMove, onLivePointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; livePick?: boolean; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; onLivePointerDown?: PlacementPointerHandler; onLivePointerMove?: PlacementPointerHandler; onLivePointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
   const config = editorMockupFor(product);
+  // A shelf model is chosen per variant (a cutting, a phone brand + model); with none the product's own
+  // model is used, and with neither the surface is extruded from the SVG panels.
+  const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);
+  const modelUrl = shelfModel?.url ?? config.modelUrl;
+  const modelFallback = shelfModel?.fallback ?? config.modelFallback;
   const [svgReading, setSvgReading] = useState<SvgMockupReading | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -1575,7 +1580,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
         <div className={`relative ${show3D ? "aspect-[5/6]" : "aspect-square"} w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm`} data-editor-mockup-view={show3D ? "3d" : "svg"} data-editor-mockup-product={product}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
-              <ThreeDPreview rotation={rotation} config={effectiveConfig} onModelError={handleModelError} placements={placements} />
+              <ThreeDPreview rotation={rotation} config={effectiveConfig} modelUrl={modelUrl ?? effectiveConfig.modelUrl} modelFallback={modelFallback ?? effectiveConfig.modelFallback} onModelError={handleModelError} placements={placements} />
             </div>
           ) : show3D ? (
             <div className="absolute inset-2 flex items-center justify-center [perspective:900px]" data-editor-mockup-interactive="true">

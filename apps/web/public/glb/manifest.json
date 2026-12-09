@@ -1,12 +1,13 @@
 {
-  "version": 1,
-  "note": "One folder per product under public/glb/<slug>/model.glb. A product with no model here falls back to the 3D surface the editor builds from its SVG mockup, so a missing model is never an empty card.",
+  "version": 2,
+  "note": "One folder per model: public/glb/<brand>/<product>/<variant>/model.glb. The brand folder is mh-fashion or nyein; the product folder is the editor product slug (t-shirt, phone-cover, bag); the variant folder is the cutting (crew-neck, v-neck, polo-neck, round-neck) or, for a phone cover, the phone brand and model (samsung/galaxy-s24). A product with no model falls back to the 3D surface built from its SVG mockup, so a missing model is never an empty card.",
   "models": [
     {
-      "slug": "t-shirt",
+      "brand": "MH Fashion",
       "product": "T-Shirt",
-      "name": "T-shirt, oversized base",
-      "url": "/glb/t-shirt/model.glb",
+      "variant": "crew-neck",
+      "name": "T-shirt · Oversized · Crew Neck",
+      "url": "/glb/mh-fashion/t-shirt/crew-neck/model.glb",
       "note": "The authored four-panel GLB the editor ships. The R2 copy (models/t-shirt.glb) is tried first; this one is the fallback when the bucket is not reachable."
     }
   ]

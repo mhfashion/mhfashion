@@ -15,7 +15,7 @@ const {
 } = loadModule("apps/web/src/lib/glb-panel-mapping.ts");
 
 const root = path.join(__dirname, "..");
-const glbPath = path.join(root, "apps/web/public/glb/t-shirt/model.glb");
+const glbPath = path.join(root, "apps/web/public/glb/mh-fashion/t-shirt/crew-neck/model.glb");
 
 function readAccessor(json, bin, index) {
   const accessor = json.accessors[index];

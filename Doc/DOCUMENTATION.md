@@ -16,37 +16,43 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
-## 2026-12-08 — The GLB shelf: one folder per product
+## 2026-12-08 — The GLB shelf: brand → product → variant
 
 The 3D mockup model lived in the 2D mockup tree (`public/editor/mockups/3d/tshirt-oversized-base.glb`), which
-does not scale to Phone cover, Bag and the rest. It now sits on its own shelf.
+does not scale. The owner's layout is brand → product → variant, because a T-shirt differs by cutting and a
+phone cover by the phone it fits.
 
 ### ပြင်ထားသော files
 
-- `apps/web/public/glb/t-shirt/model.glb` (moved from `public/editor/mockups/3d/`)
+- `apps/web/public/glb/mh-fashion/t-shirt/crew-neck/model.glb` (moved from `public/editor/mockups/3d/`)
 - `apps/web/public/glb/manifest.json`
 - `apps/web/src/lib/glb-models.ts`
 - `apps/web/src/components/EditorMockupPreview.tsx`
+- `apps/web/src/components/EditorCanvas.tsx`, `components/EditorHeaderBar2.tsx`, `app/create/page.tsx`
 - `scripts/check-glb-models.cjs`, `package.json` (`npm run glb:check`)
 - `tests/glb-models.test.cjs`, `tests/glb-mockup.test.cjs`, `tests/glb-panel-mapping.test.cjs`,
-  `tests/editor-mockup-products.test.cjs`
+  `tests/editor-mockup-products.test.cjs`, `tests/canvas-shell.test.cjs`
 - `Doc/GLB-MODELS.md`, `Doc/README.md`, `Doc/R2-STORAGE.md`, `AGENTS.md`
 
 ### အလုပ်လုပ်ပုံ
 
-- `/glb/<slug>/model.glb`, one folder per product, listed in `/glb/manifest.json`. `glbModelFor(product)` in
-  `lib/glb-models.ts` is the only reader; `withGlbModel()` fills a product definition's `modelUrl` from the
-  shelf, so a product with no model keeps the SVG-extruded 3D surface instead of an empty card.
-- `parseGlbModelManifest` reports a bad slug, a repeat, a missing product or a bad URL without throwing.
-- `npm run glb:check` fails on a missing file, a mislabelled file (no `glTF` header) or a product the editor
-  knows that the manifest does not list.
+- `/glb/<brand>/<product>/<variant>/model.glb`, listed in `/glb/manifest.json`: `mh-fashion` / `nyein`, then
+  `t-shirt` / `phone-cover` / `bag`, then the cutting (`crew-neck`) or the phone (`samsung/galaxy-s24`).
+- `glbModelCandidates()` walks variant → parents → `<product>/default` → product; `glbModelFor()` returns the
+  first shelf hit. With none the product keeps its own `modelUrl`, and with neither the 3D surface is extruded
+  from the SVG panels, so a missing model is never an empty card.
+- The header's MH Cuttings is reported upward (`onCuttingsChange`) into the `/create` page and down to the 3D
+  card as `variant`, so a new cutting is a new folder only.
+- `parseGlbModelManifest` drops a bad brand / variant / repeat / url and reports it; `isGlbBytes` checks the
+  `glTF` header; `npm run glb:check` fails on a missing or mislabelled file or a manifest gap.
 
 ### Verification
 
-`node --test`: 1261 tests, 1260 pass, 1 skipped. `npm run build --workspace=apps/web` exits 0. `npm run
-glb:check` reads 1 model (3.12 MB). In Chromium, with the R2 model blocked, `/create` requested
-`/glb/t-shirt/model.glb` (200) and the card read "3D Mockup · GLB garment" with the red T-shirt rendered.
-`/glb/manifest.json` answers 200 and the old `/editor/mockups/3d/...` path now 404s.
+`node --test`: 1,262 tests, 1,261 pass, 1 skipped. `npm run build --workspace=apps/web` exits 0. `npm run
+glb:check` reads `mh-fashion/t-shirt/crew-neck` (3.12 MB). In Chromium with the R2 model blocked, `/create`
+requested `/glb/mh-fashion/t-shirt/crew-neck/model.glb` (200) and the card read "3D Mockup · GLB garment" with
+the shirt rendered; switching MH Cuttings to V-Neck fell back to the product model (no `v-neck` folder yet), as
+the chain specifies.
 
 ## 2026-12-08 — Products keeps no pricing; Options & Prices opens on the products
 - Owner request: "don't keep Priced as / Prices in Products; in Options & Prices there will be products, then

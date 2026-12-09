@@ -126,5 +126,5 @@ test("the editor selects the mockup by product and drops panels the product does
   assert.match(component, /aria-label=\{config\.label\}/);
   assert.match(component, /href=\{config\.svgUrl\}/);
   assert.match(component, /data-editor-mockup-product=\{product\}/);
-  assert.match(component, /config\.modelUrl \? \(/);
+  assert.match(component, /modelUrl \? \(/, "the resolved model decides between GLB and the extruded surface");
 });
