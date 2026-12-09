@@ -205,3 +205,49 @@ test("the screen is a line, then a product icon, then that product's tables", ()
   assert.match(source, /data-options-empty/);
   assert.match(source, /if \(ofBrand\.length === 0\) return undefined;/);
 });
+
+test("a row's spec can be edited, and the edit refuses what the chain forbids", () => {
+  const data = store();
+  const product = tee(data);
+  const [row] = tables.sizeTableRows(data, product, "S");
+  const edited = tables.updateSizeRowOption(data, product, row, "gsm", "240 GSM", "Admin", NOW);
+  assert.ok(edited.key, edited.issue);
+  assert.notEqual(edited.key, row.key, "the row is re-keyed by its new spec");
+  const after = tables.sizeTableRows(edited.data, product, "S").find((entry) => entry.key === edited.key);
+  assert.equal(after.options.gsm, "240 GSM");
+  assert.equal(after.priceKs, row.priceKs, "the price travels with the row");
+  assert.equal(edited.data.priceHistory.length, data.priceHistory.length + 1, "the edit is in the price history");
+
+  // Sublimation only comes with Polyester, so a row already set to cotton cannot take it.
+  const cotton = tables.updateSizeRowOption(edited.data, product, after, "material", "Combed Cotton", "Admin", NOW);
+  assert.ok(cotton.key, cotton.issue);
+  const cottonRow = tables.sizeTableRows(cotton.data, product, "S").find((entry) => entry.key === cotton.key);
+  const refused = tables.updateSizeRowOption(cotton.data, product, cottonRow, "print", "Sublimation", "Admin", NOW);
+  assert.ok(refused.issue, "the chain refuses Sublimation on a cotton row");
+  assert.equal(refused.data, cotton.data, "a refused edit writes nothing");
+
+  const unknown = tables.updateSizeRowOption(cotton.data, product, cottonRow, "gsm", "999 GSM", "Admin", NOW);
+  assert.match(unknown.issue, /not one of the GSM values/);
+});
+
+test("two rows cannot be edited into the same combination", () => {
+  const data = store();
+  const product = tee(data);
+  const size = "S";
+  const added = tables.addSizeRow(data, product, size, { gsm: "240 GSM" }, "Admin", NOW);
+  assert.ok(added.key, added.issue);
+  const addedRow = tables.sizeTableRows(added.data, product, size).find((row) => row.key === added.key);
+  // Clearing the only spec the second row has would leave two identical rows.
+  const clash = tables.updateSizeRowOption(added.data, product, addedRow, "gsm", "", "Admin", NOW);
+  assert.match(clash.issue, /already has a row/);
+  assert.equal(clash.data, added.data, "a collision writes nothing");
+});
+
+test("the screen lets the owner add, edit and delete a row in place", () => {
+  const source = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
+  assert.match(source, /<select[\s\S]{0,400}data-options-row-option=/, "each spec cell is a select");
+  assert.match(source, /changeRowOption\(row, column\.key, event\.target\.value\)/);
+  assert.match(source, /updateSizeRowOption\(data, product, row, key, value/);
+  assert.match(source, /data-price-size-add=\{table\.size\}/, "Add row");
+  assert.match(source, /data-price-row-delete=\{row\.key\}/, "Delete row");
+});

@@ -17,7 +17,7 @@ import {
 } from "@/lib/pricing-variants";
 import {
   addSizeRow, deleteSizeRow, nextSizeRowOptions, saveSizeRowPrices, setSizeRowsAvailability, sizeTableColumns,
-  sizeTableTitle, sizeTables,
+  sizeTableTitle, sizeTables, updateSizeRowOption,
   type SizeTableRow,
 } from "@/lib/price-size-tables";
 
@@ -129,6 +129,29 @@ export default function AdminOptionsPricing() {
   function typeCell(row: SizeTableRow, field: keyof Draft, value: string) {
     setDraft((current) => ({ ...current, [row.key]: { ...cell(row), [field]: value } }));
     setNotice("");
+  }
+
+  /** A spec cell is a select: the row is re-keyed, so its typed prices follow it to the new key. */
+  function changeRowOption(row: SizeTableRow, key: string, value: string) {
+    if (!product) return;
+    const result = updateSizeRowOption(data, product, row, key, value, "Admin", new Date().toISOString());
+    setNotice("");
+    if (result.issue || !result.key) {
+      setIssues(result.issue ? [result.issue] : []);
+      return;
+    }
+    setIssues([]);
+    updateAdminData(() => result.data);
+    if (result.key !== row.key) {
+      setDraft((current) => {
+        if (!current[row.key]) return current;
+        const next = { ...current };
+        next[result.key as string] = current[row.key];
+        delete next[row.key];
+        return next;
+      });
+      setConfirmRow((current) => (current === row.key ? null : current));
+    }
   }
 
   function toggleOption(key: string) {
@@ -417,8 +440,17 @@ export default function AdminOptionsPricing() {
                           <tr key={row.key} data-options-row={row.key} className={`border-t border-[#edf0f3] ${isDirty(row) ? "bg-[#fbfdf7]" : ""} ${open ? "" : "opacity-60"}`}>
                             {columns.map((column) => (
                               <td key={column.key} className="py-1.5 pr-3 font-semibold text-[#333c49]">
-                                {row.options[column.key]
-                                  ?? <span className="font-normal text-[#a2aab4]" title="No spec on this row: it is the size's base price">Any</span>}
+                                <select
+                                  value={row.options[column.key] ?? ""}
+                                  onChange={(event) => changeRowOption(row, column.key, event.target.value)}
+                                  aria-label={`${row.size} ${column.label} of this row`}
+                                  data-options-row-option={`${row.key}:${column.key}`}
+                                  title={`${column.label}: ${row.options[column.key] ?? "Any"}`}
+                                  className={`h-8 w-full max-w-[150px] rounded-md border px-1.5 text-[11px] font-semibold outline-none ${row.options[column.key] ? "border-[#e6e9ed] bg-white text-[#333c49]" : "border-dashed border-[#cfd6dd] bg-white text-[#a2aab4]"}`}
+                                >
+                                  <option value="">Any</option>
+                                  {column.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                                </select>
                               </td>
                             ))}
                             <td className="py-1.5 pr-3">

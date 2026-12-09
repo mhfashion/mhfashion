@@ -1126,6 +1126,14 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `productArtKind` tests garment words **before** "football": a "Football Jersey" is a jersey, not a ball.
 - Markers: `data-options-brand`, `data-options-brand-row`, `data-options-product` (the strip),
   `data-options-product-item`, `data-options-empty`, `data-options-summary`, `data-price-size-table`.
+- **A row is edited in place.** Every spec cell is a `<select>` (`data-options-row-option="<key>:<column>"`)
+  whose first option is `Any` — the row's "size base price" state — so Print Method, Fabric Type, Knit
+  Structure, MH Cuttings, GSM and Color can be changed on a row that is already on sale, next to Price (Ks),
+  Price (USD), Stock, Open and Delete. `updateSizeRowOption` re-keys the row (the key is the combination),
+  bumps its version, keeps its price/stock/switch and appends a `priceHistory` entry; it refuses a value the
+  column does not offer, a combination `isValidCombination` rejects, and a combination another row of the
+  same size already holds — all three write nothing. The screen moves a typed price draft to the new key, so
+  editing a cell does not discard a price that was not saved yet.
 
 ## Options & Prices: one table per size (`apps/web/src/lib/price-size-tables.ts`)
 - `/admin/pricing` renders a table per size for the chosen product (`data-price-size-table="S"`), titled

@@ -3,7 +3,8 @@ import {
   type AdminAvailability, type AdminDemoData, type AdminPriceHistoryEntry, type AdminProduct,
   type AdminProductPriceRow, type AdminStock, type AdminVariantStatus,
 } from "@/lib/admin-demo-data";
-import type { PricingAttribute } from "@/lib/pricing-combinations";
+import { isValidCombination, type PricingAttribute } from "@/lib/pricing-combinations";
+import { DEFAULT_CASCADE_RULES } from "@/lib/attribute-rules";
 import { pricingAttributes, productPricingAttributes } from "@/lib/pricing-variants";
 
 /**
@@ -181,6 +182,62 @@ export function addSizeRow(
       )],
     },
     key,
+  };
+}
+
+/**
+ * Edit one cell of a row: choose another Print Method / Fabric Type / Knit Structure / MH Cuttings / GSM /
+ * Color for a combination that is already on sale. The price, stock and switch travel with the row; an
+ * option the chain forbids, or one another row already holds, is refused and nothing is written.
+ */
+export function updateSizeRowOption(
+  data: AdminDemoData,
+  product: AdminProduct,
+  row: SizeTableRow,
+  key: string,
+  value: string,
+  actor: string,
+  at: string,
+): SizeRowResult {
+  const columns = sizeTableColumns(data, product);
+  const column = columns.find((entry) => entry.key === key);
+  if (!column) return { data, issue: `${key} is not a column of this table.` };
+  if (value && !column.options.includes(value)) {
+    return { data, issue: `${value} is not one of the ${column.label} values.` };
+  }
+  const options: Record<string, string> = { ...row.options };
+  if (value) options[key] = value;
+  else delete options[key];
+  delete options.size;
+  if (!isValidCombination(options, data.attributeCascade ?? DEFAULT_CASCADE_RULES)) {
+    return { data, issue: `${column.label} ${value} does not go with the row's other options.` };
+  }
+  const keys = tableKeys(columns);
+  const nextKey = rowKeyOf(options, row.size, keys);
+  if (sizeTableRows(data, product, row.size).some((entry) => entry.key === nextKey && entry.key !== row.key)) {
+    return { data, issue: "That combination already has a row in this size." };
+  }
+  const previousKey = row.key;
+  let matched = false;
+  const productPrices = data.productPrices.map((entry) => {
+    if (entry.productId !== product.id) return entry;
+    if (rowKeyOf(entry.options ?? {}, entry.size, keys) !== previousKey) return entry;
+    matched = true;
+    return { ...entry, options: { ...options, size: row.size }, version: entry.version + 1, updatedBy: actor, updatedAt: at };
+  });
+  if (!matched) return { data, issue: "That row is no longer in the store. Reload the screen." };
+  return {
+    data: {
+      ...data,
+      productPrices,
+      priceHistory: [...data.priceHistory, historyEntry(
+        product, options, row.size,
+        { priceKs: row.priceKs, priceUsd: row.priceUsd, availability: row.availability },
+        { priceKs: row.priceKs, priceUsd: row.priceUsd, availability: row.availability },
+        actor, at,
+      )],
+    },
+    key: nextKey,
   };
 }
 

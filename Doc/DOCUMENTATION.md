@@ -3770,6 +3770,23 @@ Verified in Chromium on the production build: the Cap row shows Size + Cap Style
 panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
 `priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.
 
+## A price row is added, edited and deleted in place (owner request 2026-12-08, step 5)
+
+Each size table now carries the seven things the owner asked for as live controls: Print Method, Fabric
+Type, Knit Structure, MH Cuttings, GSM and Color are `<select>`s on every row, beside Price (Ks), Price
+(USD), Stock, Open and Delete. `Any` is the first option and means "no spec on this row", which is how the
+size's base price is stored.
+
+- **Add row** opens a strip of selects for the whole combination, then writes one unpriced row.
+- **Edit** picks a new value and `updateSizeRowOption` re-keys the row, keeping its price, stock and switch,
+  bumping its version and recording the change in the price history. A value the column does not offer, a
+  combination the attribute chain forbids (Sublimation on a cotton row) or one another row of that size
+  already holds is refused, and nothing is written.
+- **Delete** is still the two-step per-row button.
+
+A typed-but-unsaved price follows its row to the new key, so changing a cell mid-edit does not throw the
+typed number away.
+
 ## Options & Prices reads like the shop: line → product icon → tables (owner request 2026-12-08, step 4)
 
 The screen no longer opens on a text list of every product. It opens on the two lines the shop sells
