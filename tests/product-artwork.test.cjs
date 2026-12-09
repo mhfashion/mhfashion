@@ -81,7 +81,7 @@ test("the card shows the artwork when the catalogue has no photo", () => {
   // The card picture is the 3D garment; the flat artwork is what shows until the snapshot lands.
   const three = read("apps/web/src/components/ProductCard3D.tsx");
   assert.match(three, /<ProductArtwork product=\{product\} \/>/);
-  assert.match(three, /data-product-card-3d=\{image \? "snapshot" : phase === "failed" \? "artwork" : phase === "rendering" \? "rendering" : "loading"\}/);
+  assert.match(three, /data-product-card-3d=\{image \? "snapshot" : !threeDimensional \|\| phase === "failed" \? "artwork" : phase === "rendering" \? "rendering" : "loading"\}/);
   // The flat artwork is the base layer of every card, so the box shows a garment from the first paint
   // even where WebGL is unavailable or the 3D frame is still on its way. The snapshot sits on top.
   const branches = three.slice(three.indexOf("data-product-card-3d"), three.indexOf("{phase === \"rendering\" ? ("));

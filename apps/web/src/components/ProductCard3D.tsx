@@ -269,7 +269,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
   return (
     <span
       ref={boxRef}
-      data-product-card-3d={image ? "snapshot" : phase === "failed" ? "artwork" : phase === "rendering" ? "rendering" : "loading"}
+      data-product-card-3d={image ? "snapshot" : !threeDimensional || phase === "failed" ? "artwork" : phase === "rendering" ? "rendering" : "loading"}
       className="relative block h-full w-full"
     >
       {/* The drawing is always the base layer, so the box shows a garment from the first paint even
