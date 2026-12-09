@@ -16,7 +16,39 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
-### 2026-12-08 — Products keeps no pricing; Options & Prices opens on the products
+## 2026-12-08 — The GLB shelf: one folder per product
+
+The 3D mockup model lived in the 2D mockup tree (`public/editor/mockups/3d/tshirt-oversized-base.glb`), which
+does not scale to Phone cover, Bag and the rest. It now sits on its own shelf.
+
+### ပြင်ထားသော files
+
+- `apps/web/public/glb/t-shirt/model.glb` (moved from `public/editor/mockups/3d/`)
+- `apps/web/public/glb/manifest.json`
+- `apps/web/src/lib/glb-models.ts`
+- `apps/web/src/components/EditorMockupPreview.tsx`
+- `scripts/check-glb-models.cjs`, `package.json` (`npm run glb:check`)
+- `tests/glb-models.test.cjs`, `tests/glb-mockup.test.cjs`, `tests/glb-panel-mapping.test.cjs`,
+  `tests/editor-mockup-products.test.cjs`
+- `Doc/GLB-MODELS.md`, `Doc/README.md`, `Doc/R2-STORAGE.md`, `AGENTS.md`
+
+### အလုပ်လုပ်ပုံ
+
+- `/glb/<slug>/model.glb`, one folder per product, listed in `/glb/manifest.json`. `glbModelFor(product)` in
+  `lib/glb-models.ts` is the only reader; `withGlbModel()` fills a product definition's `modelUrl` from the
+  shelf, so a product with no model keeps the SVG-extruded 3D surface instead of an empty card.
+- `parseGlbModelManifest` reports a bad slug, a repeat, a missing product or a bad URL without throwing.
+- `npm run glb:check` fails on a missing file, a mislabelled file (no `glTF` header) or a product the editor
+  knows that the manifest does not list.
+
+### Verification
+
+`node --test`: 1261 tests, 1260 pass, 1 skipped. `npm run build --workspace=apps/web` exits 0. `npm run
+glb:check` reads 1 model (3.12 MB). In Chromium, with the R2 model blocked, `/create` requested
+`/glb/t-shirt/model.glb` (200) and the card read "3D Mockup · GLB garment" with the red T-shirt rendered.
+`/glb/manifest.json` answers 200 and the old `/editor/mockups/3d/...` path now 404s.
+
+## 2026-12-08 — Products keeps no pricing; Options & Prices opens on the products
 - Owner request: "don't keep Priced as / Prices in Products; in Options & Prices there will be products, then
   tables below — a T-shirt gets one table per size (S size table, L size table…), the price goes inside those
   tables, and each table needs an open/closed switch. Go step by step for this part."
@@ -3225,7 +3257,7 @@ Verified: `npm run test:canvas-shell` (32/32), `npx tsc -p apps/web/tsconfig.jso
 ### ပြင်ထားသော files
 
 - `apps/web/src/components/EditorMockupPreview.tsx`
-- `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb`
+- `apps/web/public/glb/t-shirt/model.glb` (moved to the GLB shelf on 2026-12-08)
 - `apps/web/package.json`
 - `package-lock.json`
 - `Doc/R2-STORAGE.md`

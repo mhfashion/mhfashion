@@ -17,6 +17,7 @@ import GarmentRealisticLayer from "@/components/GarmentRealisticLayer";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import type { EditorArtworkLayer } from "@/lib/editor-layers";
 import type { GarmentComponent } from "@/lib/garment-appearance";
+import { glbModelFor, glbModelPath } from "@/lib/glb-models";
 import {
   artworkTextureDocument,
   buildGlbPanelRegions,
@@ -49,7 +50,7 @@ export type MockupLiveArtwork = {
 export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
 export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
 export const EDITOR_TSHIRT_MODEL_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/models/t-shirt.glb";
-export const EDITOR_TSHIRT_MODEL_FALLBACK = "/editor/mockups/3d/tshirt-oversized-base.glb";
+export const EDITOR_TSHIRT_MODEL_FALLBACK = glbModelPath("t-shirt");
 
 const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleeve"] as const;
 /** The editor card fills more of its frame than the product page, which already scales its canvas. */
@@ -99,9 +100,23 @@ const TSHIRT_MOCKUP: EditorMockupDefinition = {
   fitMargin: EDITOR_FIT_MARGIN,
 };
 
+/**
+ * A model on the GLB shelf dresses its product without the definition naming it: the definition keeps the
+ * authored look it was verified with, and a product with no shelf row keeps the SVG-extruded surface.
+ */
+function withGlbModel(definition: EditorMockupDefinition): EditorMockupDefinition {
+  const model = glbModelFor(definition.product);
+  if (!model) return definition;
+  return {
+    ...definition,
+    modelUrl: definition.modelUrl ?? model.url,
+    modelFallback: definition.modelFallback ?? model.fallback,
+  };
+}
+
 export const EDITOR_MOCKUPS: Record<EditorProduct, EditorMockupDefinition> = {
-  "T-Shirt": TSHIRT_MOCKUP,
-  Phone: PHONE_MOCKUP,
+  "T-Shirt": withGlbModel(TSHIRT_MOCKUP),
+  Phone: withGlbModel(PHONE_MOCKUP),
 };
 
 export function editorMockupFor(product: EditorProduct): EditorMockupDefinition {

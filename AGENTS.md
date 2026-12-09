@@ -258,6 +258,24 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - A layer already dropped as a placement is skipped by the mirror, so the copy is never painted twice.
 - Tests: `tests/editor-mockup-live-artwork.test.cjs`.
 
+## GLB shelf (`public/glb/`, `lib/glb-models.ts`)
+- **One folder per product**: `apps/web/public/glb/<slug>/model.glb`, listed in `public/glb/manifest.json`.
+  `glbModelFor(product)` is the only reader; `withGlbModel()` in `EditorMockupPreview.tsx` fills a product
+  definition's `modelUrl`/`modelFallback` from the shelf, so a new model is a folder + a manifest row + a
+  `GLB_MODELS` row — no component change. A product with no shelf row keeps the SVG-extruded 3D surface.
+- The T-shirt's primary URL stays the R2 copy (`models/t-shirt.glb`) and the shelf copy
+  (`/glb/t-shirt/model.glb`) is the fallback; the old `public/editor/mockups/3d/` folder is gone, so do not
+  reintroduce a model path under the 2D mockup tree.
+- Slugs are lowercase-dashed (`isSafeModelSlug`); the file is always `model.glb`; a GLB starts with the four
+  bytes `glTF` (`isGlbBytes`). `parseGlbModelManifest` drops a bad slug / repeat / missing product / bad URL
+  and reports it instead of throwing.
+- `npm run glb:check` (scripts/check-glb-models.cjs) fails on a missing file, a mislabelled file, a bad row,
+  or a product the editor knows that the manifest does not list. Run it after adding a model.
+- Verified 2026-12-08 with the R2 model blocked in Chromium: `/create` requested `/glb/t-shirt/model.glb`
+  (200) and the card read "3D Mockup · GLB garment" with the shirt rendered. `Doc/GLB-MODELS.md` is the
+  document; `tests/glb-models.test.cjs` pins the rules, and `glb-mockup` / `glb-panel-mapping` read the same
+  file.
+
 ## Editor 3D mockup (`components/EditorMockupPreview.tsx`, `lib/glb-panel-mapping.ts`, `lib/editor-mockups.ts`)
 - **The 3D Mockup is the SVG Mockup's paths in three dimensions.** `lib/editor-mockups.ts` holds one `EditorMockupDefinition` per product: the SVG source, the panel paths, the artwork transforms and the panel bounds. The T-shirt definition carries the authored GLB (`modelUrl`), which already assembles its four panels. A product without a GLB — the phone cover — has no `modelUrl`, so `SvgPathGarmentSurface` extrudes the product's own `back-body` path with `SVGLoader` + `ExtrudeGeometry` and paints each placement as a textured plane on its panel's face. Do not special-case a product by name in the component; add a definition instead.
 - `EditorProduct` drives both cards. `EditorCanvas` passes `product` to every `EditorMockupPreview`, and `editorMockupFor(product)` selects the panels for the SVG surface, the placement hit test and the 3D model. Product = Phone shows `public/editor/mockups/2d/phone-cover.svg` (front and back panels), never the T-shirt. A product switch filters out placements whose panel the new product does not have (the T-shirt sleeves cannot live on a phone cover).

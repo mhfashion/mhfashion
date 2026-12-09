@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "note": "One folder per product under public/glb/<slug>/model.glb. A product with no model here falls back to the 3D surface the editor builds from its SVG mockup, so a missing model is never an empty card.",
+  "models": [
+    {
+      "slug": "t-shirt",
+      "product": "T-Shirt",
+      "name": "T-shirt, oversized base",
+      "url": "/glb/t-shirt/model.glb",
+      "note": "The authored four-panel GLB the editor ships. The R2 copy (models/t-shirt.glb) is tried first; this one is the fallback when the bucket is not reachable."
+    }
+  ]
+}

@@ -141,7 +141,7 @@ never falls back to the catalogue layout because a 4:5 photo does not fit a squa
 ### 3.1d 3D mockups — `mockups/3d/<product-slug>/<look>.webp` + `models/<product-slug>.glb`
 
 The first real GLB viewer slice is now implemented. The generated oversized short-sleeve base model is
-staged locally at `apps/web/public/editor/mockups/3d/tshirt-oversized-base.glb` and the production R2
+staged locally on the GLB shelf at `apps/web/public/glb/t-shirt/model.glb` (see `Doc/GLB-MODELS.md`) and the production R2
 target is `models/t-shirt.glb` (3.27 MB, below the 5 MB model limit). The Web Editor tries that R2 URL
 first and falls back to the local GLB, then to the connected SVG/CSS preview if both model loads fail.
 The current sandbox Cloudflare CLI token could not authenticate the R2 upload, so the public object must

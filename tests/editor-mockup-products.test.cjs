@@ -113,7 +113,7 @@ test("the T-shirt keeps its authored GLB and four SVG panels", () => {
   assert.match(component, /svgUrl: EDITOR_TSHIRT_MOCKUP_SVG_URL/);
   assert.match(component, /modelUrl: EDITOR_TSHIRT_MODEL_URL/);
   assert.match(component, /modelFallback: EDITOR_TSHIRT_MODEL_FALLBACK/);
-  assert.match(component, /Phone: PHONE_MOCKUP/);
+  assert.match(component, /Phone: withGlbModel\(PHONE_MOCKUP\)/, "the shelf dresses the phone when its model arrives");
   assert.match(component, /return EDITOR_MOCKUPS\[product\] \?\? TSHIRT_MOCKUP/);
 });
 
