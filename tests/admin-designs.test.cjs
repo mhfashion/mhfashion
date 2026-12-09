@@ -68,3 +68,70 @@ test("the designs screen cannot file a takedown without a claimant and a note", 
   assert.match(screen, /recordDesignTakedown\(current, \{/);
   assert.match(screen, /setDesignStatus\(current, design\.id, "Hidden"\)/);
 });
+
+const designs = loadModule("apps/web/src/lib/admin-designs.ts");
+
+test("a design is an SVG plus the product types it prints on", () => {
+  const data = admin.createAdminDemoData(new Date("2026-12-08T10:00:00.000Z"));
+  const draft = designs.emptyDesignDraft();
+  assert.deepEqual(designs.designDraftIssues(draft), [
+    "Give the design a name.",
+    "Upload the design SVG.",
+    "Choose at least one product type to print it on.",
+  ]);
+  const filled = {
+    ...draft,
+    name: "Golden Lotus",
+    svg: { url: "data:image/svg+xml;utf8,%3Csvg%2F%3E", fileName: "lotus.svg", sizeBytes: 12 },
+    productTypes: ["type-t-shirt", "type-hoodie"],
+  };
+  assert.deepEqual(designs.designDraftIssues(filled), []);
+  const design = designs.designFromDraft(filled, data, "2026-12-08T11:00:00.000Z");
+  assert.deepEqual(design.productTypes, ["type-t-shirt", "type-hoodie"]);
+  assert.ok(design.product, "the design names a product of its first type");
+  const saved = designs.upsertDesign(data, design);
+  assert.equal(saved.designs.length, data.designs.length + 1);
+  assert.equal(saved.designs[0].id, design.id, "a new design is first in the library");
+
+  const edited = designs.designFromDraft({ ...filled, id: design.id, name: "Golden Lotus II" }, saved, "2026-12-08T12:00:00.000Z");
+  const updated = designs.upsertDesign(saved, edited);
+  assert.equal(updated.designs.length, saved.designs.length, "an edit replaces the row");
+  assert.equal(updated.designs.find((entry) => entry.id === design.id).name, "Golden Lotus II");
+  assert.equal(designs.deleteDesignById(updated, design.id).designs.length, updated.designs.length - 1);
+});
+
+test("the design card says what the design is connected to", () => {
+  const data = admin.createAdminDemoData(new Date("2026-12-08T10:00:00.000Z"));
+  const design = data.designs.find((entry) => entry.productTypes.includes("type-t-shirt"));
+  const usage = designs.designUsage(data, design);
+  assert.deepEqual(usage.types.map((type) => type.id), ["type-t-shirt"]);
+  assert.ok(usage.products.length > 0, "the type owns products");
+  assert.ok(usage.variants > 0, "and priced variants the design can be ordered on");
+});
+
+test("the SVG reader refuses what the press cannot use", async () => {
+  const ok = new File(["<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>"], "a.svg", { type: "image/svg+xml" });
+  const stored = await designs.readDesignSvg(ok);
+  assert.match(stored.url, /^data:image\/svg\+xml;utf8,/);
+  assert.equal(stored.fileName, "a.svg");
+  await assert.rejects(designs.readDesignSvg(new File(["hello"], "a.png", { type: "image/png" })), /\.svg/);
+  await assert.rejects(designs.readDesignSvg(new File(["not a drawing"], "b.svg", { type: "image/svg+xml" })), /not an SVG/);
+});
+
+test("an older stored design keeps printing on something", () => {
+  const data = admin.createAdminDemoData(new Date("2026-12-08T10:00:00.000Z"));
+  const tee = data.products.find((product) => product.category === "T-Shirt");
+  const repaired = admin.normalizeDesign({ id: "old-1", name: "Old", product: tee.name }, data.products);
+  assert.deepEqual(repaired.productTypes, ["type-t-shirt"], "the product's category fills the type");
+  assert.equal(repaired.svg, null);
+  assert.deepEqual(repaired.tags, []);
+});
+
+test("the screen is the upload form: SVG, product types, tags, save", () => {
+  const screen = read("apps/web/src/components/admin/AdminDesigns.tsx");
+  assert.match(screen, /readDesignSvg\(file\)/);
+  assert.match(screen, /data-design-type=\{type\.id\}/);
+  assert.match(screen, /data-design-new/);
+  assert.match(screen, /data-design-save/);
+  assert.match(screen, /data-design-usage=\{design\.id\}/);
+});

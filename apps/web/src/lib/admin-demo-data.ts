@@ -532,14 +532,25 @@ export type AdminProduct = {
   sizeChart?: ProductSizeChart;
 };
 
+/** The uploaded artwork. A data URL until R2 is provisioned, the same shape the posts module uses. */
+export type AdminDesignSvg = { url: string; fileName: string; sizeBytes: number };
+
 export type AdminDesign = {
   id: string;
   name: string;
   author: string;
+  /** The product the design was authored for (its name), kept for the order print sheet. */
   product: string;
   createdAt: string;
   status: AdminDesignStatus;
   downloads: number;
+  /** The design SVG the admin uploaded; absent on a seed row until someone uploads one. */
+  svg?: AdminDesignSvg | null;
+  /** The product types it may be printed on (`data.productTypes` ids). */
+  productTypes: string[];
+  tags: string[];
+  notes?: string;
+  updatedAt?: string;
 };
 
 export type AdminPostStatus = "Draft" | "Published";
@@ -2054,6 +2065,38 @@ export function removeDesign(data: AdminDemoData, designId: string): AdminDemoDa
   return { ...data, designs: data.designs.filter((design) => design.id !== designId) };
 }
 
+/**
+ * A stored design from before the upload form (or a hand-edited one) repaired on read: the SVG must be an
+ * object with a URL, the product types and tags must be string lists, and a design with no type at all takes
+ * the type of the product it names, so an old row still prints on something.
+ */
+export function normalizeDesign(design: Partial<AdminDesign> | null, products: readonly AdminProduct[]): AdminDesign {
+  const base = (design ?? {}) as Partial<AdminDesign>;
+  const product = products.find((entry) => entry.name === base.product);
+  const fallbackType = product
+    ? SEED_PRODUCT_TYPES.find((entry) => entry.category === product.category)?.id
+    : undefined;
+  const types = Array.isArray(base.productTypes)
+    ? base.productTypes.filter((id): id is string => typeof id === "string" && id.length > 0)
+    : [];
+  return {
+    id: typeof base.id === "string" && base.id ? base.id : `design-${Math.random().toString(36).slice(2, 9)}`,
+    name: typeof base.name === "string" && base.name.trim() ? base.name : "Untitled design",
+    author: typeof base.author === "string" ? base.author : "",
+    product: typeof base.product === "string" ? base.product : "",
+    createdAt: typeof base.createdAt === "string" ? base.createdAt : new Date(0).toISOString(),
+    status: base.status === "Draft" || base.status === "Hidden" ? base.status : "Published",
+    downloads: Number.isFinite(base.downloads) ? Math.max(0, Math.trunc(base.downloads as number)) : 0,
+    svg: base.svg && typeof base.svg.url === "string" && base.svg.url
+      ? { url: base.svg.url, fileName: base.svg.fileName ?? "design.svg", sizeBytes: base.svg.sizeBytes ?? 0 }
+      : null,
+    productTypes: types.length || !fallbackType ? types : [fallbackType],
+    tags: Array.isArray(base.tags) ? base.tags.filter((tag): tag is string => typeof tag === "string" && tag.length > 0) : [],
+    notes: typeof base.notes === "string" ? base.notes : "",
+    updatedAt: typeof base.updatedAt === "string" ? base.updatedAt : undefined,
+  };
+}
+
 // ---------------------------------------------------------------- promotions
 
 export function promotionStatus(promotion: AdminPromotion, now = Date.now()): AdminPromotionStatus {
@@ -2586,15 +2629,22 @@ export function createAdminDemoData(now = Date.now()): AdminDemoData {
   }
   orders.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
 
-  const designs: AdminDesign[] = SEED_DESIGN_NAMES.map((name, index) => ({
-    id: `design-${index + 1}`,
-    name,
-    author: SEED_CUSTOMERS[index % SEED_CUSTOMERS.length].name,
-    product: products[index % products.length].name,
-    createdAt: new Date(now - index * 2 * DAY_MS - 3600_000).toISOString(),
-    status: index % 5 === 3 ? "Draft" : index % 7 === 6 ? "Hidden" : "Published",
-    downloads: 12 + index * 7,
-  }));
+  const designs: AdminDesign[] = SEED_DESIGN_NAMES.map((name, index) => {
+    const product = products[index % products.length];
+    const type = SEED_PRODUCT_TYPES.find((entry) => entry.category === product.category);
+    return {
+      id: `design-${index + 1}`,
+      name,
+      author: SEED_CUSTOMERS[index % SEED_CUSTOMERS.length].name,
+      product: product.name,
+      createdAt: new Date(now - index * 2 * DAY_MS - 3600_000).toISOString(),
+      status: index % 5 === 3 ? "Draft" : index % 7 === 6 ? "Hidden" : "Published",
+      downloads: 12 + index * 7,
+      svg: null,
+      productTypes: type ? [type.id] : [],
+      tags: [product.category, index % 2 ? "Front" : "Back"],
+    };
+  });
 
   const promotions: AdminPromotion[] = [
     {
@@ -2797,6 +2847,9 @@ export function readAdminDemoData(): AdminDemoData {
         cache = {
           ...parsed,
           orders,
+          designs: Array.isArray(parsed.designs)
+            ? parsed.designs.map((design) => normalizeDesign(design, products))
+            : createAdminDemoData().designs,
           designTakedowns: Array.isArray(parsed.designTakedowns) ? parsed.designTakedowns : [],
           contactMessages: normalizeContactMessages(parsed.contactMessages),
           attributeChain: Array.isArray(parsed.attributeChain) && parsed.attributeChain.length

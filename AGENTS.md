@@ -1120,9 +1120,17 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   price row instead.
 - `ADMIN_NAV` (and `ADMIN_MODULES`, which must stay identical) reads Dashboard, Orders, **Designs**,
   Products, **Options & Prices**, Photos, Posts, Ads, **Fonts**, **Brush**, **Pattern**, Settlements, …
-- Designs (`AdminDesigns.tsx`) lists `data.designs` with search and a status filter, hides/restores through
-  `setDesignStatus`, and files a claim through `recordDesignTakedown`. A claim needs a claimant **and** a
-  note, because a takedown without a record cannot be answered. The claim never touches `orders`.
+- Designs (`AdminDesigns.tsx`) is an **upload form**, not just a list (owner, 2026-12-08): the SVG is read by
+  `readDesignSvg` into a `data:image/svg+xml;utf8,` URL (the posts module's shape, because R2 is not
+  provisioned), then the owner ticks the **product types** it prints on (`data.productTypes`, grouped by
+  `ADMIN_BRANDS`), adds tags and a press note, and saves through `upsertDesign`. It is the old post upload
+  with the parts that module could not answer — several types per design, searchable tags, a press note, and
+  the priced variants the type already holds. A card shows `designUsage`: N products · M priced variants.
+- A claim still needs a claimant **and** a note, and never touches `orders`. Hide/restore is
+  `setDesignStatus`; Delete is the two-step button (`deleteDesignById`).
+- `AdminDesign` carries `svg`, `productTypes`, `tags`, `notes`, `updatedAt`. `normalizeDesign` repairs a
+  stored row on read (an old design with no type takes the type of the product it names), so a store saved
+  before the form still opens. Do not drop those fields back to name/author/product only.
 - Fonts, Brush and Pattern are catalogue views, not upload forms: they read `/api/assets/<kind>` through
   `lib/admin-asset-library.ts` and always render the built-in shelf (`EDITOR_SYSTEM_FONTS`,
   `EDITOR_BRUSH_PRESETS`, `MH_PATTERN_LIBRARY`) beside it, so a shop with no bucket bound still shows what

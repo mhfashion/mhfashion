@@ -3770,6 +3770,26 @@ Verified in Chromium on the production build: the Cap row shows Size + Cap Style
 panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
 `priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.
 
+## Designs is the upload form (owner request 2026-12-08, step 8)
+
+The owner described Designs as "the post upload form we deleted, but more detailed, with the connections".
+It is now that: **New design** opens a drawer holding
+
+- the **design SVG** (chosen from disk, read in the browser into a data URL, previewed before saving; a
+  non-SVG or a file that is not a drawing is refused with a sentence),
+- the design name, author and status,
+- **product types**, grouped by line (MH Fashion, Nyein) and ticked one by one — a design may print on a
+  T-shirt and a hoodie at once, which the old post could not say,
+- comma-separated **tags** the shop search reads, and a **press note** for the print desk.
+
+The library shows a card per design with its artwork, its type chips and what it is connected to: how many
+products those types own and how many of their variants are priced, which is the link into Options & Prices —
+a design with no priced variant can be uploaded but not ordered. Hide/restore, the two-step Delete and the
+takedown record are unchanged; a takedown still leaves every order alone.
+
+A design stored before the form (name/author/product only) is repaired on read: its type comes from the
+category of the product it names, so an old row still has somewhere to print.
+
 ## Inventory is gone (owner request 2026-12-08, step 7)
 
 The owner asked for the Inventory section to be removed. The module id, the sidebar row, the dashboard quick
