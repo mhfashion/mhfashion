@@ -3821,7 +3821,9 @@ Three changes:
    before the first frame all show a drawn garment.
 2. `garmentCoverage` measures the captured frame: it is kept only when the garment covers at least 8 % of the
    frame and 30 % of its width. A blank or un-framed capture is refused instead of cached.
-3. The snapshot cache key moved to `mh-fashion-card-3d-v2`, so a bad picture stored by an older build is
+3. The 3D render is for T-shirt kinds only (`productArtKind(...) === "tee"`); a cup, tote, cap or phone case
+   keeps its drawn garment, so a mug is never photographed wearing a tee.
+4. The snapshot cache key moved to `mh-fashion-card-3d-v2`, so a bad picture stored by an older build is
    ignored, and the service worker `VERSION` moved to `mh-fashion-v4` so a client holding the old bundle
    fetches the new one on its next visit.
 

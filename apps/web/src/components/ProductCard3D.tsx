@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import ProductArtwork, { productArtColor, productCardDesignSvg } from "@/components/ProductArtwork";
+import ProductArtwork, { productArtColor, productArtKind, productCardDesignSvg } from "@/components/ProductArtwork";
 import type { Product } from "@/lib/types";
 
 // The card picture is the 3D garment with the product's design on it, not a flat drawing. Rendering
@@ -154,6 +154,9 @@ function cardImage(canvas: HTMLCanvasElement): string {
 
 export default function ProductCard3D({ product }: { product: Product }) {
   const key = `${product.id}|${product.designSvgUrl ?? ""}`;
+  // The 3D model is a T-shirt, so only a T-shirt wears it: a cup or a tote shows its own drawn garment
+  // instead of being dressed in a tee.
+  const threeDimensional = productArtKind(product.productType, product.name) === "tee";
   const [image, setImage] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "rendering" | "failed">("idle");
   const boxRef = useRef<HTMLSpanElement | null>(null);
@@ -173,7 +176,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
   }, []);
 
   useEffect(() => {
-    if (startedRef.current) return;
+    if (!threeDimensional || startedRef.current) return;
     const cached = snapshots.get(key) ?? storedList().find((item) => item.key === key)?.image;
     if (cached) {
       remember(key, cached);
@@ -226,7 +229,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
       cancelled = true;
       observer.disconnect();
     };
-  }, [key]);
+  }, [key, threeDimensional]);
 
   // A model that never loads falls back to the flat artwork; the slot must not stay taken.
   useEffect(() => {
@@ -288,7 +291,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
           style={{ background: CARD_BACKDROP }}
         />
       ) : null}
-      {phase === "rendering" ? (
+      {threeDimensional && phase === "rendering" ? (
         <span
           className="pointer-events-none absolute left-0 top-0 opacity-0"
           aria-hidden="true"

@@ -1137,6 +1137,8 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   object-contain`) with `onError` dropping it. Never go back to a branch that paints a blank backdrop while
   the first frame renders: a browser without WebGL, or the moment before the snapshot, then shows an empty
   grey box — the owner's live shop looked like that.
+- Only a **T-shirt kind** gets the 3D snapshot (`productArtKind(...) === "tee"`); a cup, tote, cap or phone
+  case keeps its own drawn garment, because the GLB is a tee and dressing a mug in one is a lie.
 - `garmentCoverage` refuses a capture that covers under 8 % of the frame or under 30 % of its width. A frame
   taken before the model was framed is a backdrop with a speck, and caching it made the card empty for good.
 - The snapshot cache key is `mh-fashion-card-3d-v2`, and stored entries shorter than 3 KB are dropped. If a
