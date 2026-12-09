@@ -3770,6 +3770,14 @@ Verified in Chromium on the production build: the Cap row shows Size + Cap Style
 panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
 `priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.
 
+## Inventory is gone (owner request 2026-12-08, step 7)
+
+The owner asked for the Inventory section to be removed. The module id, the sidebar row, the dashboard quick
+link, `/admin/inventory` and `AdminInventory.tsx` are deleted, and the route is out of
+`public/manus-routes.json` and the accessibility sweep. The stock numbers are untouched: they live on the
+price rows and are edited in Options & Prices / Price Table, and `lib/stock-movement.ts` still takes and
+restores pieces when the "Stock follows a sale" setting is on.
+
 ## Four new admin sections: Designs, Fonts, Brush, Pattern (owner request 2026-12-08, step 6)
 
 The sidebar now reads Dashboard, Orders, **Designs**, Products, **Options & Prices**, Photos, Posts, Ads,

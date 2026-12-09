@@ -19,7 +19,6 @@ export const ADMIN_NAV: { id: AdminModuleId; label: string; href: string }[] = [
   { id: "settlements", label: "Settlements", href: "/admin/settlements" },
   { id: "loyalty", label: "Loyalty", href: "/admin/loyalty" },
   { id: "customers", label: "Customers", href: "/admin/customers" },
-  { id: "inventory", label: "Inventory", href: "/admin/inventory" },
   { id: "promotions", label: "Promotions", href: "/admin/promotions" },
   { id: "reports", label: "Reports", href: "/admin/reports" },
   { id: "messages", label: "Messages", href: "/admin/messages" },

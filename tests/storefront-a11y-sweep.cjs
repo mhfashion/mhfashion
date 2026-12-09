@@ -149,8 +149,8 @@ async function main() {
   const ADMIN_ROUTES = [
     "/admin", "/admin/orders", "/admin/products", "/admin/designs", "/admin/posts", "/admin/ads",
     "/admin/pricing", "/admin/attributes", "/admin/settlements", "/admin/loyalty",
-    "/admin/customers", "/admin/inventory", "/admin/messages", "/admin/promotions", "/admin/reports",
-    "/admin/settings",
+    "/admin/customers", "/admin/messages", "/admin/promotions", "/admin/reports",
+    "/admin/fonts", "/admin/brushes", "/admin/patterns", "/admin/settings",
   ];
   await viewport(1440, 900, false);
   await visit("/");

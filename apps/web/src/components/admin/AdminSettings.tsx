@@ -166,10 +166,10 @@ export default function AdminSettings() {
               <AdminField label="USD rate (Ks per $1)">
                 <AdminInput value={String(form.usdRateKs)} onChange={(event) => update("usdRateKs", Number(event.target.value) || 0)} inputMode="numeric" aria-label="USD rate" />
               </AdminField>
-              <AdminField label="Low-stock threshold" hint="Inventory flags rows at or below this">
+              <AdminField label="Low-stock threshold" hint="The Price Table flags rows at or below this">
                 <AdminInput value={String(form.lowStockThreshold)} onChange={(event) => update("lowStockThreshold", Number(event.target.value) || 0)} inputMode="numeric" aria-label="Low stock threshold" />
               </AdminField>
-              <AdminField label="Stock follows a sale" hint="Off: Inventory is blank-garment stock and sales leave it alone. On: a paid order takes its pieces and a refund puts them back.">
+              <AdminField label="Stock follows a sale" hint="Off: stock is blank-garment stock and sales leave it alone. On: a paid order takes its pieces and a refund puts them back.">
                 <label className="flex items-center gap-2 text-[11px] font-semibold">
                   <input
                     type="checkbox"

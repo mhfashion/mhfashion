@@ -46,7 +46,6 @@ export type AdminModuleId =
   | "settlements"
   | "loyalty"
   | "customers"
-  | "inventory"
   | "promotions"
   | "reports"
   | "messages"
@@ -932,7 +931,6 @@ export const ADMIN_MODULES: { id: AdminModuleId; label: string }[] = [
   { id: "settlements", label: "Settlements" },
   { id: "loyalty", label: "Loyalty" },
   { id: "customers", label: "Customers" },
-  { id: "inventory", label: "Inventory" },
   { id: "promotions", label: "Promotions" },
   { id: "reports", label: "Reports" },
   { id: "messages", label: "Messages" },
@@ -2658,7 +2656,7 @@ export function createAdminDemoData(now = Date.now()): AdminDemoData {
       name: "Aung Ko",
       email: "aung.ko@mhfashion.com",
       role: "Print Admin",
-      modules: ["dashboard", "orders", "inventory", "reports"],
+      modules: ["dashboard", "orders", "pricing", "reports"],
       active: true,
     },
   ];

@@ -36,10 +36,6 @@
       "description": "The editor's font picker: hosted families from the bucket and the system shelf."
     },
     {
-      "path": "/admin/inventory",
-      "title": "Admin Inventory"
-    },
-    {
       "path": "/admin/login",
       "title": "Admin Sign In"
     },

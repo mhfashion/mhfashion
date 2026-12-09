@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Bell, Box, CircleHelp, ClipboardList, Globe2, Grid2x2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Paintbrush, PenTool, Percent, Crown, HandCoins, Settings, Sparkles, Tags, Type, type LucideIcon, Users, X, Images } from "lucide-react";
+import { BarChart3, Bell, CircleHelp, ClipboardList, Globe2, Grid2x2, House, Inbox, LogOut, Megaphone, Menu, Newspaper, Package, Paintbrush, PenTool, Percent, Crown, HandCoins, Settings, Sparkles, Tags, Type, type LucideIcon, Users, X, Images } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getDemoAdminSession, signOutDemoAdmin } from "@/lib/admin-demo-auth";
 import { ADMIN_NAV } from "@/lib/admin-nav";
@@ -24,7 +24,6 @@ const NAV_ICONS: Record<AdminModuleId, LucideIcon> = {
   settlements: HandCoins,
   loyalty: Crown,
   customers: Users,
-  inventory: Box,
   promotions: Percent,
   reports: BarChart3,
   messages: Inbox,

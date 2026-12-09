@@ -1049,7 +1049,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   browser-local admin store, so that panel says "not published" until P0-1 gives both the same ids.
 
 ## Stock and sales (`apps/web/src/lib/stock-movement.ts`)
-- The owner's decision (2026-11-21) is that Inventory is **blank-garment stock** and does not cap sales, so
+- The owner's decision (2026-11-21) is that stock is **blank-garment stock** and does not cap sales, so
   a sale leaves it alone. `settings.deductStockOnSale` ships **false** and `syncStockWithStage` returns the
   data untouched when it is off — do not "fix" that by defaulting it on.
 - When it is on, `consumeStock` stamps `stockConsumedAt` + `stockTaken` on the order and `restoreStock` clears
@@ -1116,6 +1116,8 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   304/changed-etag pair.
 
 ## Admin library screens: Designs, Fonts, Brush, Pattern (owner, 2026-12-08)
+- Inventory was removed from this group's sidebar (see "Super Admin workspace"); stock is edited on the
+  price row instead.
 - `ADMIN_NAV` (and `ADMIN_MODULES`, which must stay identical) reads Dashboard, Orders, **Designs**,
   Products, **Options & Prices**, Photos, Posts, Ads, **Fonts**, **Brush**, **Pattern**, Settlements, …
 - Designs (`AdminDesigns.tsx`) lists `data.designs` with search and a status filter, hides/restores through
@@ -2035,9 +2037,13 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Modules, in sidebar order (owner, 2026-12-08): `/admin` (dashboard), `/admin/orders`,
   `/admin/designs`, `/admin/products`, `/admin/pricing` (Options & Prices), `/admin/photos`,
   `/admin/posts`, `/admin/ads`, `/admin/fonts`, `/admin/brushes` (Brush), `/admin/patterns` (Pattern),
-  `/admin/settlements`, `/admin/loyalty`, `/admin/customers`, `/admin/inventory`, `/admin/promotions`,
+  `/admin/settlements`, `/admin/loyalty`, `/admin/customers`, `/admin/promotions`,
   `/admin/reports`, `/admin/messages`, `/admin/settings`. Designs sits under Orders and Options & Prices
   under Products by the owner's order; do not re-alphabetise the list.
+- **Inventory is removed** (owner, 2026-12-08: "သူက မလိုဘူး"). The stock numbers themselves stay — they
+  live on the price rows (`AdminProductPriceRow.stock`) and are edited in the Price Table, and
+  `lib/stock-movement.ts` still runs on payment — but there is no `/admin/inventory` route, no module id and
+  no dashboard quick link. Do not restore the screen; a low-stock figure belongs on the price row.
   Every page is a thin server file rendering a `"use client"` component; add new routes to
   `apps/web/public/manus-routes.json` and to the expected list in `tests/guide-http.test.cjs`.
 - One store drives them all: `lib/admin-demo-data.ts` (types, seed, pure helpers, localStorage)
