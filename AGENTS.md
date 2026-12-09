@@ -1126,8 +1126,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `ADMIN_BRANDS`), adds tags and a press note, and saves through `upsertDesign`. It is the old post upload
   with the parts that module could not answer — several types per design, searchable tags, a press note, and
   the priced variants the type already holds. A card shows `designUsage`: N products · M priced variants.
-- A claim still needs a claimant **and** a note, and never touches `orders`. Hide/restore is
-  `setDesignStatus`; Delete is the two-step button (`deleteDesignById`).
+- **There is no Take down action on the screen** (owner, 2026-12-08: "Take down ကို မထည့်ပါဘူး"). No claim
+  button, no claim drawer, no takedown log card. Hide (`setDesignStatus(..., "Hidden")`) is what takes a
+  design out of the shop, and Delete (two-step, `deleteDesignById`) removes the artwork. `recordDesignTakedown`
+  and `data.designTakedowns` still exist in the library and are unit-tested — Plan §8.1 is unchanged — but no
+  screen surfaces them; do not re-add the button without the owner.
 - `AdminDesign` carries `svg`, `productTypes`, `tags`, `notes`, `updatedAt`. `normalizeDesign` repairs a
   stored row on read (an old design with no type takes the type of the product it names), so a store saved
   before the form still opens. Do not drop those fields back to name/author/product only.

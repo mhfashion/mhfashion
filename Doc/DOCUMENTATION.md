@@ -3784,8 +3784,8 @@ It is now that: **New design** opens a drawer holding
 
 The library shows a card per design with its artwork, its type chips and what it is connected to: how many
 products those types own and how many of their variants are priced, which is the link into Options & Prices —
-a design with no priced variant can be uploaded but not ordered. Hide/restore, the two-step Delete and the
-takedown record are unchanged; a takedown still leaves every order alone.
+a design with no priced variant can be uploaded but not ordered. Hide/restore takes a design out of the shop
+and the two-step Delete removes the artwork; there is no Take down action (owner, 2026-12-08).
 
 A design stored before the form (name/author/product only) is repaired on read: its type comes from the
 category of the product it names, so an old row still has somewhere to print.

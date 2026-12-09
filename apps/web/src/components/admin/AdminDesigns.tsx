@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
-  EyeOff, ImagePlus, Pencil, Plus, RotateCcw, Search, ShieldAlert, Trash2,
+  EyeOff, ImagePlus, Pencil, Plus, RotateCcw, Search, Trash2,
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
 import {
-  ADMIN_BRANDS, formatAdminDate, productTypesForBrand, recordDesignTakedown, setDesignStatus,
+  ADMIN_BRANDS, formatAdminDate, productTypesForBrand, setDesignStatus,
   type AdminDesign, type AdminDesignStatus,
 } from "@/lib/admin-demo-data";
 import {
@@ -38,10 +38,6 @@ export default function AdminDesigns() {
   const [issues, setIssues] = useState<string[]>([]);
   const [tagText, setTagText] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [claim, setClaim] = useState<{ designId: string; designName: string } | null>(null);
-  const [claimant, setClaimant] = useState("");
-  const [note, setNote] = useState("");
-  const [claimIssue, setClaimIssue] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -106,30 +102,6 @@ export default function AdminDesigns() {
     setIssues([]);
   }
 
-  function openClaim(designId: string, designName: string) {
-    setClaim({ designId, designName });
-    setClaimant("");
-    setNote("");
-    setClaimIssue("");
-  }
-
-  function takeDown() {
-    if (!claim) return;
-    if (!claimant.trim()) {
-      setClaimIssue("Name the claimant: a takedown without a record cannot be answered.");
-      return;
-    }
-    if (!note.trim()) {
-      setClaimIssue("Write what was claimed, so the shop can answer it later.");
-      return;
-    }
-    const at = new Date().toISOString();
-    updateAdminData((current) => recordDesignTakedown(current, {
-      designId: claim.designId, claimant, note, admin: "Admin", at,
-    }));
-    setClaim(null);
-  }
-
   return (
     <AdminShell
       active="designs"
@@ -145,7 +117,7 @@ export default function AdminDesigns() {
       <AdminCard>
         <AdminCardHeader
           title="Design library"
-          description="Each design is an SVG plus the product types it prints on. A takedown hides it and keeps the claim; orders already placed are never changed."
+          description="Each design is an SVG plus the product types it prints on. Hide takes it out of the shop without deleting the artwork."
         />
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-[#e6e9ed] bg-[#f8f9fb] px-3 text-[#8c95a1] focus-within:border-[#a5d972] focus-within:bg-white">
@@ -179,7 +151,6 @@ export default function AdminDesigns() {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-design-grid>
             {designs.map((design) => {
               const usage = designUsage(data, design);
-              const claims = data.designTakedowns.filter((entry) => entry.designId === design.id).length;
               return (
                 <li key={design.id} data-design-row={design.id} className="flex flex-col rounded-xl border border-[#e6e9ed] bg-white p-3">
                   <div className="flex items-start gap-3">
@@ -206,7 +177,6 @@ export default function AdminDesigns() {
                   </div>
                   <p className="mt-2 text-[9px] text-[#7b8794]" data-design-usage={design.id}>
                     {usage.products.length} product{usage.products.length === 1 ? "" : "s"} · {usage.variants} priced variant{usage.variants === 1 ? "" : "s"}
-                    {claims ? ` · ${claims} claim${claims === 1 ? "" : "s"}` : ""}
                   </p>
                   <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
                     <AdminButton compact variant="secondary" data-design-edit={design.id} onClick={() => openEdit(design)}>
@@ -227,9 +197,6 @@ export default function AdminDesigns() {
                         <RotateCcw size={12} /> Restore
                       </AdminButton>
                     )}
-                    <AdminButton compact variant="danger" data-design-claim={design.id} onClick={() => openClaim(design.id, design.name)}>
-                      <ShieldAlert size={12} /> Take down
-                    </AdminButton>
                     <AdminButton
                       compact
                       variant={confirmDelete === design.id ? "danger" : "secondary"}
@@ -249,30 +216,6 @@ export default function AdminDesigns() {
                 </li>
               );
             })}
-          </ul>
-        )}
-      </AdminCard>
-
-      <AdminCard>
-        <AdminCardHeader
-          title="Takedown record"
-          description="Plan §8.1: the shop sells the design, it does not own it. Every claim keeps the claimant, the note and who filed it."
-        />
-        {data.designTakedowns.length === 0 ? (
-          <AdminEmpty title="No takedown yet" description="A claim recorded here hides the design and leaves every order untouched." />
-        ) : (
-          <ul className="divide-y divide-[#eef0f3]" data-design-claims>
-            {data.designTakedowns.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-[11px]">
-                <span className="min-w-0">
-                  <span className="block font-bold text-[#202733]">{entry.designName}</span>
-                  <span className="block text-[10px] text-[#5c6873]">{entry.note}</span>
-                </span>
-                <span className="text-right text-[9px] text-[#7b8794]">
-                  {entry.claimant} · {entry.admin} · {formatAdminDate(entry.at)}
-                </span>
-              </li>
-            ))}
           </ul>
         )}
       </AdminCard>
@@ -435,28 +378,6 @@ export default function AdminDesigns() {
         ) : null}
       </AdminDrawer>
 
-      <AdminDrawer
-        open={Boolean(claim)}
-        title={claim ? `Take down ${claim.designName}` : "Take down a design"}
-        description="The design is hidden and the claim is recorded. Orders that already carry it are produced as paid."
-        onClose={() => setClaim(null)}
-        footer={(
-          <div className="flex justify-end gap-2">
-            <AdminButton variant="secondary" onClick={() => setClaim(null)}>Cancel</AdminButton>
-            <AdminButton variant="danger" data-design-claim-confirm onClick={takeDown}>Take down</AdminButton>
-          </div>
-        )}
-      >
-        <div className="space-y-3">
-          <AdminField label="Claimant" hint="The person or company making the claim.">
-            <AdminInput value={claimant} onChange={(event) => setClaimant(event.target.value)} data-design-claimant aria-label="Claimant" />
-          </AdminField>
-          <AdminField label="What was claimed" hint="The reference the shop can answer later (a ticket, a message, a rights notice).">
-            <AdminTextarea value={note} onChange={(event) => setNote(event.target.value)} data-design-claim-note aria-label="Claim note" rows={4} />
-          </AdminField>
-          {claimIssue ? <p role="alert" data-design-claim-issue className="rounded-lg bg-[#fdf1f1] px-3 py-2 text-[10px] font-semibold text-[#a63b3b]">{claimIssue}</p> : null}
-        </div>
-      </AdminDrawer>
     </AdminShell>
   );
 }

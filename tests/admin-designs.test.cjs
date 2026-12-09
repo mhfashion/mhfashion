@@ -61,12 +61,12 @@ test("the library screens read the shop's own shelves", () => {
   assert.match(patterns, /readAssetLibrary<CataloguePattern>\("patterns"\)/);
 });
 
-test("the designs screen cannot file a takedown without a claimant and a note", () => {
+test("the designs screen hides a design and has no takedown action (owner, 2026-12-08)", () => {
   const screen = read("apps/web/src/components/admin/AdminDesigns.tsx");
-  assert.match(screen, /if \(!claimant\.trim\(\)\)/);
-  assert.match(screen, /if \(!note\.trim\(\)\)/);
-  assert.match(screen, /recordDesignTakedown\(current, \{/);
-  assert.match(screen, /setDesignStatus\(current, design\.id, "Hidden"\)/);
+  assert.match(screen, /setDesignStatus\(current, design\.id, "Hidden"\)/, "Hide still takes it out of the shop");
+  assert.doesNotMatch(screen, /data-design-claim/, "no Take down button");
+  assert.doesNotMatch(screen, /recordDesignTakedown/, "the screen never files a claim");
+  assert.doesNotMatch(screen, /Takedown record/, "and shows no claim log");
 });
 
 const designs = loadModule("apps/web/src/lib/admin-designs.ts");
