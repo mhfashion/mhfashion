@@ -152,6 +152,12 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   A 403 again means the PAT is missing or expired — a credential problem, not a repository problem.
 
 ## Products = product types (`/admin/products`, `lib/admin-product-types.ts`)
+- **Two lines (owner, 2026-12-08): MH Fashion and Nyein.** A chip per line (`data-product-type-brand`) with its
+  type count; the board shows the chosen line and **New product type** adds into it (the drawer says
+  "Adding to <line>"). `AdminProductType.brand` is optional and reads as `MH Fashion` when absent, so a store
+  saved before the split is unchanged. Nyein seeds **empty** — do not invent Nyein types. A type name only has
+  to be unique inside its line, and a Nyein id is `type-nyein-<slug>`. A created product row carries the same
+  `brand`, which is the storefront's `sub_brand` when a write path exists; `/nyein` still reads Supabase today.
 - **Owner decision 2026-12-08: Products adds a type of thing, not a catalogue row.** The table and drawer with
   design name, artwork, fabric, GSM, tags, price and size chart are gone from this screen. The unit is a type —
   T-Shirt, Cup, Bag, Phone Cover — and the screen shows its work, not a form.
@@ -174,7 +180,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The type record, `SEED_PRODUCT_TYPES` and `normalizeProductTypes` live in `lib/admin-demo-data.ts` (still
   import-free); `productTypes` is optional on the store, so a saved blob from before the change reads as the
   seed list.
-- Tests: `tests/admin-product-types.test.cjs`; `tests/admin-price-table.test.cjs`,
+- Tests: `tests/admin-product-types.test.cjs` (15, the two lines included); `tests/admin-price-table.test.cjs`,
   `tests/admin-takedown.test.cjs` and `tests/pricing-connections.test.cjs` pin the screen's contract.
 - Plan: `Plan/PLAN.md` §10.4.
 

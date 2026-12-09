@@ -9,7 +9,8 @@ import {
 } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
 import {
-  POST_CATEGORIES, productTypeIdFor, type AdminDemoData, type AdminProductCategory, type AdminProductType,
+  ADMIN_BRANDS, POST_CATEGORIES, brandOf, productTypeIdFor,
+  type AdminBrand, type AdminDemoData, type AdminProductCategory, type AdminProductType,
 } from "@/lib/admin-demo-data";
 import {
   PRODUCT_TYPE_NAME_MAX, addProductType, emptyProductTypeDraft, productTypeDraftFrom, productTypeIssues,
@@ -80,6 +81,7 @@ function TypeCard({
 export default function AdminProducts() {
   const data = useAdminDemoData();
   const types = useMemo(() => data.productTypes ?? [], [data.productTypes]);
+  const [brand, setBrand] = useState<AdminBrand>("MH Fashion");
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AdminProductTypeDraft | null>(null);
@@ -88,12 +90,13 @@ export default function AdminProducts() {
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [refusal, setRefusal] = useState("");
 
-  const filtered = useMemo(() => types.filter((type) => matchesSearchQuery(productTypeSearchText(type, data), search)), [types, data, search]);
+  const brandTypes = useMemo(() => types.filter((type) => brandOf(type) === brand), [types, brand]);
+  const filtered = useMemo(() => brandTypes.filter((type) => matchesSearchQuery(productTypeSearchText(type, data), search)), [brandTypes, data, search]);
   const editing = editingId && editingId !== "new" ? types.find((type) => type.id === editingId) ?? null : null;
 
   function startCreate() {
     setEditingId("new");
-    setDraft(emptyProductTypeDraft());
+    setDraft(emptyProductTypeDraft(brand));
     setIssues({});
     setRefusal("");
     setNotice("");
@@ -165,7 +168,7 @@ export default function AdminProducts() {
     <AdminShell
       active="products"
       title="Product types"
-      description="The kinds of thing the shop sells — T-Shirt, Cup, Bag, Phone Cover. A type is priced in Options & Prices."
+      description="Two lines: MH Fashion and Nyein. A type (T-Shirt, Cup, Bag, Phone Cover) is priced in Options & Prices."
       actions={<AdminButton onClick={startCreate} data-product-type-new><Plus size={14} /> New product type</AdminButton>}
       search={(
         <label className="flex h-10 w-full max-w-[420px] items-center gap-2.5 rounded-full border border-[#e6e9ed] bg-[#f8f9fb] px-3.5 text-[#8c95a1] focus-within:border-[#a5d972] focus-within:bg-white">
@@ -174,6 +177,25 @@ export default function AdminProducts() {
         </label>
       )}
     >
+      <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Choose the shop line">
+        {ADMIN_BRANDS.map((line) => {
+          const count = types.filter((type) => brandOf(type) === line.id).length;
+          return (
+            <button
+              key={line.id}
+              type="button"
+              data-product-type-brand={line.id}
+              aria-pressed={brand === line.id}
+              onClick={() => { setBrand(line.id); setConfirmId(null); setRefusal(""); }}
+              className={`rounded-full border px-3 py-1.5 text-[10px] font-bold transition-colors ${brand === line.id ? "border-[#4cae22] bg-[#eef8e6] text-[#3f8c22]" : "border-[#e4e8ed] bg-white text-[#6c7683] hover:bg-[#f7f9fb]"}`}
+            >
+              {line.label} <span className="ml-1 text-[9px] opacity-70">{count}</span>
+            </button>
+          );
+        })}
+        <span className="self-center text-[9px] text-[#919aa6]">{ADMIN_BRANDS.find((line) => line.id === brand)?.note}</span>
+      </div>
+
       {notice ? <p role="status" data-product-type-notice className="rounded-lg bg-[#f7fbf3] px-3 py-2 text-[10px] font-semibold text-[#4a6b33]">{notice}</p> : null}
       {refusal ? <p role="alert" data-product-type-refusal className="mt-2 rounded-lg bg-[#fdf1f1] px-3 py-2 text-[10px] font-semibold text-[#a63b3b]">{refusal}</p> : null}
 
@@ -192,7 +214,10 @@ export default function AdminProducts() {
         </div>
       ) : (
         <AdminCard className="mt-3">
-          <AdminEmpty title="No product type matches" description="Try another word, or add the type with “New product type”." />
+          <AdminEmpty
+            title={search ? "No product type matches" : `No ${brand} product type yet`}
+            description={search ? "Try another word, or add the type with “New product type”." : `Add the first ${brand} type with “New product type”.`}
+          />
         </AdminCard>
       )}
 
@@ -215,6 +240,9 @@ export default function AdminProducts() {
                 {issueList.map((issue) => <li key={issue}>{issue}</li>)}
               </ul>
             ) : null}
+            <p data-product-type-brand-note className="rounded-lg bg-[#f7f9fb] px-3 py-2 text-[9px] font-semibold text-[#5e6b77]">
+              {editing ? "Line" : "Adding to"} <strong>{draft.brand}</strong>
+            </p>
             <AdminField label="Name" hint={`What the shop calls it, e.g. T-Shirt, Cup, Bag, Phone Cover. Up to ${PRODUCT_TYPE_NAME_MAX} characters.`}>
               <AdminInput
                 value={draft.name}

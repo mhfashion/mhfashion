@@ -1106,6 +1106,14 @@ shop reads), `tests/pricing-management.test.cjs`, `tests/admin-pricing.test.cjs`
 detailed catalogue row. The old table and drawer (name, design name, artwork SVG, fabric, GSM, sizes, tags,
 price, chart) are gone from this screen: the owner asked for the types and their work, not that form.
 
+**Two lines (owner, 2026-12-08).** The board is split by the shop's two lines: **MH Fashion** (print on
+demand) and **Nyein** (the ready-made brand the storefront already serves at `/nyein`). A chip per line shows
+its type count and the board below it holds that line's cards; **New product type** adds to the line being
+shown, and the drawer says "Adding to Nyein" so the owner can see where it lands. The MH Fashion seed list is
+T-Shirt, Kids T-Shirt, Hoodie, Polo, Jersey, Cap, Cup, Bag, Phone Cover, Accessory; **Nyein starts empty** — an
+empty state, not invented types. A type name only has to be unique inside its own line, and a Nyein type's id
+is `type-nyein-<slug>`, so the two lines can both sell a "Tee".
+
 **The screen.** One card per type, in seed order: T-Shirt, Kids T-Shirt, Hoodie, Polo, Jersey, Cap, Cup, Bag,
 Phone Cover, Accessory. A card shows:
 
@@ -1123,9 +1131,11 @@ action, **New product type**.
 insensitive), **Priced as** (which engine category it prices and prints as — `POST_CATEGORIES`), and an
 optional **Note**. Save creates:
 
-1. the type (`type-<slug>`, name, category, note, createdAt) in `AdminDemoData.productTypes`;
+1. the type (`type-<slug>` or `type-nyein-<slug>`, name, **brand**, category, note, createdAt) in
+   `AdminDemoData.productTypes`;
 2. **one product row** (`product-<slug>`, the type name, the category, the category's size run, status
-   **Draft**, `typeId`) so the pricing engine has something to price;
+   **Draft**, `typeId`, `brand`) so the pricing engine has something to price and a future Supabase write can
+   file the storefront's `sub_brand`;
 3. **one price row per combination the category's spec preset sells** — the cup preset prices its type and
    capacity, so a cup opens with those combinations priced in Ks and the USD side left to type;
 4. the product's pricing preset (`productPricingAttributes`), from `specPresetKeysForProduct`.
@@ -1148,6 +1158,8 @@ therefore lands on the right cards without a second list to keep in step.
 
 **Next items (not built).**
 
+0. **The lines reach the shop** — the admin types are browser-local; `/nyein` still reads Supabase
+   `sub_brand`. Acceptance: a Nyein type written through the guide/product write path appears on `/nyein`.
 1. **Photos per type** — a type has no picture today; the shop's card art comes from the catalogue. Acceptance:
    a cover upload per type, stored in R2 under `site/types/<slug>/cover.webp`, shown on the card.
 2. **Several products under one type** — a type creates one row. Acceptance: "Add product" on a card creates a
@@ -1156,7 +1168,8 @@ therefore lands on the right cards without a second list to keep in step.
 4. **Types in the shop filter** — `/products` still filters by the catalogue category. Acceptance: the type
    name is what the customer sees in the filter.
 
-**Tests.** `tests/admin-product-types.test.cjs` (12): the seed list and its kinds, every seed product landing
+**Tests.** `tests/admin-product-types.test.cjs` (15): the seed list and its kinds, the two lines (MH Fashion
+seeded, Nyein empty, a name reused across lines, a Nyein type and its product row carrying the line), every seed product landing
 under its type with Bag and Phone Cover apart, the name rules, the rows and prices a new type creates, the
 apparel size run, delete taking its products but never an ordered one, rename following through, the work
 counters, and the stored-list repair.
@@ -2172,9 +2185,10 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
   `normalizeGuidePosts` live in `lib/admin-demo-data.ts` so the store stays import-free.
   `AdminDemoData.guidePosts` persists in the browser store. §10.2 is the detailed plan, including the four
   next items (guide write path, cover upload, Myanmar copy, category management).
-- **Products adds a type, not a catalogue row.** `/admin/products` is a card per type (T-Shirt, Kids T-Shirt,
-  Hoodie, Polo, Jersey, Cap, Cup, Bag, Phone Cover, Accessory), each showing its products, variants and how
-  many prices are missing, with Prices / Rename / Delete. The drawer asks Name, "Priced as" and a note only;
+- **Products adds a type, not a catalogue row.** `/admin/products` is split into the shop's two lines — **MH
+  Fashion** and **Nyein** — each a chip with its type count. A card per type (T-Shirt, Kids T-Shirt, Hoodie,
+  Polo, Jersey, Cap, Cup, Bag, Phone Cover, Accessory on MH Fashion; Nyein starts empty) shows its products,
+  variants and how many prices are missing, with Prices / Rename / Delete. The drawer asks Name, "Priced as" and a note only;
   saving creates the type, its one product row (Draft) and a priced row per combination the category's preset
   sells. The old product form (design, artwork, fabric, GSM, tags, chart) is gone from this screen. §10.4.
 - **One Options & Prices screen.** Five modules that edited options or prices are now one screen with five

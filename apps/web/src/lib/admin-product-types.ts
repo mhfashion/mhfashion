@@ -1,6 +1,6 @@
 import {
-  POST_CATEGORIES, productTypeIdFor, seedPriceForCategory, sizesForCategory, specPresetKeysForProduct,
-  type AdminDemoData, type AdminProduct, type AdminProductCategory, type AdminProductType,
+  POST_CATEGORIES, brandOf, productTypeIdFor, seedPriceForCategory, sizesForCategory, specPresetKeysForProduct,
+  type AdminBrand, type AdminDemoData, type AdminProduct, type AdminProductCategory, type AdminProductType,
 } from "@/lib/admin-demo-data";
 import { variantRows } from "@/lib/pricing-variants";
 
@@ -15,6 +15,7 @@ export const PRODUCT_TYPE_NAME_MAX = 32;
 export type AdminProductTypeDraft = {
   id: string;
   name: string;
+  brand: AdminBrand;
   category: AdminProductCategory;
   note: string;
 };
@@ -30,12 +31,12 @@ export function productTypeSlug(name: string): string {
     .replace(/-+$/g, "");
 }
 
-export function emptyProductTypeDraft(): AdminProductTypeDraft {
-  return { id: "", name: "", category: "T-Shirt", note: "" };
+export function emptyProductTypeDraft(brand: AdminBrand = "MH Fashion"): AdminProductTypeDraft {
+  return { id: "", name: "", brand, category: "T-Shirt", note: "" };
 }
 
 export function productTypeDraftFrom(type: AdminProductType): AdminProductTypeDraft {
-  return { id: type.id, name: type.name, category: type.category, note: type.note ?? "" };
+  return { id: type.id, name: type.name, brand: brandOf(type), category: type.category, note: type.note ?? "" };
 }
 
 /** Every rule in one pass, keyed to the field it belongs to. */
@@ -47,8 +48,8 @@ export function productTypeIssues(
   const name = draft.name.trim();
   if (name.length < PRODUCT_TYPE_NAME_MIN) issues.name = "Give the type a name (2 characters or more).";
   else if (name.length > PRODUCT_TYPE_NAME_MAX) issues.name = `Keep the name under ${PRODUCT_TYPE_NAME_MAX} characters.`;
-  else if (types.some((type) => type.id !== draft.id && type.name.toLowerCase() === name.toLowerCase())) {
-    issues.name = `"${name}" is already a product type.`;
+  else if (types.some((type) => type.id !== draft.id && brandOf(type) === draft.brand && type.name.toLowerCase() === name.toLowerCase())) {
+    issues.name = `"${name}" is already a ${draft.brand} product type.`;
   }
   if (!POST_CATEGORIES.includes(draft.category)) issues.category = "Pick what this type is priced as.";
   return issues;
@@ -88,7 +89,7 @@ export function productTypeSearchText(type: AdminProductType, data: AdminDemoDat
   const names = data.products
     .filter((product) => productTypeIdFor(product, types) === type.id)
     .map((product) => product.name);
-  return [type.name, type.category, type.note ?? "", ...names].join(" ");
+  return [type.name, brandOf(type), type.category, type.note ?? "", ...names].join(" ");
 }
 
 /**
@@ -106,6 +107,7 @@ function productForType(
     name: type.name,
     category: type.category,
     typeId: type.id,
+    brand: brandOf(type),
     designName: "",
     tags: [],
     fabric: "",
@@ -147,8 +149,9 @@ export function addProductType(
   if (Object.keys(issues).length) return { data, type: null, issues };
   const name = draft.name.trim();
   const type: AdminProductType = {
-    id: `type-${productTypeSlug(name) || Date.now().toString(36)}`,
+    id: `type-${productTypeSlug(draft.brand === "Nyein" ? `nyein-${name}` : name) || Date.now().toString(36)}`,
     name,
+    brand: draft.brand,
     category: draft.category,
     note: draft.note.trim() || undefined,
     createdAt: now,
@@ -182,6 +185,7 @@ export function renameProductType(
   const renamed: AdminProductType = {
     ...types.find((type) => type.id === draft.id)!,
     name,
+    brand: draft.brand,
     category: draft.category,
     note: draft.note.trim() || undefined,
   };

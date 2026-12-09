@@ -75,35 +75,58 @@ export const POST_CATEGORIES: AdminProductCategory[] = [
   "T-Shirt", "Kids T-Shirt", "Hoodie", "Polo", "Jersey", "Cap", "Cup", "Accessory",
 ];
 /**
+ * The shop's two lines (owner, 2026-12-08). MH Fashion is the print-on-demand line; Nyein is the ready-made
+ * brand the storefront already shows at `/nyein` (`sub_brand` = "Nyein"). Products keeps them apart.
+ */
+export type AdminBrand = "MH Fashion" | "Nyein";
+
+export const ADMIN_BRANDS: { id: AdminBrand; label: string; note: string }[] = [
+  { id: "MH Fashion", label: "MH Fashion", note: "Print on demand: T-shirts, cups, bags, phone covers." },
+  { id: "Nyein", label: "Nyein", note: "The ready-made Nyein line, sold as shown." },
+];
+
+/**
  * What the owner adds in Products (owner decision 2026-12-08): a **type** of thing the shop sells —
- * T-Shirt, Cup, Bag, Phone Cover — not one detailed catalogue row. A type carries a name and the engine
- * category it prices as; the product rows behind it are created with it and are priced in Options & Prices.
+ * T-Shirt, Cup, Bag, Phone Cover — not one detailed catalogue row. A type carries a name, its brand and the
+ * engine category it prices as; the product rows behind it are created with it and are priced in Options & Prices.
  */
 export type AdminProductType = {
   id: string;
   name: string;
+  /** The line the type belongs to: MH Fashion or Nyein. */
+  brand?: AdminBrand;
   /** Which engine category this type prices and prints as (sizes, spec preset, price seed). */
   category: AdminProductCategory;
   note?: string;
   createdAt: string;
 };
 
-/** The types a fresh store starts with: one per thing the shop already sells. */
-export const SEED_PRODUCT_TYPES: { id: string; name: string; category: AdminProductCategory }[] = [
-  { id: "type-t-shirt", name: "T-Shirt", category: "T-Shirt" },
-  { id: "type-kids-t-shirt", name: "Kids T-Shirt", category: "Kids T-Shirt" },
-  { id: "type-hoodie", name: "Hoodie", category: "Hoodie" },
-  { id: "type-polo", name: "Polo", category: "Polo" },
-  { id: "type-jersey", name: "Jersey", category: "Jersey" },
-  { id: "type-cap", name: "Cap", category: "Cap" },
-  { id: "type-cup", name: "Cup", category: "Cup" },
-  { id: "type-bag", name: "Bag", category: "Accessory" },
-  { id: "type-phone-cover", name: "Phone Cover", category: "Accessory" },
-  { id: "type-accessory", name: "Accessory", category: "Accessory" },
+/** The types a fresh store starts with: one per thing the shop already sells, all on the MH Fashion line. */
+export const SEED_PRODUCT_TYPES: { id: string; name: string; category: AdminProductCategory; brand: AdminBrand }[] = [
+  { id: "type-t-shirt", name: "T-Shirt", brand: "MH Fashion", category: "T-Shirt" },
+  { id: "type-kids-t-shirt", name: "Kids T-Shirt", brand: "MH Fashion", category: "Kids T-Shirt" },
+  { id: "type-hoodie", name: "Hoodie", brand: "MH Fashion", category: "Hoodie" },
+  { id: "type-polo", name: "Polo", brand: "MH Fashion", category: "Polo" },
+  { id: "type-jersey", name: "Jersey", brand: "MH Fashion", category: "Jersey" },
+  { id: "type-cap", name: "Cap", brand: "MH Fashion", category: "Cap" },
+  { id: "type-cup", name: "Cup", brand: "MH Fashion", category: "Cup" },
+  { id: "type-bag", name: "Bag", brand: "MH Fashion", category: "Accessory" },
+  { id: "type-phone-cover", name: "Phone Cover", brand: "MH Fashion", category: "Accessory" },
+  { id: "type-accessory", name: "Accessory", brand: "MH Fashion", category: "Accessory" },
 ];
 
 export function createSeedProductTypes(now: string): AdminProductType[] {
   return SEED_PRODUCT_TYPES.map((type) => ({ ...type, createdAt: now }));
+}
+
+/** The type's brand; a record saved before the split belongs to MH Fashion. */
+export function brandOf(type: Pick<AdminProductType, "brand">): AdminBrand {
+  return type.brand === "Nyein" ? "Nyein" : "MH Fashion";
+}
+
+/** The types of one line, in stored order. */
+export function productTypesForBrand(types: AdminProductType[], brand: AdminBrand): AdminProductType[] {
+  return types.filter((type) => brandOf(type) === brand);
 }
 
 /** A store saved before types existed derives them from the seed list. */
@@ -143,9 +166,11 @@ export function normalizeProductTypes(value: unknown): AdminProductType[] {
     const name = raw.name.trim();
     if (!POST_CATEGORIES.includes(raw.category as AdminProductCategory)) continue;
     if (types.some((type) => type.id === raw.id || type.name.toLowerCase() === name.toLowerCase())) continue;
+    const brand = raw.brand === "Nyein" ? "Nyein" : "MH Fashion";
     types.push({
       id: raw.id,
       name,
+      brand,
       category: raw.category as AdminProductCategory,
       note: typeof raw.note === "string" ? raw.note : undefined,
       createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
@@ -498,6 +523,8 @@ export type AdminProduct = {
   designSvgUrl?: string;
   /** The type card this product sits under; absent on older rows, derived from name and category. */
   typeId?: string;
+  /** The line it belongs to (the storefront's `sub_brand`); absent on older rows, read from its type. */
+  brand?: AdminBrand;
   /** Measured chart in centimetres, per size (Plan P1 item 10). Empty until the owner measures a style. */
   sizeChart?: ProductSizeChart;
 };
@@ -2484,6 +2511,7 @@ export function createAdminDemoData(now = Date.now()): AdminDemoData {
     ...product,
     sizes: sizesForCategory(product.category),
     typeId: productTypeIdFor({ ...product, sizes: [] } as AdminProduct, productTypes),
+    brand: brandOf(productTypes.find((type) => type.id === productTypeIdFor({ ...product, sizes: [] } as AdminProduct, productTypes)) ?? productTypes[0]),
   }));
   const chain = createSeedAttributeChain();
   // A product starts on the specification its category is priced by, so a phone cover, a cup and a

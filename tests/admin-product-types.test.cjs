@@ -33,12 +33,13 @@ test("every seed product lands under its type, Bag and Phone Cover apart", () =>
   assert.equal(data.products.filter((product) => !admin.productTypeIdFor(product, data.productTypes)).length, 0, "no product is untyped");
 });
 
-test("a name is required, unique and short", () => {
+test("a name is required, unique inside its line, and short", () => {
   const data = store();
   const draft = (over) => ({ ...types.emptyProductTypeDraft(), ...over });
   assert.match(types.productTypeIssues(draft({ name: " " }), data.productTypes).name, /2 characters/);
-  assert.match(types.productTypeIssues(draft({ name: "Cup" }), data.productTypes).name, /already a product type/);
-  assert.match(types.productTypeIssues(draft({ name: "cUp" }), data.productTypes).name, /already a product type/, "case does not matter");
+  assert.match(types.productTypeIssues(draft({ name: "Cup" }), data.productTypes).name, /already a MH Fashion product type/);
+  assert.match(types.productTypeIssues(draft({ name: "cUp" }), data.productTypes).name, /already a MH Fashion product type/, "case does not matter");
+  assert.deepEqual(types.productTypeIssues(draft({ name: "Cup", brand: "Nyein" }), data.productTypes), {}, "the other line may reuse a name");
   assert.match(types.productTypeIssues(draft({ name: "x".repeat(33) }), data.productTypes).name, /under 32/);
   assert.deepEqual(types.productTypeIssues(draft({ name: "Mug", category: "Nope" }), data.productTypes).category, "Pick what this type is priced as.");
   assert.deepEqual(types.productTypeIssues(draft({ name: "Mug" }), data.productTypes), {}, "a good draft has no issues");
@@ -159,4 +160,46 @@ test("search finds a type by its name or by a product under it", () => {
   const text = types.productTypeSearchText(tote, data);
   assert.match(text, /Bag/);
   assert.match(text, /Tote Bag/, "the products under the type are searchable");
+});
+
+test("the board keeps two lines: MH Fashion and Nyein", () => {
+  const data = store();
+  assert.deepEqual(data.productTypes.filter((type) => admin.brandOf(type) === "MH Fashion").map((type) => type.name),
+    ["T-Shirt", "Kids T-Shirt", "Hoodie", "Polo", "Jersey", "Cap", "Cup", "Bag", "Phone Cover", "Accessory"],
+    "the seed line is MH Fashion");
+  assert.deepEqual(admin.productTypesForBrand(data.productTypes, "Nyein"), [], "Nyein starts empty, not with invented types");
+  assert.equal(admin.brandOf({ brand: undefined }), "MH Fashion", "a type saved before the split belongs to MH Fashion");
+  assert.equal(admin.brandOf({ brand: "Nyein" }), "Nyein");
+});
+
+test("a type added to Nyein stays on the Nyein line", () => {
+  const data = store();
+  const result = types.addProductType(data, { id: "", name: "Silk Scarf", brand: "Nyein", category: "Accessory", note: "" }, NOW);
+  assert.deepEqual(result.issues, {});
+  assert.equal(result.type.brand, "Nyein");
+  assert.equal(result.type.id, "type-nyein-silk-scarf", "the id says which line it belongs to");
+  const added = admin.productTypesForBrand(result.data.productTypes, "Nyein");
+  assert.deepEqual(added.map((type) => type.name), ["Silk Scarf"]);
+  assert.equal(admin.productTypesForBrand(result.data.productTypes, "MH Fashion").length, data.productTypes.length, "MH Fashion is untouched");
+
+  const product = result.data.products.find((entry) => entry.typeId === result.type.id);
+  assert.equal(product.brand, "Nyein", "the product row carries the line too, ready for sub_brand");
+  assert.equal(product.status, "Draft");
+});
+
+test("every seed product records the line of its type", () => {
+  const data = store();
+  for (const product of data.products) {
+    const type = data.productTypes.find((entry) => entry.id === admin.productTypeIdFor(product, data.productTypes));
+    assert.equal(product.brand, admin.brandOf(type), `${product.name} follows its type's line`);
+  }
+  assert.ok(data.products.every((product) => product.brand === "MH Fashion"), "the seed catalogue is MH Fashion");
+});
+
+test("a stored type keeps its line through a read, and a missing one reads as MH Fashion", () => {
+  const cleaned = admin.normalizeProductTypes([
+    { id: "type-a", name: "Tee", category: "T-Shirt", brand: "Nyein" },
+    { id: "type-b", name: "Mug", category: "Cup" },
+  ]);
+  assert.deepEqual(cleaned.map((type) => type.brand), ["Nyein", "MH Fashion"]);
 });

@@ -34,13 +34,22 @@ This file consolidates the website work log, code audit, Guide content maintenan
   Phone Cover — both category Accessory — stay on separate cards without a second list to maintain.
 - `lib/admin-product-types.ts` holds the rules; the type record, the seed list and the stored-list repair live
   in `lib/admin-demo-data.ts` (`productTypes` is optional, so an older saved store reads as the seed list).
-- Tests: new `tests/admin-product-types.test.cjs` (11); the products-screen assertions in
+- **Two lines (owner request the same day): one Products board for MH Fashion, one for Nyein.** A chip per line
+  with its type count switches the board, and New product type adds into the line being shown (the drawer says
+  "Adding to Nyein"). MH Fashion keeps the ten seed types; Nyein starts empty with its own empty state rather
+  than invented types. A name only has to be unique inside its line and a Nyein type's id is
+  `type-nyein-<slug>`, so both lines can sell a "Tee". A type saved before the split reads as MH Fashion, and
+  the product row a type creates carries the same line, ready for the storefront's `sub_brand`.
+- Tests: new `tests/admin-product-types.test.cjs` (15); the products-screen assertions in
   `tests/admin-price-table.test.cjs`, `tests/admin-takedown.test.cjs` and `tests/pricing-connections.test.cjs`
-  now pin the type board. Suite: 1,226 tests, 1,225 pass, 1 skipped; TypeScript, ESLint and `next build` clean.
+  now pin the type board. Suite: 1,230 tests, 1,229 pass, 1 skipped; TypeScript, ESLint and `next build` clean.
 - Verified in Chromium against a production build at 1440x900 and 390x844: ten type cards, no old form; adding
   "Mug" (priced as Cup) showed the save notice, an eleventh card with Products 1 · Variants 6 · Missing 0, the
   row survived a reload (`product-mug`, Draft, One size, 6 price rows), `/admin/pricing` offered "Mug · Cup",
-  and the phone width had no sideways scroll (390/390).
+  and the phone width had no sideways scroll (390/390). The two-line pass: chips MH Fashion 10 / Nyein 0, Nyein's
+  empty state, "Adding to Nyein" in the drawer, a Nyein "Silk Scarf" added and counted (Nyein 1), MH Fashion's
+  ten cards intact after switching back, both lines and the Nyein product row present after a reload, and no
+  sideways scroll at 390.
 
 ### 2026-12-08 — Posts publishes Guide posts only
 - Owner decision (Burmese request): the Posts section must publish **Guide posts only**. The Guide / Product /
