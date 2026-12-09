@@ -1202,34 +1202,38 @@ closed. This part is built **step by step**, each step reviewed before the next.
   screen still saves through `saveVariantChanges`. Markers: `data-options-product` (the list),
   `data-options-product-item="<id>"` (a row), `data-options-summary`.
 
-**Step 3 — one table per size.  Next.**
+**Step 3 — one table per size, with rows you add, delete and switch off.  Done 2026-12-08.**
 
-- For a T-shirt (sizes S, M, L, XL, 2XL) the screen renders **five tables**, each titled `<size> size`
-  (`data-price-size-table="S"`), in the product's own size order. A size with no rows says so.
-- Inside a table: one row per combination of that size's other attributes, the same Ks / USD / stock inputs
-  as today, and a **Save** that writes only that size (still version-checked).
-- The summary becomes per size (`S 5/5 priced · L 3/5`), and the card header keeps the total.
-- Acceptance: a T-shirt shows one table per size in product order; a cup (one size) shows one table; typing
-  in the S table never touches the L rows; a stale version in one table reports `conflicts` without
-  discarding the other tables' drafts.
-
-**Step 4 — the open / closed switch.**
-
-- Each size table header carries a switch (`data-price-size-toggle="<size>"`), and each row carries its own
-  (`data-price-row-toggle`). Off means **not sold**: the storefront drops the variant, the price screen greys
-  it, and the summary counts it as closed rather than missing.
-- Both write the row's own `availability` (`Available` / `Disabled`) — the field the shop already reads —
-  so the switch and the product page cannot disagree. A size switched off sets every row of that size and is
-  remembered on the table (`sizeEnabled` per product), so reopening restores the rows that were open.
-- Acceptance: switching a size off hides all its variants on `/products/<slug>` and in the variant price
-  function; switching a single row off hides only that one; both survive a reload; the price history records
-  the change.
-
-**Step 5 — verification and documents.**
-
-- Suite, `tsc`, eslint, `next build`, and a Chromium pass at 1440x900 and 390x844 (tables scroll inside their
-  card; the switches are reachable on a phone). Then `AGENTS.md`, `Doc/DOCUMENTATION.md` and this section are
-  updated with the measured result.
+- A T-shirt renders **one table per size** in the product's own size order (`data-price-size-table="S"`,
+  "M", "L", "XL", "2XL"), titled `S size`, `M size`, … A one-size product gets a single table, and a size
+  with no row says so instead of showing an empty grid.
+- The columns are the owner's list, in his order: **Print Method (DTF), Fabric Type, Knit Structure,
+  MH Cuttings, GSM, Color**, then **Price (Ks), Price (USD), Stock**, the **Open** switch and Delete. The
+  order comes from the product's spec preset, not from the attribute chain's order.
+- **Add row** (`data-price-size-add`) opens a picker with one select per column and writes a stored row
+  that starts unpriced (`Missing price` sits in the empty Ks cell). **Delete** (`data-price-row-delete`,
+  two-step confirm) removes that row from the store. The **size switch** (`data-price-size-toggle`) closes
+  or opens every row of the table, and each row has its own switch (`data-price-row-toggle`). Every switch
+  is recorded in `priceHistory`.
+- Rows are **stored** rows, not the cartesian product: a deleted combination does not come back, and a
+  closed one is still there to reopen. `lib/price-size-tables.ts` owns this (`sizeTables`,
+  `sizeTableRows`, `sizeTableColumns`, `nextSizeRowOptions`, `addSizeRow`, `deleteSizeRow`,
+  `setSizeRowsAvailability`, `saveSizeRowPrices`).
+- `saveSizeRowPrices` matches a row on the table's own columns **plus** the size. `saveVariantChanges`
+  keys on the product's size-only pricing keys, so two spec rows of one size collided there and the first
+  row was rewritten into the second (verified in the browser, then fixed).
+- The shop follows the tables: `availableOptionValues` / `filterOptionGroups` in `lib/variant-price.ts` keep
+  an option value only while a sellable variant carries it, so closing or deleting a row removes that
+  size, colour, fabric, knit, cutting or GSM from the product page's boxes. A product with nothing sellable
+  keeps every value, so an unpriced catalogue still shows its boxes.
+- The T-shirt's spec preset (`SPEC_PRESETS.tshirt`) now names the six spec attributes, so the tables know
+  their columns; the seed still starts a product priced by size, because a full cartesian would be
+  hundreds of unpriced rows before the owner types one. The seeded row shows `Any` in the spec columns and
+  is the size's base price.
+- Acceptance (checked in Chromium at 1440 and 390): five tables in size order, Add row → the row appears
+  unpriced, typing Ks/USD and Save writes only that row, the size switch disables all its rows, Delete
+  removes one row, and the page has no sideways scroll at 390 px. `tests/price-size-tables.test.cjs` covers
+  the helpers and the screen wiring.
 
 ## 11. Growth & Notifications
 
@@ -2342,6 +2346,14 @@ This section records the current repository state and overrides earlier draft bu
 - Phone bottom navigation owns Home, Popular, Create, Cart and Account. Do not duplicate those destinations in the phone side drawer. The drawer uses EN/MM and copyright text instead of a duplicate Account shortcut.
 - Desktop Header retains the floating pill, navigation, search, notification, wishlist, $/Ks toggle, theme toggle, Create icon, cart count/box and account icon. Phone header does not show EN/MM; the language switcher belongs in the side drawer.
 - English/Myanmar translation is implemented through the locale provider and localStorage persistence. Visible language control is EN/MM, not EN/မြန်မာ.
+- **A product card always shows a garment (owner, 2026-12-08).** The card's 3D snapshot is an overlay on
+  top of `ProductArtwork`, which is the base layer, so a fresh browser, a machine without WebGL and the
+  moment before the first frame all still show a picture instead of an empty grey box. A capture is kept
+  only when the garment covers at least 8 % of the frame and 30 % of its width (`garmentCoverage`): a frame
+  taken before the model was framed is a bare backdrop with a speck, and caching that leaves the card empty
+  for good. The snapshot cache key is `mh-fashion-card-3d-v2`, so a bad picture stored by an older build is
+  dropped, and the service worker `VERSION` moved to `mh-fashion-v4` so a client holding the old bundle
+  fetches the new one.
 - Product image areas and complete product card boxes are 1:1 square on phone and desktop. Product cards remain marketplace-style grids: two columns on phone, three on tablet, and wider grids on desktop. Compact mobile typography/padding is intentional.
 - Home and other page Hero banners use compact mobile heights (Home approximately 155px; catalog/Guide heroes use the aligned compact mobile rules) while desktop banners remain larger.
 

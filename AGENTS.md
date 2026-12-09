@@ -1112,6 +1112,37 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `tests/asset-routes.test.cjs` covers the report, the "no snapshot" and "no bucket" wording, and the
   304/changed-etag pair.
 
+## Options & Prices: one table per size (`apps/web/src/lib/price-size-tables.ts`)
+- `/admin/pricing` renders a table per size for the chosen product (`data-price-size-table="S"`), titled
+  `S size` … via `sizeTableTitle`. The columns follow the product's **spec preset** order — Print Method,
+  Fabric Type, Knit Structure, MH Cuttings, GSM, Color — not the attribute chain's order.
+- A table row is a **stored** price row, not an entry in the cartesian product: `addSizeRow` writes one,
+  `deleteSizeRow` removes it, `setSizeRowsAvailability` opens/closes it (or every row of a size), and a
+  deleted combination never comes back. Markers: `data-price-size-add`, `data-price-add-confirm`,
+  `data-price-add-panel`, `data-price-size-toggle`, `data-price-row-toggle`, `data-price-row-delete`.
+- **Save through `saveSizeRowPrices`.** `saveVariantChanges` keys rows on the product's pricing attributes,
+  which for a seeded T-shirt are the size alone, so two spec rows of one size share a key there and the
+  first save rewrites the base row into the spec row. The screen saves per row, matched on the table's own
+  columns plus the size, and recomputes the product's cheapest open price.
+- `SPEC_PRESETS.tshirt` names the six spec attributes (so the tables know their columns) while the **seed**
+  still starts a T-shirt priced by size — `pricingAttributes` in the seed forces `["size"]` for the tshirt
+  preset. A seeded row shows `Any` in the spec columns: it is the size's base price. A full cartesian seed
+  would be hundreds of unpriced rows, and `productTypeStats` would count them.
+- The shop follows the tables: `availableOptionValues` / `filterOptionGroups` (`lib/variant-price.ts`) keep
+  an option value only while a sellable variant carries it; `ProductDetailClient` filters its boxes with
+  them. Nothing sellable means no filtering, so an unpriced catalogue still shows its options.
+
+## A product card always shows a garment (`components/ProductCard3D.tsx`)
+- `ProductArtwork` is the card's **base layer** and the 3D snapshot is an `<img>` overlay (`absolute inset-0
+  object-contain`) with `onError` dropping it. Never go back to a branch that paints a blank backdrop while
+  the first frame renders: a browser without WebGL, or the moment before the snapshot, then shows an empty
+  grey box — the owner's live shop looked like that.
+- `garmentCoverage` refuses a capture that covers under 8 % of the frame or under 30 % of its width. A frame
+  taken before the model was framed is a backdrop with a speck, and caching it made the card empty for good.
+- The snapshot cache key is `mh-fashion-card-3d-v2`, and stored entries shorter than 3 KB are dropped. If a
+  card picture is ever wrong again, bump the key (and the service worker `VERSION`) rather than asking the
+  owner to clear storage.
+
 ## Admin forms and the hydration snapshot (`apps/web/src/lib/admin-demo-store.ts`)
 - `useAdminDemoData` is `useSyncExternalStore(subscribe, readAdminDemoData, readSeedSnapshot)`, so the
   first client render (hydration) sees `createAdminDemoData()`, not this browser's saved data. A

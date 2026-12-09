@@ -53,7 +53,7 @@ test("a navigation falls back to the offline page, not a browser error", () => {
   assert.match(workerSource, /request\.mode === "navigate"/);
   assert.match(workerSource, /caches\.match\(OFFLINE_URL\)/, "the fallback is the offline page");
   assert.match(workerSource, /const OFFLINE_URL = "\/offline"/);
-  assert.match(workerSource, /const VERSION = "mh-fashion-v3"/, "a new version is a new cache name");
+  assert.match(workerSource, /const VERSION = "mh-fashion-v4"/, "a new version is a new cache name");
   assert.match(workerSource, /names\.filter\(\(name\) => !name\.startsWith\(VERSION\)\)/, "old caches are thrown away on activate");
   assert.match(workerSource, /self\.skipWaiting\(\)/, "the new worker takes over without a second visit");
   assert.match(workerSource, /self\.clients\.claim\(\)/);

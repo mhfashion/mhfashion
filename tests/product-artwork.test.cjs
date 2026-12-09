@@ -82,11 +82,12 @@ test("the card shows the artwork when the catalogue has no photo", () => {
   const three = read("apps/web/src/components/ProductCard3D.tsx");
   assert.match(three, /<ProductArtwork product=\{product\} \/>/);
   assert.match(three, /data-product-card-3d=\{image \? "snapshot" : phase === "failed" \? "artwork" : phase === "rendering" \? "rendering" : "loading"\}/);
-  // The flat artwork is the fallback, never the first paint: nothing that later turns into a
-  // different picture is shown while the first frame renders.
+  // The flat artwork is the base layer of every card, so the box shows a garment from the first paint
+  // even where WebGL is unavailable or the 3D frame is still on its way. The snapshot sits on top.
   const branches = three.slice(three.indexOf("data-product-card-3d"), three.indexOf("{phase === \"rendering\" ? ("));
-  assert.ok(branches.indexOf('phase === "failed" ? (') < branches.indexOf("<ProductArtwork"), "the artwork is no longer the fallback branch");
-  assert.match(branches, /style=\{\{ background: CARD_BACKDROP \}\}/);
+  assert.ok(branches.includes("<ProductArtwork"), "the card no longer paints the drawing");
+  assert.match(branches, /absolute inset-0 h-full w-full object-contain/, "the snapshot is an overlay, not a replacement");
+  assert.match(branches, /onError=\{/, "a picture that fails to load falls back to the drawing");
 
   const component = read("apps/web/src/components/ProductArtwork.tsx");
   // A role=img with a name keeps the card link named for a screen reader.
@@ -108,7 +109,10 @@ test("the card renders the 3D garment once, then keeps the picture as a PNG", ()
   // three.js is fetched only when a card is about to render, never in the home page's first bundle.
   assert.match(three, /dynamic\(\s*\n?\s*\(\) => import\("@\/components\/EditorMockupPreview"\)\.then\(\(module\) => module\.Product3DMockup\),\s*\n?\s*\{ ssr: false \},/);
   assert.match(three, /<Product3DMockup\s*\n\s*capture/, "the snapshot needs a readable drawing buffer");
-  assert.match(three, /canvas\.toDataURL\("image\/png"\)/);
+  // A frame taken before the model was framed is a bare backdrop with a speck in it. Caching that is
+  // how a card goes empty forever (the owner's live shop showed exactly that), so it is refused.
+  assert.match(three, /function garmentCoverage\(/, "the capture has no coverage check");
+  assert.match(three, /coverage\.share < 0\.08 \|\| coverage\.widthShare < 0\.3/, "a blank frame would still be cached");
   // A grid of forty cards cannot hold forty WebGL contexts: two render at a time and the rest wait.
   assert.match(three, /const MAX_CONCURRENT = 2;/);
   assert.match(three, /new IntersectionObserver/, "every card would render on load");
@@ -117,7 +121,7 @@ test("the card renders the 3D garment once, then keeps the picture as a PNG", ()
   assert.match(three, /const key = `\$\{product\.id\}\|\$\{product\.designSvgUrl \?\? ""\}`/);
   assert.match(three, /const SNAPSHOT_LIMIT = 60;/);
   // The picture survives a reload, so a returning visitor sees the 3D on the first paint.
-  assert.match(three, /const STORAGE_KEY = "mh-fashion-card-3d-v1";/);
+  assert.match(three, /const STORAGE_KEY = "mh-fashion-card-3d-v2";/, "the key moved, so a blank cached picture is dropped");
   assert.match(three, /persistCard\(key, url\)/);
   assert.match(three, /const cached = snapshots\.get\(key\) \?\? storedList\(\)\.find\(\(item\) => item\.key === key\)\?\.image/);
   assert.match(three, /small\.toDataURL\("image\/jpeg", 0\.86\)/);

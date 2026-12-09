@@ -3769,3 +3769,62 @@ read them).
 Verified in Chromium on the production build: the Cap row shows Size + Cap Style, the table lists Six
 panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
 `priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.
+
+## Price per size, and a product card that is never empty (owner request 2026-12-08, step 3)
+
+**One table per size.** `/admin/pricing` (Options & Prices) now renders a table per size under the chosen
+product: `S size`, `M size`, `L size`, `XL size`, `2XL size` for a T-shirt, one table for a one-size product.
+The columns are the owner's list in his order — Print Method (DTF), Fabric Type, Knit Structure, MH Cuttings,
+GSM, Color — then Price (Ks), Price (USD), Stock, the Open switch and Delete. The order comes from the
+product's spec preset (`specPresetKeysForProduct`), not from the attribute chain's order.
+
+`lib/price-size-tables.ts` owns the model. A row is a **stored** price row, not an entry in the cartesian
+product, so what the table shows is what the shop sells:
+
+- `sizeTables(data, product)` / `sizeTableRows` / `sizeTableColumns` read them.
+- `nextSizeRowOptions` walks the columns for the first combination the table does not hold, and
+  `addSizeRow` stores it unpriced (`priceKs: 0`, `priceUsd: null`) with a history entry. **Add row** opens a
+  picker with one select per column before it writes.
+- `deleteSizeRow` removes the row, so a deleted combination does not reappear.
+- `setSizeRowsAvailability` opens or closes rows — one row, or every row of a size through the table
+  switch — and records each switch in `priceHistory`.
+- `saveSizeRowPrices` writes one row, matched on the table's own columns plus the size.
+
+That last detail matters: `saveVariantChanges` keys rows on the product's pricing attributes, which for a
+T-shirt are the size alone. Two spec rows of one size therefore share a key there, and the first save
+rewrote the size's base row into the spec row (seen in the browser: two S rows, the base one carrying the new
+colour). The table screen saves through `saveSizeRowPrices`, which knows the row it was typed into.
+
+**The shop follows.** `availableOptionValues` and `filterOptionGroups` in `lib/variant-price.ts` keep an
+option value only while at least one sellable variant carries it. `ProductDetailClient` filters its boxes
+with them, so closing the S table, or deleting one colour row, removes that size or colour from the product
+page. A product with nothing sellable keeps every value, so an unpriced catalogue still shows its options.
+
+`SPEC_PRESETS.tshirt` now names the six spec attributes so the tables know their columns; the seed still
+starts a product priced by size (a full cartesian would be hundreds of unpriced rows before the owner types
+one), and a seeded row shows `Any` in the spec columns, meaning it is the size's base price.
+
+Verified in Chromium against a production build at 1440x900 and 390x844: five tables in size order, the S
+table closed and reopened (both rows `Disabled`, then `Available`), a White row added with the picker,
+priced at Ks 27,500 / $13.10 and saved (only that row changed), then deleted (one row left). No sideways
+scroll at 390 px. `tests/price-size-tables.test.cjs` pins the helpers and the screen wiring.
+
+**A product card always shows a garment.** The owner's screenshot of the live shop showed the product
+boxes as bare grey rectangles. `ProductCard3D` used to paint a blank backdrop until its 3D snapshot
+arrived, and it cached whatever it captured — including a frame taken before the model was framed, which is
+a backdrop with a small speck. That cached frame then survived every reload.
+
+Three changes:
+
+1. `ProductArtwork` is now the card's **base layer**; the 3D snapshot is an `<img>` overlay that appears on
+   top when it is ready, and an `onError` drops it. A fresh browser, a machine without WebGL and the moment
+   before the first frame all show a drawn garment.
+2. `garmentCoverage` measures the captured frame: it is kept only when the garment covers at least 8 % of the
+   frame and 30 % of its width. A blank or un-framed capture is refused instead of cached.
+3. The snapshot cache key moved to `mh-fashion-card-3d-v2`, so a bad picture stored by an older build is
+   ignored, and the service worker `VERSION` moved to `mh-fashion-v4` so a client holding the old bundle
+   fetches the new one on its next visit.
+
+Verified locally on `/wishlist` (which renders real cards without a catalogue): two cards showed the 3D tee
+with the design names once the snapshot landed, and with the GLB blocked they showed the drawn tee with the
+same names. Suite: 1,242 tests, 1,241 pass, 0 fail, 1 skipped.

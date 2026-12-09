@@ -20,7 +20,7 @@ const MAX_CONCURRENT = 2;
 const RENDER_WIDTH = 680;
 const RENDER_HEIGHT = 400;
 // What the card keeps between visits: a downscaled copy is ~15 KB, so forty of them fit in storage.
-const STORAGE_KEY = "mh-fashion-card-3d-v1";
+const STORAGE_KEY = "mh-fashion-card-3d-v2";
 const STORAGE_LIMIT = 40;
 const STORE_WIDTH = 560;
 const CARD_BACKDROP = "#f7f8fa";
@@ -40,7 +40,8 @@ function readStoredCards(): StoredCard[] {
     if (!Array.isArray(parsed.items)) return [];
     return parsed.items.filter((item): item is StoredCard => {
       const entry = item as StoredCard | null;
-      return typeof entry?.key === "string" && typeof entry?.image === "string" && entry.image.startsWith("data:image/");
+      return typeof entry?.key === "string" && typeof entry?.image === "string"
+        && entry.image.startsWith("data:image/") && entry.image.length > 3000;
     });
   } catch {
     return [];
@@ -106,6 +107,33 @@ function remember(key: string, url: string) {
   }
 }
 
+/**
+ * How much of the frame the garment covers, and how wide it is: a snapshot taken before the model was
+ * framed comes out as a bare backdrop with a speck in the middle, and caching that would leave the card
+ * empty forever (which is exactly what the owner saw on the live shop).
+ */
+function garmentCoverage(context: CanvasRenderingContext2D, width: number, height: number) {
+  try {
+    const { data } = context.getImageData(0, 0, width, height);
+    let painted = 0;
+    let minX = width;
+    let maxX = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const offset = (y * width + x) * 4;
+        const distance = Math.abs(data[offset] - 0xf7) + Math.abs(data[offset + 1] - 0xf8) + Math.abs(data[offset + 2] - 0xfa);
+        if (distance <= 18) continue;
+        painted += 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+    }
+    return { share: painted / (width * height), widthShare: maxX >= minX ? (maxX - minX + 1) / width : 0 };
+  } catch {
+    return { share: 0, widthShare: 0 };
+  }
+}
+
 /** The rendered frame at card size: the picture is shown at ~266 px, so 560 is already retina. */
 function cardImage(canvas: HTMLCanvasElement): string {
   try {
@@ -113,8 +141,11 @@ function cardImage(canvas: HTMLCanvasElement): string {
     small.width = STORE_WIDTH;
     small.height = Math.max(1, Math.round((canvas.height / canvas.width) * STORE_WIDTH));
     const context = small.getContext("2d");
-    if (!context) return canvas.toDataURL("image/png");
+    if (!context) return "";
     context.drawImage(canvas, 0, 0, small.width, small.height);
+    const coverage = garmentCoverage(context, small.width, small.height);
+    // A real card shot is a tee across most of the frame; anything smaller is an early frame, not a picture.
+    if (coverage.share < 0.08 || coverage.widthShare < 0.3) return "";
     return small.toDataURL("image/jpeg", 0.86);
   } catch {
     return "";
@@ -238,17 +269,25 @@ export default function ProductCard3D({ product }: { product: Product }) {
       data-product-card-3d={image ? "snapshot" : phase === "failed" ? "artwork" : phase === "rendering" ? "rendering" : "loading"}
       className="relative block h-full w-full"
     >
+      {/* The drawing is always the base layer, so the box shows a garment from the first paint even
+          where WebGL is unavailable or the 3D frame is still on its way. */}
+      <span className="absolute inset-0" aria-hidden={image ? true : undefined}>
+        <ProductArtwork product={product} />
+      </span>
       {image ? (
         // The render is landscape and the card box is too, so the garment is fitted rather than cropped.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt={product.name} className="h-full w-full object-contain" style={{ background: CARD_BACKDROP }} />
-      ) : phase === "failed" ? (
-        <ProductArtwork product={product} />
-      ) : (
-        // While the first frame is on its way the box keeps the render's own backdrop, so nothing is
-        // painted that later turns into a different picture.
-        <span className="block h-full w-full" style={{ background: CARD_BACKDROP }} aria-hidden="true" />
-      )}
+        <img
+          src={image}
+          alt={product.name}
+          onError={() => {
+            failed.add(key);
+            setImage(null);
+          }}
+          className="absolute inset-0 h-full w-full object-contain"
+          style={{ background: CARD_BACKDROP }}
+        />
+      ) : null}
       {phase === "rendering" ? (
         <span
           className="pointer-events-none absolute left-0 top-0 opacity-0"
