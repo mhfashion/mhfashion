@@ -1571,7 +1571,9 @@ export const CATEGORY_POST_ATTRIBUTES: AdminTshirtPostAttribute[] = [
 export type AdminSpecPresetKey = "tshirt" | "kids" | "football" | "phone" | "cap" | "bag" | "cup";
 
 export const SPEC_PRESETS: Record<AdminSpecPresetKey, { label: string; keys: AdminTshirtPostAttributeKey[] }> = {
-  tshirt: { label: "T-shirt", keys: ["size"] },
+  // The T-shirt spec the size tables show (owner, 2026-12-08): print method, fabric, knit, cuttings, GSM,
+  // colour. The seed still starts a product priced by size; rows are added per spec in Options & Prices.
+  tshirt: { label: "T-shirt", keys: ["print", "material", "knit", "cutting", "gsm", "color", "size"] },
   kids: { label: "Kids T-shirt", keys: ["kidsSet", "kidsSizeBand", "size"] },
   football: { label: "Football kit", keys: ["kitType", "jerseyPrint", "size"] },
   phone: { label: "Phone cover", keys: ["phoneBrand", "caseType", "size"] },
@@ -2518,7 +2520,8 @@ export function createAdminDemoData(now = Date.now()): AdminDemoData {
   // football kit are usable the moment the demo opens instead of every spec being ticked by hand.
   const pricingAttributes = Object.fromEntries(products.map((product) => [
     product.id,
-    specPresetKeysForProduct(product).filter((key) => key === "size" || chain.some((attribute) => attribute.key === key)),
+    (specPresetForProduct(product) === "tshirt" ? ["size"] : specPresetKeysForProduct(product))
+      .filter((key) => key === "size" || chain.some((attribute) => attribute.key === key)),
   ]));
 
   const stock: Record<string, Record<string, number>> = {};

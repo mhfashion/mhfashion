@@ -148,8 +148,8 @@ test("the CSV carries the specification columns and the price", () => {
 
 test("the one screen reads the shared variant model and saves through it", () => {
   const screen = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
-  assert.match(screen, /variantRows\(data, product\)/, "the rows come from the shared model");
-  assert.match(screen, /saveVariantChanges\(current, product\.id/, "saves go through the version-checked writer");
+  assert.match(screen, /sizeTables\(data, product\)/, "the rows are the stored rows of each size table");
+  assert.match(screen, /saveSizeRowPrices\(next, product, patch\.row/, "a save writes the row it was typed into, by its own spec");
   assert.match(screen, /data-options-ks=/, "the MMK price is typed per combination");
   assert.match(screen, /data-options-usd=/, "the USD price sits beside it, never derived");
   assert.match(screen, /data-options-stock=/, "stock is typed per combination");

@@ -265,8 +265,9 @@ test("the phone layout keeps every control reachable", () => {
   const source = readFileSync(path.join(__dirname, "..", "apps/web/src/components/admin/AdminOptionsPricing.tsx"), "utf8");
   assert.match(source, /flex flex-wrap items-center gap-2/, "an option row wraps instead of overflowing");
   assert.match(source, /overflow-x-auto/, "the price table scrolls sideways rather than off the page");
-  assert.match(source, /min-w-\[640px\]/, "the table keeps readable columns while it scrolls");
+  assert.match(source, /min-w-\[720px\]/, "the table keeps readable columns while it scrolls");
   assert.match(source, /\[color-scheme:light\]/, "the native checkbox stays light in the admin theme");
-  assert.match(source, /aria-label=\{`\$\{row\.size\} price in Ks`\}/, "every price input is named");
-  assert.match(source, /data-options-save/, "one save button for the whole table");
+  assert.match(source, /aria-label=\{`\$\{row\.size\} \$\{row\.options\.color \?\? ""\} price in Ks`/, "every price input is named");
+  assert.match(source, /data-options-save/, "one save button for the whole screen");
+  assert.match(source, /data-price-size-table/, "the prices sit in one table per size (owner, 2026-12-08)");
 });

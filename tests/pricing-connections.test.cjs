@@ -208,7 +208,7 @@ test("one price screen: the old route forwards and the shop reads its rows", () 
   const posts = read("apps/web/src/components/admin/AdminPosts.tsx");
   assert.doesNotMatch(posts, /syncPostPricing|data-post-product/, "the guide editor does not price anything");
   const pricing = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
-  assert.match(pricing, /saveVariantChanges/, "the one screen writes the rows the shop reads");
+  assert.match(pricing, /saveSizeRowPrices/, "the one screen writes the rows the shop reads, matched on the table's own columns");
 
   const catalog = read("apps/web/src/lib/products.ts");
   assert.match(catalog, /product_variant_prices/, "the shop reads the Price Table's rows");
@@ -236,7 +236,11 @@ test("every kind of product has a spec preset the chain can price", () => {
   assert.deepEqual(admin.specPresetKeysForProduct({ name: "Tote Bag", category: "Accessory" }), ["bagType", "bagSize", "size"]);
   assert.deepEqual(admin.specPresetKeysForProduct({ name: "Ceramic Cup", category: "Cup" }), ["cupType", "capacity", "size"]);
   assert.deepEqual(admin.specPresetKeysForProduct({ name: "Cap", category: "Cap" }), ["capStyle", "size"]);
-  assert.deepEqual(admin.specPresetKeysForProduct({ name: "Classic T-shirt", category: "T-Shirt" }), ["size"]);
+  assert.deepEqual(
+    admin.specPresetKeysForProduct({ name: "Classic T-shirt", category: "T-Shirt" }),
+    ["print", "material", "knit", "cutting", "gsm", "color", "size"],
+    "a T-shirt names the spec its size tables show (owner, 2026-12-08)",
+  );
 });
 
 test("the seed prices every category's own specification, on its own sizes", () => {
@@ -266,7 +270,7 @@ test("the one screen offers the category preset and groups the chain by pack", (
   const screen = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
   assert.match(screen, /pricingAttributes\(data\)/, "the option rows come from the chain");
   assert.match(screen, /setProductAttributes\(current, product\.id/, "ticking an option writes the product's attribute keys");
-  assert.match(screen, /productPricingAttributes\(data, product\)/, "the table columns follow the product's own specification");
+  assert.match(screen, /sizeTableColumns\(data, product\)/, "the table columns follow the product's own specification");
 
   const products = read("apps/web/src/components/admin/AdminProducts.tsx");
   assert.match(products, /data-product-type-category/, "a type picks what it is priced as");

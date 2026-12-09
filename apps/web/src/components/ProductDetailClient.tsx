@@ -9,7 +9,9 @@ import ProductMockupPreview from "@/components/ProductMockupPreview";
 import ProductSizeChart from "@/components/ProductSizeChart";
 import { useCart } from "@/lib/cart-context";
 import { useCurrency } from "@/lib/currency-context";
-import { findVariant, variantIsSellable, variantNotice } from "@/lib/variant-price";
+import {
+  availableOptionValues, filterOptionGroups, findVariant, variantIsSellable, variantNotice,
+} from "@/lib/variant-price";
 import { readDesignDraft, resolveDesignOverlay, type DesignOverlay } from "@/lib/design-draft";
 import { isDesignEditable } from "@/lib/product-editing";
 import {
@@ -87,9 +89,13 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
   const { t } = useI18n();
   const designEditable = isDesignEditable(product);
   // Every box on the page comes from the post's attributes: a colour the admin did not tick is not offered.
+  // A value whose only rows are closed or deleted in Options & Prices is not offered either.
   const optionGroups = useMemo(
-    () => resolveProductOptionGroups(catalogueGroups, { readyMade: !designEditable }),
-    [catalogueGroups, designEditable],
+    () => filterOptionGroups(
+      resolveProductOptionGroups(catalogueGroups, { readyMade: !designEditable }),
+      availableOptionValues(product.variants),
+    ),
+    [catalogueGroups, designEditable, product.variants],
   );
   const [selection, setSelection] = useState<Record<string, string>>(() => {
     const initial = defaultOptionSelection(optionGroups);

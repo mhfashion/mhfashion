@@ -139,9 +139,8 @@ test("the one screen edits the chain as data and refuses to break priced rows", 
     "data-option-add",
     "applyChainPatch",
     "setProductAttributes",
-    "productPricingAttributes",
-    "variantRows",
-    "saveVariantChanges",
+    "sizeTables",
+    "saveSizeRowPrices",
   ]) {
     assert.ok(source.includes(marker), `the screen is missing ${marker}`);
   }

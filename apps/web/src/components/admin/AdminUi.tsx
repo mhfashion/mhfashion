@@ -23,9 +23,11 @@ export function AdminBadge({ tone = "slate", children }: { tone?: AdminTone; chi
   );
 }
 
-export function AdminCard({ className = "", children }: { className?: string; children: ReactNode }) {
+export function AdminCard({
+  className = "", children, ...rest
+}: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <article className={`min-w-0 rounded-2xl border border-[#e8ebef] bg-white shadow-[0_2px_10px_rgba(22,34,51,0.025)] ${className}`}>
+    <article {...rest} className={`min-w-0 rounded-2xl border border-[#e8ebef] bg-white shadow-[0_2px_10px_rgba(22,34,51,0.025)] ${className}`}>
       {children}
     </article>
   );

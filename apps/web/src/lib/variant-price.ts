@@ -40,3 +40,40 @@ export function variantNotice(variant: ProductVariantPrice | null): string | nul
   if (variant.priceKs === null || variant.priceUsd === null) return "This combination is not priced yet.";
   return null;
 }
+
+/**
+ * The option values the shop may still offer (owner, 2026-12-08): a value survives only while at least one
+ * sellable variant carries it, so closing or deleting a row in Options & Prices removes that size, colour,
+ * fabric, knit, cutting or GSM from the product page. A product with nothing sellable keeps every value —
+ * an unpriced catalogue must still show its boxes instead of an empty page.
+ */
+export function availableOptionValues(
+  variants: ProductVariantPrice[] | null | undefined,
+): Record<string, string[]> | null {
+  if (!variants?.length) return null;
+  const sellable = variants.filter((variant) => variantIsSellable(variant));
+  if (!sellable.length) return null;
+  const values: Record<string, string[]> = {};
+  for (const variant of sellable) {
+    for (const [key, value] of Object.entries(variant.options)) {
+      if (!value) continue;
+      const list = values[key] ?? (values[key] = []);
+      if (!list.includes(value)) list.push(value);
+    }
+  }
+  return values;
+}
+
+/** Keeps a value that is still offered, or the group itself when the filter would empty it. */
+export function filterOptionGroups(
+  groups: { key: string; label: string; options: string[] }[],
+  available: Record<string, string[]> | null,
+): { key: string; label: string; options: string[] }[] {
+  if (!available) return groups;
+  return groups.map((group) => {
+    const keep = available[group.key];
+    if (!keep) return group;
+    const options = group.options.filter((option) => keep.includes(option));
+    return options.length ? { ...group, options } : group;
+  });
+}
