@@ -1174,6 +1174,63 @@ under its type with Bag and Phone Cover apart, the name rules, the rows and pric
 apparel size run, delete taking its products but never an ordered one, rename following through, the work
 counters, and the stored-list repair.
 
+### 10.5 Options & Prices: a product list, then one table per size  *(owner, 2026-12-08)*
+
+**The owner's brief.** Products keeps no pricing at all. Options & Prices lists the **products**; under the
+chosen product sit **tables**, and for a T-shirt there is **one table per size** ("S size", "L size", …). The
+price is typed inside those tables, and every table carries a **switch** for whether it is open (on sale) or
+closed. This part is built **step by step**, each step reviewed before the next.
+
+**Step 1 — Products carries no pricing.  Done 2026-12-08.**
+
+- The type card lost "priced as …", the Priced / Needs price badge, the Products · Variants · Missing
+  counters and the **Prices** button. It shows the type name, how many products it holds, the product chips,
+  and Rename / Delete.
+- The drawer's engine-category field is now labelled **Item kind** (it used to say "Priced as"), and its
+  description says sizes and prices are set in Options & Prices.
+- Acceptance: no price word, price input or price count exists on `/admin/products`; the type board still
+  adds, renames and deletes. Pinned by `tests/admin-price-table.test.cjs` ("carries no pricing at all").
+
+**Step 2 — Options & Prices opens on the product list.  Done 2026-12-08.**
+
+- The single product `<select>` became a **list**: one row per product with its name, `line · type`, size
+  count and status, an **Open** marker on the chosen one, and a search box that matches a product name, a
+  category or a type name.
+- Everything below (what the product sells, the price table, the summary) is unchanged and still follows the
+  chosen product.
+- Acceptance: choosing a row switches the options and prices below it; the search narrows the list; the
+  screen still saves through `saveVariantChanges`. Markers: `data-options-product` (the list),
+  `data-options-product-item="<id>"` (a row), `data-options-summary`.
+
+**Step 3 — one table per size.  Next.**
+
+- For a T-shirt (sizes S, M, L, XL, 2XL) the screen renders **five tables**, each titled `<size> size`
+  (`data-price-size-table="S"`), in the product's own size order. A size with no rows says so.
+- Inside a table: one row per combination of that size's other attributes, the same Ks / USD / stock inputs
+  as today, and a **Save** that writes only that size (still version-checked).
+- The summary becomes per size (`S 5/5 priced · L 3/5`), and the card header keeps the total.
+- Acceptance: a T-shirt shows one table per size in product order; a cup (one size) shows one table; typing
+  in the S table never touches the L rows; a stale version in one table reports `conflicts` without
+  discarding the other tables' drafts.
+
+**Step 4 — the open / closed switch.**
+
+- Each size table header carries a switch (`data-price-size-toggle="<size>"`), and each row carries its own
+  (`data-price-row-toggle`). Off means **not sold**: the storefront drops the variant, the price screen greys
+  it, and the summary counts it as closed rather than missing.
+- Both write the row's own `availability` (`Available` / `Disabled`) — the field the shop already reads —
+  so the switch and the product page cannot disagree. A size switched off sets every row of that size and is
+  remembered on the table (`sizeEnabled` per product), so reopening restores the rows that were open.
+- Acceptance: switching a size off hides all its variants on `/products/<slug>` and in the variant price
+  function; switching a single row off hides only that one; both survive a reload; the price history records
+  the change.
+
+**Step 5 — verification and documents.**
+
+- Suite, `tsc`, eslint, `next build`, and a Chromium pass at 1440x900 and 390x844 (tables scroll inside their
+  card; the switches are reachable on a phone). Then `AGENTS.md`, `Doc/DOCUMENTATION.md` and this section are
+  updated with the measured result.
+
 ## 11. Growth & Notifications
 
 - SEO with structured data and clean URLs; verified-purchase reviews (no admin

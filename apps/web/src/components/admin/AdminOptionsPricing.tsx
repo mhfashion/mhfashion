@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Plus, Save, TriangleAlert } from "lucide-react";
+import { Check, Plus, Save, Search, TriangleAlert } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
-import { AdminBadge, AdminButton, AdminCard, AdminCardHeader, AdminEmpty, AdminSelect } from "@/components/admin/AdminUi";
+import { AdminBadge, AdminButton, AdminCard, AdminCardHeader, AdminEmpty } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
-import { SPEC_PRESETS, specPresetForProduct } from "@/lib/admin-demo-data";
+import { SPEC_PRESETS, brandOf, productTypeIdFor, specPresetForProduct, type AdminProduct } from "@/lib/admin-demo-data";
 import { applyChainPatch } from "@/lib/admin-attributes";
 import { formatPriceInput, parsePriceInput } from "@/lib/pricing-combinations";
 import {
@@ -37,8 +37,16 @@ export default function AdminOptionsPricing() {
   const [notice, setNotice] = useState("");
   const [issues, setIssues] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
+  const [productSearch, setProductSearch] = useState("");
 
   const product = products.find((entry) => entry.id === productId) ?? products[0];
+  const typeLabel = (entry: AdminProduct) => {
+    const types = data.productTypes ?? [];
+    const type = types.find((candidate) => candidate.id === productTypeIdFor(entry, types));
+    return type ? `${brandOf(type)} · ${type.name}` : entry.category;
+  };
+  const term = productSearch.trim().toLowerCase();
+  const productList = products.filter((entry) => !term || `${entry.name} ${entry.category} ${typeLabel(entry)}`.toLowerCase().includes(term));
   const chain = useMemo(() => pricingAttributes(data), [data]);
   const ticked = useMemo(() => (product ? productAttributeKeys(data, product) : []), [data, product]);
   const attributes = useMemo(
@@ -156,23 +164,50 @@ export default function AdminOptionsPricing() {
     >
       <div className="space-y-3" data-options-pricing>
         <AdminCard>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-[220px] flex-1">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#7b8794]">Product</span>
-              <AdminSelect
-                value={product?.id ?? ""}
-                data-options-product
-                onChange={(event) => { setProductId(event.target.value); setDraft({}); setNotice(""); setIssues([]); }}
-              >
-                {products.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} · {entry.category}</option>)}
-              </AdminSelect>
-            </label>
-            <p className="pb-1.5 text-[11px] text-[#5c6873]" data-options-summary>
-              {rows.length === 0
-                ? "No combinations yet."
-                : `${rows.length} combination${rows.length === 1 ? "" : "s"} · ${priced} priced${missing ? ` · ${missing} missing a price` : ""}`}
-            </p>
-          </div>
+          <AdminCardHeader
+            title="Products"
+            description="Pick the product whose options and prices you are setting. Its tables sit below."
+          />
+          <label className="mb-2 flex h-9 w-full max-w-[360px] items-center gap-2 rounded-full border border-[#e6e9ed] bg-[#f8f9fb] px-3 text-[#8c95a1] focus-within:border-[#a5d972] focus-within:bg-white">
+            <Search size={14} className="shrink-0" />
+            <input
+              value={productSearch}
+              onChange={(event) => setProductSearch(event.target.value)}
+              aria-label="Search products"
+              placeholder="Search a product or a type..."
+              className="min-w-0 flex-1 bg-transparent text-[11px] text-[#252c37] outline-none placeholder:text-[#9da5af]"
+            />
+          </label>
+          <ul data-options-product className="divide-y divide-[#eef0f3]">
+            {productList.map((entry) => {
+              const selected = entry.id === product?.id;
+              return (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    data-options-product-item={entry.id}
+                    aria-pressed={selected}
+                    onClick={() => { setProductId(entry.id); setDraft({}); setNotice(""); setIssues([]); }}
+                    className={`flex w-full items-center justify-between gap-3 px-1 py-2 text-left transition-colors ${selected ? "bg-[#f3faee]" : "hover:bg-[#fafbfc]"}`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[11px] font-bold text-[#202733]">{entry.name}</span>
+                      <span className="block text-[9px] text-[#7b8794]">{typeLabel(entry)} · {entry.sizes.length} size{entry.sizes.length === 1 ? "" : "s"} · {entry.status}</span>
+                    </span>
+                    {selected ? <AdminBadge tone="green">Open</AdminBadge> : <span className="text-[9px] text-[#a0a8b2]">Open</span>}
+                  </button>
+                </li>
+              );
+            })}
+            {productList.length === 0 ? (
+              <li><AdminEmpty title="No product matches" description="Try another word, or add the product in Products." /></li>
+            ) : null}
+          </ul>
+          <p className="mt-2 text-[11px] text-[#5c6873]" data-options-summary>
+            {rows.length === 0
+              ? "No combinations yet."
+              : `${rows.length} combination${rows.length === 1 ? "" : "s"} · ${priced} priced${missing ? ` · ${missing} missing a price` : ""}`}
+          </p>
         </AdminCard>
 
         {notice && <p role="status" data-options-notice className="rounded-lg border border-[#d9e9c8] bg-[#f7fbf3] px-3 py-2 text-[11px] font-semibold text-[#3d5a2a]">{notice}</p>}

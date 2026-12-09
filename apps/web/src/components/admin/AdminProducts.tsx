@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import {
-  AdminBadge, AdminButton, AdminCard, AdminDrawer, AdminEmpty, AdminField, AdminInput, AdminSelect,
+  AdminButton, AdminCard, AdminDrawer, AdminEmpty, AdminField, AdminInput, AdminSelect,
 } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
 import {
@@ -14,12 +13,15 @@ import {
 } from "@/lib/admin-demo-data";
 import {
   PRODUCT_TYPE_NAME_MAX, addProductType, emptyProductTypeDraft, productTypeDraftFrom, productTypeIssues,
-  productTypeSearchText, productTypeStats, removeProductType, renameProductType,
+  productTypeSearchText, removeProductType, renameProductType,
   type AdminProductTypeDraft,
 } from "@/lib/admin-product-types";
 import { matchesSearchQuery } from "@/lib/search-text";
 
-/** The work a type card shows: its products, and how many of their variants still need a price. */
+/**
+ * A type card carries no pricing at all (owner, 2026-12-08): no category caption, no prices, no counts of
+ * them. Prices live in Options & Prices; this screen only says what the type is and what sits under it.
+ */
 function TypeCard({
   type, data, onRename, onRemove, confirmId,
 }: {
@@ -29,33 +31,20 @@ function TypeCard({
   onRemove: (type: AdminProductType) => void;
   confirmId: string | null;
 }) {
-  const stats = productTypeStats(data, type);
   const products = data.products.filter((product) => productTypeIdFor(product, data.productTypes ?? []) === type.id);
   return (
-    <AdminCard className="flex flex-col p-3.5" >
+    <AdminCard className="flex flex-col p-3.5">
       <div className="flex items-start gap-2">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef1f5]"><Package size={16} className="text-[#5e6b77]" /></span>
         <span className="min-w-0 flex-1">
           <span data-product-type-name={type.id} className="block truncate text-[12px] font-bold text-[#303844]">{type.name}</span>
-          <span className="mt-0.5 block text-[8px] font-semibold uppercase tracking-wide text-[#8c95a1]">priced as {type.category}</span>
+          <span data-product-type-count={type.id} className="mt-0.5 block text-[8px] font-semibold text-[#8c95a1]">
+            {products.length} product{products.length === 1 ? "" : "s"}
+          </span>
         </span>
-        <AdminBadge tone={stats.missing ? "amber" : "green"}>{stats.missing ? "Needs price" : "Priced"}</AdminBadge>
       </div>
 
       {type.note ? <p className="mt-2 text-[9px] text-[#7b8492]">{type.note}</p> : null}
-
-      <dl className="mt-2.5 grid grid-cols-3 gap-1.5 text-center" data-product-type-stats={type.id}>
-        {[
-          ["Products", stats.products],
-          ["Variants", stats.variants],
-          ["Missing", stats.missing],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-lg bg-[#f7f9fb] px-1.5 py-1.5">
-            <dt className="text-[8px] font-semibold uppercase tracking-wide text-[#919aa6]">{label}</dt>
-            <dd className="text-[11px] font-black text-[#303844]">{value}</dd>
-          </div>
-        ))}
-      </dl>
 
       <div className="mt-2 flex flex-wrap gap-1">
         {products.length
@@ -66,9 +55,6 @@ function TypeCard({
       </div>
 
       <div className="mt-auto flex items-center gap-1.5 pt-3">
-        <Link href="/admin/pricing" data-product-type-prices={type.id} className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#4cae22] px-2.5 text-[10px] font-bold text-white hover:bg-[#429a1d]">
-          Prices <ArrowUpRight size={11} />
-        </Link>
         <AdminButton compact variant="secondary" onClick={() => onRename(type)} data-product-type-edit={type.id} aria-label={`Rename ${type.name}`}><Pencil size={12} /> Rename</AdminButton>
         <AdminButton compact variant="danger" onClick={() => onRemove(type)} data-product-type-remove={type.id} aria-label={confirmId === type.id ? `Confirm delete ${type.name}` : `Delete ${type.name}`}>
           <Trash2 size={12} /> {confirmId === type.id ? "Confirm" : "Delete"}
@@ -168,7 +154,7 @@ export default function AdminProducts() {
     <AdminShell
       active="products"
       title="Product types"
-      description="Two lines: MH Fashion and Nyein. A type (T-Shirt, Cup, Bag, Phone Cover) is priced in Options & Prices."
+      description="Two lines: MH Fashion and Nyein. A type says what the shop sells; its prices are set in Options & Prices."
       actions={<AdminButton onClick={startCreate} data-product-type-new><Plus size={14} /> New product type</AdminButton>}
       search={(
         <label className="flex h-10 w-full max-w-[420px] items-center gap-2.5 rounded-full border border-[#e6e9ed] bg-[#f8f9fb] px-3.5 text-[#8c95a1] focus-within:border-[#a5d972] focus-within:bg-white">
@@ -224,7 +210,7 @@ export default function AdminProducts() {
       <AdminDrawer
         open={Boolean(draft)}
         title={editing ? `Rename ${editing.name}` : "New product type"}
-        description="A name and what it is priced as. Sizes, options and prices are set in Options & Prices."
+        description="A name, what kind of item it is, and a note. Sizes and prices are set in Options & Prices."
         onClose={closeEditor}
         footer={(
           <div className="flex items-center justify-end gap-2">
@@ -253,11 +239,11 @@ export default function AdminProducts() {
                 onChange={(event) => patch({ name: event.target.value })}
               />
             </AdminField>
-            <AdminField label="Priced as" hint="The sizes, options and price seed the engine uses for this type.">
+            <AdminField label="Item kind" hint="The size run and print method follow this kind.">
               <AdminSelect
                 value={draft.category}
                 data-product-type-category
-                aria-label="Priced as"
+                aria-label="Item kind"
                 aria-invalid={Boolean(liveIssues.category)}
                 onChange={(event) => patch({ category: event.target.value as AdminProductCategory })}
               >

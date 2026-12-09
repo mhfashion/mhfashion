@@ -16,6 +16,25 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-08 — Products keeps no pricing; Options & Prices opens on the products
+- Owner request: "don't keep Priced as / Prices in Products; in Options & Prices there will be products, then
+  tables below — a T-shirt gets one table per size (S size table, L size table…), the price goes inside those
+  tables, and each table needs an open/closed switch. Go step by step for this part."
+- **Step 1 (done).** The type card lost its "priced as …" caption, the Priced / Needs price badge, the
+  Products · Variants · Missing counters and the Prices button; it now shows the type name, how many products
+  it holds, the product chips and Rename / Delete. The drawer's engine-category field is labelled **Item
+  kind**. No price word, input or count is left on `/admin/products`.
+- **Step 2 (done).** Options & Prices replaced its product `<select>` with a **list**: each row shows the
+  product name, `line · type`, size count and status with an Open marker, and a search box matches a name, a
+  category or a type. Choosing a row switches the options and price table below it.
+- Steps 3–5 (one table per size, the open/closed switch, the verification pass) are written out with their
+  acceptance criteria in `Plan/PLAN.md` §10.5 and are built one at a time.
+- Verified in Chromium against a production build: `/admin/products` shows ten type cards, "2 products" /
+  "1 product", no price words, and the drawer reads Name / Item kind / Note; `/admin/pricing` lists ten
+  products ("Cap · MH Fashion · Cap · 1 size · Active"), switches the panel when another row is chosen
+  (3 → 6 combinations), and has no product select. No sideways scroll at 390.
+- Suite: 1,230 tests, 1,229 pass, 1 skipped; TypeScript, ESLint and `next build` clean.
+
 ### 2026-12-08 — Products adds a type of thing, not a catalogue row
 - Owner request: in Products the shop adds **T-Shirt, Cup, Bag, Phone Cover**-style types only, and those do not
   keep the old form — the screen shows their work. The table and drawer with design name, artwork SVG, fabric,

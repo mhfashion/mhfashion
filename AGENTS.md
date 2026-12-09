@@ -161,10 +161,12 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - **Owner decision 2026-12-08: Products adds a type of thing, not a catalogue row.** The table and drawer with
   design name, artwork, fabric, GSM, tags, price and size chart are gone from this screen. The unit is a type —
   T-Shirt, Cup, Bag, Phone Cover — and the screen shows its work, not a form.
-- One card per type: name, "priced as <category>", Priced / Needs price, the Products · Variants · Missing
-  counters, the product names under it, and Prices (→ `/admin/pricing`) / Rename / Delete (two-step). Markers:
-  `data-product-type-name`, `-stats`, `-product`, `-prices`, `-edit`, `-remove`, `-new`, `-notice`, `-refusal`,
+- **The card carries no pricing (owner, 2026-12-08).** It shows the type name, how many products it holds
+  (`data-product-type-count`), the product chips and Rename / Delete. There is no "priced as" caption, no
+  Priced/Needs-price badge, no price counters and no Prices button — those live in Options & Prices only.
+  Markers: `data-product-type-name`, `-count`, `-product`, `-edit`, `-remove`, `-new`, `-notice`, `-refusal`,
   `-save`, `-issues`, `-name-input`, `-category`, `-note`.
+- The drawer's engine-category field is labelled **Item kind** (it said "Priced as" until 2026-12-08).
 - The drawer asks three things: **Name** (2–32 chars, unique, case-insensitive), **Priced as**
   (`POST_CATEGORIES`), optional **Note**. Do not add the old product fields back; sizes, options and prices
   belong to Options & Prices.
@@ -183,6 +185,18 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Tests: `tests/admin-product-types.test.cjs` (15, the two lines included); `tests/admin-price-table.test.cjs`,
   `tests/admin-takedown.test.cjs` and `tests/pricing-connections.test.cjs` pin the screen's contract.
 - Plan: `Plan/PLAN.md` §10.4.
+
+## Options & Prices opens on a product list (`AdminOptionsPricing.tsx`)
+- The single product `<select>` is gone (owner, 2026-12-08). The screen opens on a **list** of products:
+  name, `line · type`, size count, status, an Open marker on the chosen one, and a search box over name,
+  category and type. Markers: `data-options-product` (the list), `data-options-product-item="<id>"` (a row,
+  `aria-pressed`), `data-options-summary`.
+- The rest of the screen (what the product sells, the price table, Save through `saveVariantChanges`) still
+  follows the chosen product.
+- **Next steps are written in `Plan/PLAN.md` §10.5**: step 3 splits the one price table into one table per
+  size (`data-price-size-table`), step 4 adds the open/closed switch per table and per row
+  (`data-price-size-toggle`, `data-price-row-toggle`, writing `availability`), step 5 is the verification pass.
+  Do not build them piecemeal without reading that section first.
 
 ## Posts = Guide posts only (`/admin/posts`, `lib/admin-guide-posts.ts`)
 - **Owner decision 2026-12-08: Posts publishes Guide articles and nothing else.** The Guide / Product /

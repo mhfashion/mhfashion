@@ -187,11 +187,13 @@ test("a new size inherits the product price and a removed size loses its row", (
   assert.equal(removed.productPrices.some((row) => row.productId === tee.id), false, "deleting a product deletes its prices");
 });
 
-test("Products adds types and never types a price there", () => {
+test("Products adds types and carries no pricing at all", () => {
   const products = read("apps/web/src/components/admin/AdminProducts.tsx");
   assert.match(products, /data-product-type-new/, "the screen adds a product type");
-  assert.match(products, /productTypeStats\(data, type\)/, "a card reports the work behind the type");
-  assert.match(products, /data-product-type-prices=\{type\.id\}/, "and sends the owner to the price sheet");
+  assert.match(products, /data-product-type-count=\{type\.id\}/, "a card counts the products under the type");
+  assert.doesNotMatch(products, /priced as/i, "no 'priced as' line (owner, 2026-12-08)");
+  assert.doesNotMatch(products, /data-product-type-prices/, "no Prices button");
+  assert.doesNotMatch(products, /productTypeStats/, "no price counters on the card");
   assert.doesNotMatch(products, /type="number"[^>]*price/i, "the screen has no price input");
   assert.doesNotMatch(products, /Fabric|GSM|Artwork SVG/, "the old product form is gone");
 });
