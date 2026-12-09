@@ -85,12 +85,14 @@ test("the seed carries an empty takedown log and stored data is backfilled", () 
   assert.match(source, /designTakedowns: Array\.isArray\(parsed\.designTakedowns\) \? parsed\.designTakedowns : \[\]/);
 });
 
-test("there is no separate Designs module: the design ships with the product", () => {
+test("the Designs module lists the artwork; the design still ships with the product", () => {
+  // Owner, 2026-12-08: Designs is a sidebar module under Orders. It lists the library and records claims;
+  // the artwork itself is still posted with its product, so the Products screen keeps no design form.
   const root = path.join(__dirname, "..", "apps/web/src");
-  assert.equal(existsSync(path.join(root, "components/admin/AdminDesigns.tsx")), false, "the Designs screen is deleted");
-  assert.equal(existsSync(path.join(root, "app/admin/designs/page.tsx")), false, "the Designs route is deleted");
+  assert.equal(existsSync(path.join(root, "components/admin/AdminDesigns.tsx")), true, "the Designs screen exists");
+  assert.equal(existsSync(path.join(root, "app/admin/designs/page.tsx")), true, "the Designs route exists");
   const nav = readFileSync(path.join(root, "lib/admin-nav.ts"), "utf8");
-  assert.equal(nav.includes('"designs"'), false, "the sidebar has no Designs entry");
+  assert.equal(nav.includes('"designs"'), true, "the sidebar has a Designs entry");
   // The design lives in the product data (`designName`, `designSvgUrl`) and is posted with the product;
   // the Products screen now adds a type, so it carries no design form of its own.
   const products = readFileSync(path.join(root, "components/admin/AdminProducts.tsx"), "utf8");

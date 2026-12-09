@@ -17,8 +17,23 @@
       "title": "Admin Dashboard Preview"
     },
     {
+      "path": "/admin/brushes",
+      "title": "Admin Brush",
+      "description": "The brush shelf: the editor's built-in presets and the hosted brush textures."
+    },
+    {
       "path": "/admin/customers",
       "title": "Admin Customers"
+    },
+    {
+      "path": "/admin/designs",
+      "title": "Admin Designs",
+      "description": "The artwork library: publish, hide, and the takedown record (Plan \u00a78.1)."
+    },
+    {
+      "path": "/admin/fonts",
+      "title": "Admin Fonts",
+      "description": "The editor's font picker: hosted families from the bucket and the system shelf."
     },
     {
       "path": "/admin/inventory",
@@ -37,6 +52,11 @@
       "title": "Admin Orders"
     },
     {
+      "path": "/admin/patterns",
+      "title": "Admin Pattern",
+      "description": "The pattern shelf: the built-in tiles and the hosted pattern SVGs."
+    },
+    {
       "path": "/admin/posts",
       "title": "Admin Posts",
       "description": "Guide posts only: write, preview and publish the shop's guide articles."
@@ -49,7 +69,7 @@
     {
       "path": "/admin/products",
       "title": "Admin Product types",
-      "description": "Two lines — MH Fashion and Nyein — each holding its product types (T-Shirt, Cup, Bag, Phone Cover). Adding a type creates its one product row; sizes, options and prices are set in Options & Prices."
+      "description": "Two lines \u2014 MH Fashion and Nyein \u2014 each holding its product types (T-Shirt, Cup, Bag, Phone Cover). Adding a type creates its one product row; sizes, options and prices are set in Options & Prices."
     },
     {
       "path": "/admin/promotions",

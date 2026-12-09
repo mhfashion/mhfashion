@@ -34,11 +34,15 @@ export const ADMIN_DEMO_DATA_KEY = "mh-fashion-admin-demo-data-v1";
 export type AdminModuleId =
   | "dashboard"
   | "orders"
+  | "designs"
   | "products"
+  | "pricing"
   | "photos"
   | "posts"
   | "ads"
-  | "pricing"
+  | "fonts"
+  | "brushes"
+  | "patterns"
   | "settlements"
   | "loyalty"
   | "customers"
@@ -916,11 +920,15 @@ export type AdminDemoData = {
 export const ADMIN_MODULES: { id: AdminModuleId; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
   { id: "orders", label: "Orders" },
+  { id: "designs", label: "Designs" },
   { id: "products", label: "Products" },
+  { id: "pricing", label: "Options & Prices" },
   { id: "photos", label: "Photos" },
   { id: "posts", label: "Posts" },
   { id: "ads", label: "Ads" },
-  { id: "pricing", label: "Options & Prices" },
+  { id: "fonts", label: "Fonts" },
+  { id: "brushes", label: "Brush" },
+  { id: "patterns", label: "Pattern" },
   { id: "settlements", label: "Settlements" },
   { id: "loyalty", label: "Loyalty" },
   { id: "customers", label: "Customers" },

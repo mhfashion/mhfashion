@@ -3770,6 +3770,24 @@ Verified in Chromium on the production build: the Cap row shows Size + Cap Style
 panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
 `priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.
 
+## Four new admin sections: Designs, Fonts, Brush, Pattern (owner request 2026-12-08, step 6)
+
+The sidebar now reads Dashboard, Orders, **Designs**, Products, **Options & Prices**, Photos, Posts, Ads,
+**Fonts**, **Brush**, **Pattern**, Settlements, Loyalty, Customers, Inventory, Promotions, Reports, Messages,
+Settings — Designs under Orders and Options & Prices under Products, exactly as the owner asked.
+
+- **Designs** is the artwork library: 8 seeded designs with author, product, date, prints and status,
+  searchable and filterable. Hide/restore is one press; **Take down** asks for the claimant and the note,
+  hides the design and appends the claim to the takedown record. A takedown never changes an order — a paid
+  order is still printed and delivered (Plan §8.1).
+- **Fonts** lists the hosted families from the asset bucket (slug, shelf, licence, weights) and the eight
+  system fonts the editor always has. **Brush** lists the editor's seven presets (tip, size, spacing,
+  opacity, flow, blend) and the hosted textures. **Pattern** draws the nine built-in tiles from their real
+  paths and lists the hosted patterns.
+- The three library screens are views, not second definitions: they read the editor's own lists, so a preset
+  changed in `editor-layers.ts` or a pattern added to `MH_PATTERN_LIBRARY` appears with no other edit. The
+  bucket half reads `/api/assets/<kind>`; with no bucket bound the screen says so and still shows the shelf.
+
 ## A price row is added, edited and deleted in place (owner request 2026-12-08, step 5)
 
 Each size table now carries the seven things the owner asked for as live controls: Print Method, Fabric

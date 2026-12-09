@@ -760,12 +760,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `apps/web/src/app/page.tsx` mounts it.
   Info and Returns & Exchanges, matching the owner's list.
 
-## Brushes belong to the editor, not the dashboard
-- Owner instruction (2026-11-21): brushes are working tools that live behind the editor, so there is no
-  `/admin/brushes` module. `EDITOR_BRUSH_PRESETS` in `apps/web/src/lib/editor-layers.ts` plus the Brush box in
-  `EditorAdjustmentsPanel.tsx` (Tip, Size, Opacity, Softness, Feather, Spacing, Flow, Smoothing, jitter, Angle,
-  blend) are the whole brush shelf. `tests/brush-home.test.cjs` guards both facts.
-- Do not reintroduce brush management in the admin; a shop-wide brush needs the editor picker to read it first.
+## The brush shelf: one definition, an admin view (owner changed 2026-12-08)
+- `/admin/brushes` now exists as a sidebar section (owner, 2026-12-08, alongside Fonts and Pattern), but it is a
+  **view**: `AdminBrushes.tsx` renders `EDITOR_BRUSH_PRESETS` from `apps/web/src/lib/editor-layers.ts` and lists
+  the hosted textures from `/api/assets/brushes`. It keeps no preset of its own — `tests/brush-home.test.cjs`
+  fails if the screen hard-codes a brush size.
+- The Brush box in `EditorAdjustmentsPanel.tsx` (Tip, Size, Opacity, Softness, Feather, Spacing, Flow, Smoothing,
+  jitter, Angle, blend) is still where a brush is used and edited.
+- The 2026-11-21 instruction ("brushes live behind the editor, no admin module") is superseded by this one; do
+  not cite it to delete the route.
 
 ## Pen end shapes (`apps/web/src/lib/editor-layers.ts`)
 - `EditorPenSettings.ends` (`none | arrow | circle | square | bar`) is stored on each drawn path as `EditorShapePath.ends`,
@@ -1111,6 +1114,20 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   carries no timestamp of its own so an unchanged bucket can answer 304.
 - `tests/asset-routes.test.cjs` covers the report, the "no snapshot" and "no bucket" wording, and the
   304/changed-etag pair.
+
+## Admin library screens: Designs, Fonts, Brush, Pattern (owner, 2026-12-08)
+- `ADMIN_NAV` (and `ADMIN_MODULES`, which must stay identical) reads Dashboard, Orders, **Designs**,
+  Products, **Options & Prices**, Photos, Posts, Ads, **Fonts**, **Brush**, **Pattern**, Settlements, …
+- Designs (`AdminDesigns.tsx`) lists `data.designs` with search and a status filter, hides/restores through
+  `setDesignStatus`, and files a claim through `recordDesignTakedown`. A claim needs a claimant **and** a
+  note, because a takedown without a record cannot be answered. The claim never touches `orders`.
+- Fonts, Brush and Pattern are catalogue views, not upload forms: they read `/api/assets/<kind>` through
+  `lib/admin-asset-library.ts` and always render the built-in shelf (`EDITOR_SYSTEM_FONTS`,
+  `EDITOR_BRUSH_PRESETS`, `MH_PATTERN_LIBRARY`) beside it, so a shop with no bucket bound still shows what
+  the editor offers. Each screen says the key shape (`fonts/<slug>/meta.json`, `brushes/<slug>/texture.png`,
+  `patterns/<slug>/pattern.svg`) instead of pretending there is nothing to upload.
+- The fonts route reports a dropped manifest entry as `{ slug, reason }`, not as a string: `readAssetLibrary`
+  normalises both shapes. Rendering the object straight into JSX is React error #31 (the page dies).
 
 ## Options & Prices: a line, a product icon, then its tables
 - The screen is three steps down one page: **brand tabs** (`ADMIN_BRANDS`: MH Fashion, Nyein) → an
@@ -2015,8 +2032,12 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   closed (`/admin/register` does not exist), but `/admin/login` sets up the single browser-local
   demo account when none exists (`needsSetup` in `AdminAuthPanel.tsx`). Without that first-run
   form a fresh browser could never reach `/admin`, because the session gate redirects there.
-- Modules: `/admin` (dashboard), `/admin/orders`, `/admin/products`, `/admin/inventory`,
-  `/admin/customers`, `/admin/designs`, `/admin/promotions`, `/admin/reports`, `/admin/settings`.
+- Modules, in sidebar order (owner, 2026-12-08): `/admin` (dashboard), `/admin/orders`,
+  `/admin/designs`, `/admin/products`, `/admin/pricing` (Options & Prices), `/admin/photos`,
+  `/admin/posts`, `/admin/ads`, `/admin/fonts`, `/admin/brushes` (Brush), `/admin/patterns` (Pattern),
+  `/admin/settlements`, `/admin/loyalty`, `/admin/customers`, `/admin/inventory`, `/admin/promotions`,
+  `/admin/reports`, `/admin/messages`, `/admin/settings`. Designs sits under Orders and Options & Prices
+  under Products by the owner's order; do not re-alphabetise the list.
   Every page is a thin server file rendering a `"use client"` component; add new routes to
   `apps/web/public/manus-routes.json` and to the expected list in `tests/guide-http.test.cjs`.
 - One store drives them all: `lib/admin-demo-data.ts` (types, seed, pure helpers, localStorage)
@@ -2350,7 +2371,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Screenshots of Burmese text need a Myanmar font in the container: `~/.local/share/fonts/NotoSansMyanmar.ttf` + `fc-cache -f`. Without it every glyph is a tofu box even when the markup is correct; trust `textContent` and the `scrollWidth - innerWidth` number instead.
 - `/shipping`, `/returns` and `/size-guide` are translated in `INFO_PAGES_MY`; `/privacy`, `/terms` and `/cookie-policy` stay English until the owner signs the drafts off. Insert new Myanmar blocks into `INFO_PAGES_MY`, not `INFO_PAGES` — TypeScript catches it as a duplicate key.
 - Posting a product: category (select) + tags (comma separated, `parseProductTags`, max 10, 24 chars each) in `AdminProducts.tsx`. The shop search must keep reading them: `searchCatalog` in `lib/products.ts` selects `tags`, adds them to the ranked text and retries without the column on a 42703. Migration `SQL/0009_search_text.sql` already folds `tags` and `product_type` into `search_text`. The admin still saves to the demo store, so a posted product is not in the shop catalogue until an admin→Supabase write path exists.
-- Designs are not a module: a product post carries `designName` + `designSvgUrl` (`AdminProducts.tsx`). There is no `/admin/designs` route, no Designs sidebar entry and no designs group in `/search` (two tabs only: products, guides). `MH_DESIGN_LIBRARY` is still the editor's starter-template picker — do not remove it with the catalogue surfaces. `readAdminDemoData` backfills `designName`/`tags` on stored rows and must keep the mapped `products` in the cache object.
+- Designs **are** a module now (owner, 2026-12-08): `/admin/designs` lists the library, hides/restores a design and files a takedown (`recordDesignTakedown`, which never touches orders). The artwork itself still ships with the product (`designName` + `designSvgUrl` in `AdminProducts.tsx`), and `/search` still has products and guides only. `MH_DESIGN_LIBRARY` is still the editor's starter-template picker — do not remove it with the catalogue surfaces. `readAdminDemoData` backfills `designName`/`tags` on stored rows and must keep the mapped `products` in the cache object.
 - The search answer is product cards only: no kicker/title/count sentence/tabs above the grid, and the query is never echoed (`apps/web/src/app/search/page.tsx`). `SearchTabs.tsx` is deleted; `SEARCH_CAPS = { products: 40 }`; `?type=` is ignored. Guides stay reachable through the header suggestion dropdown.
 - The admin footer is a fixed 32px bar (`data-admin-footer` in `AdminShell.tsx`) and the sidebar is `fixed top-[64px] bottom-[32px]` so it stops at the bar. `CopyrightBar` returns null under `/admin` — only one copyright bar per screen. `<main>` keeps `pb-14` to clear the bar.
 - Language switch must not resize a control: `globals.css` keeps Myanmar prose at `line-height: 2.1` but controls (`a, span, label, button, input, select`, via `:where()`) at `1.5`, and the chrome carries fixed heights (header pill `h-14`, search `h-[30px]`, pills 22px, badges `h-5`, app links `h-6`, phone tab bar `h-[60px]`/items `h-[52px]`, CTAs `h-6..h-10`, menu rows `h-[42px]`/`h-[52px]` with a truncating label). Verify by measuring `getBoundingClientRect()` of controls in EN and MM at 1440x900 and 390x844 — heights must match; widths follow the label, and content blocks (hero, promo tiles) still grow with the copy.

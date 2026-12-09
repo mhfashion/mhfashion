@@ -9,12 +9,15 @@ const editor = loadModule("apps/web/src/lib/editor-layers.ts");
 const root = path.join(__dirname, "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 
-test("brushes are not an admin module", () => {
-  assert.ok(!adminData.ADMIN_MODULES.some((module) => module.id === "brushes"), "the dashboard no longer lists Brushes");
-  assert.doesNotMatch(read("apps/web/src/lib/admin-demo-data.ts"), /"brushes"/);
-  assert.doesNotMatch(read("apps/web/src/components/admin/AdminShell.tsx"), /\/admin\/brushes/);
-  assert.ok(!existsSync(path.join(root, "apps/web/src/app/admin/brushes")), "the admin route is gone");
-  assert.ok(!existsSync(path.join(root, "apps/web/src/components/admin/AdminBrushes.tsx")), "and its screen with it");
+test("the Brush module shows the editor's presets, it does not keep its own", () => {
+  // Owner, 2026-12-08: Fonts, Brush and Pattern are admin sections. The shelf is still the editor's:
+  // the screen reads EDITOR_BRUSH_PRESETS, so a preset changed there shows up here with no second copy.
+  assert.ok(adminData.ADMIN_MODULES.some((module) => module.id === "brushes"), "the dashboard lists Brush");
+  assert.ok(existsSync(path.join(root, "apps/web/src/app/admin/brushes/page.tsx")), "and its route exists");
+  const screen = read("apps/web/src/components/admin/AdminBrushes.tsx");
+  assert.match(screen, /import \{ EDITOR_BRUSH_PRESETS \} from "@\/lib\/editor-layers"/);
+  assert.match(screen, /EDITOR_BRUSH_PRESETS\.map/);
+  assert.doesNotMatch(screen, /size:\s*\d+/, "the screen must not hard-code a brush size");
 });
 
 test("the editor owns the brush shelf", () => {
