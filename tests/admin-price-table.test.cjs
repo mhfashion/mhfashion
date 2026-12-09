@@ -187,11 +187,13 @@ test("a new size inherits the product price and a removed size loses its row", (
   assert.equal(removed.productPrices.some((row) => row.productId === tee.id), false, "deleting a product deletes its prices");
 });
 
-test("posting reads the sheet instead of typing a price", () => {
+test("Products adds types and never types a price there", () => {
   const products = read("apps/web/src/components/admin/AdminProducts.tsx");
-  assert.match(products, /PriceFromTable prices=\{templatePrices\(data, draft\)\}/, "posting reads the price sheet");
-  assert.match(products, /draftWithTablePrice\(draft, data\)/, "the saved price comes from the sheet");
-  assert.doesNotMatch(products, /type="number"[^>]*price/i, "posting has no price input");
+  assert.match(products, /data-product-type-new/, "the screen adds a product type");
+  assert.match(products, /productTypeStats\(data, type\)/, "a card reports the work behind the type");
+  assert.match(products, /data-product-type-prices=\{type\.id\}/, "and sends the owner to the price sheet");
+  assert.doesNotMatch(products, /type="number"[^>]*price/i, "the screen has no price input");
+  assert.doesNotMatch(products, /Fabric|GSM|Artwork SVG/, "the old product form is gone");
 });
 
 test("one screen owns pricing, and the old routes forward to it", () => {

@@ -16,6 +16,32 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+### 2026-12-08 — Products adds a type of thing, not a catalogue row
+- Owner request: in Products the shop adds **T-Shirt, Cup, Bag, Phone Cover**-style types only, and those do not
+  keep the old form — the screen shows their work. The table and drawer with design name, artwork SVG, fabric,
+  GSM, tags, price and size chart are gone from `/admin/products`.
+- The screen is a card per type (T-Shirt, Kids T-Shirt, Hoodie, Polo, Jersey, Cap, Cup, Bag, Phone Cover,
+  Accessory). A card shows the type name, what it is priced as, a Priced / Needs price badge, the Products ·
+  Variants · Missing counters, the product names filed under it, and Prices (opens Options & Prices) / Rename /
+  Delete (two-step). A search box matches a type, its note or a product under it.
+- **New product type** asks three things: Name (2–32 characters, unique), **Priced as** (which engine category
+  it prices and prints as) and an optional note. Saving creates the type, its one product row (Draft, the
+  category's size run) and one price row per combination the category's spec preset sells, so the price grid
+  opens priced in Ks with the USD side left to type. Nothing is on sale until the grid is filled.
+- Renaming a type renames its product row; deleting a type takes its products, prices, stock and preset, and
+  refuses only when an order already names one of them. The last type cannot be deleted.
+- A product finds its card by its stored `typeId`, else by name (Phone Cover, Tote Bag) or category, so Bag and
+  Phone Cover — both category Accessory — stay on separate cards without a second list to maintain.
+- `lib/admin-product-types.ts` holds the rules; the type record, the seed list and the stored-list repair live
+  in `lib/admin-demo-data.ts` (`productTypes` is optional, so an older saved store reads as the seed list).
+- Tests: new `tests/admin-product-types.test.cjs` (11); the products-screen assertions in
+  `tests/admin-price-table.test.cjs`, `tests/admin-takedown.test.cjs` and `tests/pricing-connections.test.cjs`
+  now pin the type board. Suite: 1,226 tests, 1,225 pass, 1 skipped; TypeScript, ESLint and `next build` clean.
+- Verified in Chromium against a production build at 1440x900 and 390x844: ten type cards, no old form; adding
+  "Mug" (priced as Cup) showed the save notice, an eleventh card with Products 1 · Variants 6 · Missing 0, the
+  row survived a reload (`product-mug`, Draft, One size, 6 price rows), `/admin/pricing` offered "Mug · Cup",
+  and the phone width had no sideways scroll (390/390).
+
 ### 2026-12-08 — Posts publishes Guide posts only
 - Owner decision (Burmese request): the Posts section must publish **Guide posts only**. The Guide / Product /
   Nyein tabs, the per-category product board, the SVG upload and the hand-typed combination prices are removed

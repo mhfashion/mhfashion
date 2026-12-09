@@ -269,5 +269,6 @@ test("the one screen offers the category preset and groups the chain by pack", (
   assert.match(screen, /productPricingAttributes\(data, product\)/, "the table columns follow the product's own specification");
 
   const products = read("apps/web/src/components/admin/AdminProducts.tsx");
-  assert.match(products, /"Kids T-Shirt"[\s\S]{0,80}"Cup"/, "a product can be made a kids' tee or a cup");
+  assert.match(products, /data-product-type-category/, "a type picks what it is priced as");
+  assert.match(products, /POST_CATEGORIES\.map/, "the kinds come from the model, kids' tee and cup included");
 });

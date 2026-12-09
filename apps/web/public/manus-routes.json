@@ -48,7 +48,8 @@
     },
     {
       "path": "/admin/products",
-      "title": "Admin Products"
+      "title": "Admin Product types",
+      "description": "The kinds of thing the shop sells — T-Shirt, Cup, Bag, Phone Cover. Adding a type creates its one product row; sizes, options and prices are set in Options & Prices."
     },
     {
       "path": "/admin/promotions",

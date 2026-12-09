@@ -91,10 +91,13 @@ test("there is no separate Designs module: the design ships with the product", (
   assert.equal(existsSync(path.join(root, "app/admin/designs/page.tsx")), false, "the Designs route is deleted");
   const nav = readFileSync(path.join(root, "lib/admin-nav.ts"), "utf8");
   assert.equal(nav.includes('"designs"'), false, "the sidebar has no Designs entry");
-  const editor = readFileSync(path.join(root, "components/admin/AdminProducts.tsx"), "utf8");
-  for (const marker of ['aria-label="Design name"', "Choose artwork SVG", "Replace artwork SVG", "data-artwork-url", "posted together with the product"]) {
-    assert.ok(editor.includes(marker), `the product editor is missing ${marker}`);
-  }
+  // The design lives in the product data (`designName`, `designSvgUrl`) and is posted with the product;
+  // the Products screen now adds a type, so it carries no design form of its own.
+  const products = readFileSync(path.join(root, "components/admin/AdminProducts.tsx"), "utf8");
+  assert.equal(products.includes('aria-label="Design name"'), false, "the screen has no design form");
+  const data = readFileSync(path.join(root, "lib/admin-demo-data.ts"), "utf8");
+  assert.match(data, /designName: string;/, "the product record still carries its design");
+  assert.match(data, /designSvgUrl\?: string;/, "and the artwork it prints");
 });
 
 test("the plan records the owner's takedown answer", () => {

@@ -151,6 +151,33 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `git push "https://x-access-token:$TOKEN@github.com/mhfashion/mhfashion.git" HEAD:main`.
   A 403 again means the PAT is missing or expired — a credential problem, not a repository problem.
 
+## Products = product types (`/admin/products`, `lib/admin-product-types.ts`)
+- **Owner decision 2026-12-08: Products adds a type of thing, not a catalogue row.** The table and drawer with
+  design name, artwork, fabric, GSM, tags, price and size chart are gone from this screen. The unit is a type —
+  T-Shirt, Cup, Bag, Phone Cover — and the screen shows its work, not a form.
+- One card per type: name, "priced as <category>", Priced / Needs price, the Products · Variants · Missing
+  counters, the product names under it, and Prices (→ `/admin/pricing`) / Rename / Delete (two-step). Markers:
+  `data-product-type-name`, `-stats`, `-product`, `-prices`, `-edit`, `-remove`, `-new`, `-notice`, `-refusal`,
+  `-save`, `-issues`, `-name-input`, `-category`, `-note`.
+- The drawer asks three things: **Name** (2–32 chars, unique, case-insensitive), **Priced as**
+  (`POST_CATEGORIES`), optional **Note**. Do not add the old product fields back; sizes, options and prices
+  belong to Options & Prices.
+- `addProductType` creates the type **and** one product row (`product-<slug>`, status Draft, the category's size
+  run, `typeId`) **and** one price row per combination the category's spec preset sells, plus the
+  `productPricingAttributes` preset. Without the product row the pricing engine has nothing to price; without
+  the combination rows the grid opens as a wall of Missing price.
+- `productTypeIdFor` is how a product finds its card: a stored `typeId` wins, else the name (`Phone Cover`,
+  `Tote Bag`) or the category. Bag and Phone Cover are both category `Accessory`, so the name check is what
+  keeps them apart — do not drop it.
+- Renaming a type renames its product row. Deleting a type removes its products, prices, stock and preset; the
+  one refusal is an order that names one of those products, and the last type cannot go.
+- The type record, `SEED_PRODUCT_TYPES` and `normalizeProductTypes` live in `lib/admin-demo-data.ts` (still
+  import-free); `productTypes` is optional on the store, so a saved blob from before the change reads as the
+  seed list.
+- Tests: `tests/admin-product-types.test.cjs`; `tests/admin-price-table.test.cjs`,
+  `tests/admin-takedown.test.cjs` and `tests/pricing-connections.test.cjs` pin the screen's contract.
+- Plan: `Plan/PLAN.md` §10.4.
+
 ## Posts = Guide posts only (`/admin/posts`, `lib/admin-guide-posts.ts`)
 - **Owner decision 2026-12-08: Posts publishes Guide articles and nothing else.** The Guide / Product /
   Nyein tabs, the per-category product board, the SVG upload and the combination price rows are gone from

@@ -74,6 +74,86 @@ export type AdminProductCategory =
 export const POST_CATEGORIES: AdminProductCategory[] = [
   "T-Shirt", "Kids T-Shirt", "Hoodie", "Polo", "Jersey", "Cap", "Cup", "Accessory",
 ];
+/**
+ * What the owner adds in Products (owner decision 2026-12-08): a **type** of thing the shop sells —
+ * T-Shirt, Cup, Bag, Phone Cover — not one detailed catalogue row. A type carries a name and the engine
+ * category it prices as; the product rows behind it are created with it and are priced in Options & Prices.
+ */
+export type AdminProductType = {
+  id: string;
+  name: string;
+  /** Which engine category this type prices and prints as (sizes, spec preset, price seed). */
+  category: AdminProductCategory;
+  note?: string;
+  createdAt: string;
+};
+
+/** The types a fresh store starts with: one per thing the shop already sells. */
+export const SEED_PRODUCT_TYPES: { id: string; name: string; category: AdminProductCategory }[] = [
+  { id: "type-t-shirt", name: "T-Shirt", category: "T-Shirt" },
+  { id: "type-kids-t-shirt", name: "Kids T-Shirt", category: "Kids T-Shirt" },
+  { id: "type-hoodie", name: "Hoodie", category: "Hoodie" },
+  { id: "type-polo", name: "Polo", category: "Polo" },
+  { id: "type-jersey", name: "Jersey", category: "Jersey" },
+  { id: "type-cap", name: "Cap", category: "Cap" },
+  { id: "type-cup", name: "Cup", category: "Cup" },
+  { id: "type-bag", name: "Bag", category: "Accessory" },
+  { id: "type-phone-cover", name: "Phone Cover", category: "Accessory" },
+  { id: "type-accessory", name: "Accessory", category: "Accessory" },
+];
+
+export function createSeedProductTypes(now: string): AdminProductType[] {
+  return SEED_PRODUCT_TYPES.map((type) => ({ ...type, createdAt: now }));
+}
+
+/** A store saved before types existed derives them from the seed list. */
+export function productTypesOf(data: Pick<AdminDemoData, "productTypes">): AdminProductType[] {
+  return data.productTypes?.length ? data.productTypes : createSeedProductTypes(new Date(0).toISOString());
+}
+
+/**
+ * The type a product belongs to. A stored `typeId` wins; otherwise the product's own name and category
+ * decide, so the seed catalogue lands under the right card without a second list to keep in step.
+ */
+export function productTypeIdFor(
+  product: Pick<AdminProduct, "id" | "name" | "category" | "typeId">,
+  types: AdminProductType[],
+): string {
+  if (product.typeId && types.some((type) => type.id === product.typeId)) return product.typeId;
+  const name = product.name.toLowerCase();
+  const byName = name.includes("cover")
+    ? "type-phone-cover"
+    : name.includes("bag")
+      ? "type-bag"
+      : null;
+  if (byName && types.some((type) => type.id === byName)) return byName;
+  const byCategory = types.find((type) => type.category === product.category && type.id === `type-${product.category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+  if (byCategory) return byCategory.id;
+  return types.find((type) => type.category === product.category)?.id ?? types[0]?.id ?? "";
+}
+
+/** A stored type list is untrusted: a bad id, a name or a kind is repaired or dropped. */
+export function normalizeProductTypes(value: unknown): AdminProductType[] {
+  if (!Array.isArray(value)) return [];
+  const types: AdminProductType[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") continue;
+    const raw = entry as Partial<AdminProductType>;
+    if (typeof raw.id !== "string" || !raw.id || typeof raw.name !== "string" || !raw.name.trim()) continue;
+    const name = raw.name.trim();
+    if (!POST_CATEGORIES.includes(raw.category as AdminProductCategory)) continue;
+    if (types.some((type) => type.id === raw.id || type.name.toLowerCase() === name.toLowerCase())) continue;
+    types.push({
+      id: raw.id,
+      name,
+      category: raw.category as AdminProductCategory,
+      note: typeof raw.note === "string" ? raw.note : undefined,
+      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+    });
+  }
+  return types;
+}
+
 export type AdminProductStatus = "Active" | "Draft" | "Archived";
 export type AdminDesignStatus = "Published" | "Draft" | "Hidden";
 export type AdminPromotionKind = "percent" | "amount";
@@ -416,6 +496,8 @@ export type AdminProduct = {
   /** The artwork this product prints. A product is posted together with its design; there is no separate post. */
   designName: string;
   designSvgUrl?: string;
+  /** The type card this product sits under; absent on older rows, derived from name and category. */
+  typeId?: string;
   /** Measured chart in centimetres, per size (Plan P1 item 10). Empty until the owner measures a style. */
   sizeChart?: ProductSizeChart;
 };
@@ -762,6 +844,8 @@ export type AdminDemoData = {
   version: 1;
   orders: AdminOrder[];
   products: AdminProduct[];
+  /** The types the Products screen lists and adds (T-Shirt, Cup, Bag, Phone Cover, …). */
+  productTypes?: AdminProductType[];
   stock: Record<string, Record<string, number>>;
   designs: AdminDesign[];
   designTakedowns: AdminDesignTakedown[];
@@ -2395,9 +2479,11 @@ export function createSeedAds(): AdminAd[] {
 
 export function createAdminDemoData(now = Date.now()): AdminDemoData {
   const random = seededRandom(20261121);
+  const productTypes = createSeedProductTypes(new Date(now).toISOString());
   const products: AdminProduct[] = SEED_PRODUCTS.map((product) => ({
     ...product,
     sizes: sizesForCategory(product.category),
+    typeId: productTypeIdFor({ ...product, sizes: [] } as AdminProduct, productTypes),
   }));
   const chain = createSeedAttributeChain();
   // A product starts on the specification its category is priced by, so a phone cover, a cup and a
@@ -2575,6 +2661,7 @@ export function createAdminDemoData(now = Date.now()): AdminDemoData {
     version: 1,
     orders,
     products,
+    productTypes,
     stock,
     designs,
     designTakedowns: [],
@@ -2696,6 +2783,9 @@ export function readAdminDemoData(): AdminDemoData {
           productPrices,
           productPricingAttributes: parsed.productPricingAttributes
             ?? Object.fromEntries(products.map((product) => [product.id, ["size"]])),
+          productTypes: normalizeProductTypes(parsed.productTypes).length
+            ? normalizeProductTypes(parsed.productTypes)
+            : createSeedProductTypes(new Date().toISOString()),
           products: products.map((product) => {
             const prices = productPrices
               .filter((row) => row.productId === product.id)

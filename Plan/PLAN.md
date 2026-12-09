@@ -942,7 +942,8 @@ Promotions validate codes, value, minimum spend, limits and window; Reports show
 top products, payment mix, pipeline and low-stock; Settings hold the store profile, the team with
 per-module permissions, and a demo-data reset. Posts live at `/admin/posts` and publish **Guide articles
 only** (owner decision 2026-12-08, §10.2); the product-post board it used to carry is gone, and product
-pricing lives only on the one **Options & Prices** screen (§10.3).
+pricing lives only on the one **Options & Prices** screen (§10.3). Products adds a **type** of thing —
+T-Shirt, Cup, Bag, Phone Cover — and its work (§10.4), not a detailed catalogue row.
 This remains a preview, not a security boundary — Supabase Auth, RLS and server-side role checks are
 still required before live admin data is exposed.
 
@@ -1098,6 +1099,67 @@ module because stored posts and the price-history links still reference them; no
 **Tests.** `tests/pricing-connections.test.cjs` (the old route forwards, the one screen writes the rows the
 shop reads), `tests/pricing-management.test.cjs`, `tests/admin-pricing.test.cjs`,
 `tests/admin-price-table.test.cjs`, `tests/admin-attributes.test.cjs`.
+
+### 10.4 Products = product types  *(owner, 2026-12-08)*
+
+**The decision.** Products adds a **kind of thing the shop sells** — T-Shirt, Cup, Bag, Phone Cover — not one
+detailed catalogue row. The old table and drawer (name, design name, artwork SVG, fabric, GSM, sizes, tags,
+price, chart) are gone from this screen: the owner asked for the types and their work, not that form.
+
+**The screen.** One card per type, in seed order: T-Shirt, Kids T-Shirt, Hoodie, Polo, Jersey, Cap, Cup, Bag,
+Phone Cover, Accessory. A card shows:
+
+| Part | Content |
+| --- | --- |
+| Header | The type name, "priced as <category>", and a Priced / Needs price badge |
+| Work | Products · Variants · Missing prices, counted from the same `variantRows` the price screen uses |
+| Rows | The product names filed under the type (a chip each) |
+| Actions | **Prices** (opens `/admin/pricing`), **Rename**, **Delete** (two-step) |
+
+A search box matches a type name, its note and the names of the products under it. The header carries one
+action, **New product type**.
+
+**Adding a type.** The drawer asks three things and nothing more: **Name** (2–32 characters, unique, case
+insensitive), **Priced as** (which engine category it prices and prints as — `POST_CATEGORIES`), and an
+optional **Note**. Save creates:
+
+1. the type (`type-<slug>`, name, category, note, createdAt) in `AdminDemoData.productTypes`;
+2. **one product row** (`product-<slug>`, the type name, the category, the category's size run, status
+   **Draft**, `typeId`) so the pricing engine has something to price;
+3. **one price row per combination the category's spec preset sells** — the cup preset prices its type and
+   capacity, so a cup opens with those combinations priced in Ks and the USD side left to type;
+4. the product's pricing preset (`productPricingAttributes`), from `specPresetKeysForProduct`.
+
+Nothing is sold by adding a type: the product starts Draft, and the card says "Needs price" until the grid is
+filled. The notice on save points at Options & Prices (§10.3).
+
+**Renaming** a type renames its product row too, so the card and the catalogue cannot disagree. **Deleting** a
+type removes its product rows, their prices, stock and pricing preset; the one refusal is an order that already
+names one of those products, and the shop always keeps at least one type.
+
+**Seed mapping.** A product belongs to the type its stored `typeId` names; otherwise its own name and category
+decide (`Phone Cover` → the Phone Cover type, `Tote Bag` → Bag, anything else by category). The seed catalogue
+therefore lands on the right cards without a second list to keep in step.
+
+**Rules module.** `lib/admin-product-types.ts`: `productTypeSlug`, `emptyProductTypeDraft`,
+`productTypeDraftFrom`, `productTypeIssues` (`{ field: message }`), `productTypeStats`, `productTypeSearchText`,
+`addProductType`, `renameProductType`, `removeProductType`. The type record, the seed list and
+`normalizeProductTypes` live in `lib/admin-demo-data.ts`, which stays import-free.
+
+**Next items (not built).**
+
+1. **Photos per type** — a type has no picture today; the shop's card art comes from the catalogue. Acceptance:
+   a cover upload per type, stored in R2 under `site/types/<slug>/cover.webp`, shown on the card.
+2. **Several products under one type** — a type creates one row. Acceptance: "Add product" on a card creates a
+   second row (a new colourway or design) without touching the type.
+3. **Delete a type's product from the card** — today it happens only through Options & Prices.
+4. **Types in the shop filter** — `/products` still filters by the catalogue category. Acceptance: the type
+   name is what the customer sees in the filter.
+
+**Tests.** `tests/admin-product-types.test.cjs` (12): the seed list and its kinds, every seed product landing
+under its type with Bag and Phone Cover apart, the name rules, the rows and prices a new type creates, the
+apparel size run, delete taking its products but never an ordered one, rename following through, the work
+counters, and the stored-list repair.
 
 ## 11. Growth & Notifications
 
@@ -2098,7 +2160,7 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
 
 
 
-## 2026-12-08 — Posts becomes Guide-only, and the price screens become one
+## 2026-12-08 — Products adds types; Posts becomes Guide-only; the price screens become one
 
 **Owner request (Burmese):** "In Posts, publish only Guide posts", and "revise the plan for this part in detail".
 
@@ -2110,6 +2172,11 @@ Supabase migrations `0001`–`0007` remain owner-managed, and the admin workspac
   `normalizeGuidePosts` live in `lib/admin-demo-data.ts` so the store stays import-free.
   `AdminDemoData.guidePosts` persists in the browser store. §10.2 is the detailed plan, including the four
   next items (guide write path, cover upload, Myanmar copy, category management).
+- **Products adds a type, not a catalogue row.** `/admin/products` is a card per type (T-Shirt, Kids T-Shirt,
+  Hoodie, Polo, Jersey, Cap, Cup, Bag, Phone Cover, Accessory), each showing its products, variants and how
+  many prices are missing, with Prices / Rename / Delete. The drawer asks Name, "Priced as" and a note only;
+  saving creates the type, its one product row (Draft) and a priced row per combination the category's preset
+  sells. The old product form (design, artwork, fabric, GSM, tags, chart) is gone from this screen. §10.4.
 - **One Options & Prices screen.** Five modules that edited options or prices are now one screen with five
   tabs at `/admin/pricing`; the old routes redirect and the sidebar holds Products and Options & Prices.
   §10.3 records the merge and the rules that survived it.
