@@ -55,6 +55,10 @@ test("every product type is drawn as itself", () => {
 test("a product name fits the chest print in one or two short lines", () => {
   assert.deepEqual(artwork.productArtLines("X Marks"), ["X MARKS"]);
   assert.deepEqual(artwork.productArtLines("Butterfly Effect"), ["BUTTERFLY", "EFFECT"]);
+  // A garment word wins over "football": the jersey product is a jersey, not a ball.
+  assert.equal(artwork.productArtKind("Jersey", "Football Jersey"), "jersey");
+  assert.equal(artwork.productArtKind("Cup", "Mug 01"), "cup");
+  assert.equal(artwork.productArtKind(null, "Football"), "ball");
   assert.deepEqual(artwork.productArtLines("Lost In Space"), ["LOST IN", "SPACE"]);
   assert.deepEqual(artwork.productArtLines("Shadow Hunter"), ["SHADOW", "HUNTER"]);
   const long = artwork.productArtLines("Supercalifragilisticexpialidocious Lettering");

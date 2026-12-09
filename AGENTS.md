@@ -1112,6 +1112,21 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `tests/asset-routes.test.cjs` covers the report, the "no snapshot" and "no bucket" wording, and the
   304/changed-etag pair.
 
+## Options & Prices: a line, a product icon, then its tables
+- The screen is three steps down one page: **brand tabs** (`ADMIN_BRANDS`: MH Fashion, Nyein) → an
+  **icon strip** of that line's products → the chosen product's **size tables**. "What this product sells"
+  sits below the tables, because the tables are the answer and the attributes are the detail.
+- The strip is the shop's category row in admin clothes: a 44 px circle (`PRODUCT_ICONS[productArtKind(
+  entry.category, entry.name)]`) over the product's name and size count, the chosen one filled with the
+  accent. It reads `data.products`, so anything created in Products (a type seeds its first product through
+  `productForType`) appears with no second list to maintain.
+- A product belongs to the line of its **type** (`productBrand(entry, types)`), not a field of its own; a
+  product with no type record stays on MH Fashion. Switching line opens that line's first product; a line
+  with no product shows `data-options-empty` and no tables instead of borrowing another line's.
+- `productArtKind` tests garment words **before** "football": a "Football Jersey" is a jersey, not a ball.
+- Markers: `data-options-brand`, `data-options-brand-row`, `data-options-product` (the strip),
+  `data-options-product-item`, `data-options-empty`, `data-options-summary`, `data-price-size-table`.
+
 ## Options & Prices: one table per size (`apps/web/src/lib/price-size-tables.ts`)
 - `/admin/pricing` renders a table per size for the chosen product (`data-price-size-table="S"`), titled
   `S size` … via `sizeTableTitle`. The columns follow the product's **spec preset** order — Print Method,

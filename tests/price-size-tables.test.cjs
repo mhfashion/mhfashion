@@ -188,3 +188,20 @@ test("a saved row is written by its own columns, never merged into the size's fi
   assert.equal(left.length, 1, "deleting one row leaves the other");
   assert.equal(left[0].key, base.key);
 });
+
+test("the screen is a line, then a product icon, then that product's tables", () => {
+  const source = read("apps/web/src/components/admin/AdminOptionsPricing.tsx");
+  // The brand row is built from the owner's two lines, not a hard-coded pair of buttons.
+  assert.match(source, /ADMIN_BRANDS\.map\(/, "the brand tabs come from the brand list");
+  assert.match(source, /data-options-brand=\{entry\.id\}/);
+  // The product list is an icon strip like the shop's category row, one circle per product.
+  assert.match(source, /data-options-product className="flex flex-wrap gap-1\.5"/);
+  assert.match(source, /PRODUCT_ICONS\[productArtKind\(entry\.category, entry\.name\)\]/, "each icon follows the product's own kind");
+  assert.match(source, /rounded-full \$\{selected \? "bg-\[#4cae22\] text-white"/, "the chosen icon is the filled circle");
+  // Tables sit under the icons, and the attribute editor is a detail below the prices.
+  assert.ok(source.indexOf("data-options-product ") < source.indexOf("data-price-size-table"), "the strip is above the tables");
+  assert.ok(source.indexOf('title="What this product sells"') > source.indexOf("data-price-size-table"), "the tables come first");
+  // A line with no product says so instead of borrowing another line's tables.
+  assert.match(source, /data-options-empty/);
+  assert.match(source, /if \(ofBrand\.length === 0\) return undefined;/);
+});

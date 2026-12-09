@@ -52,10 +52,11 @@ export function productArtKind(productType?: string | null, name?: string | null
   if (/cup|mug|bottle|tumbler/.test(text)) return "cup";
   if (/bag|tote|sack|backpack/.test(text)) return "bag";
   if (/cap|hat|beanie/.test(text)) return "cap";
-  if (/football|soccer|ball/.test(text)) return "ball";
+  // Garments before the ball: a "Football Jersey" is a jersey, not a ball.
   if (/hoodie|sweatshirt|sweater/.test(text)) return "hoodie";
   if (/polo/.test(text)) return "polo";
   if (/jersey/.test(text)) return "jersey";
+  if (/football|soccer|ball/.test(text)) return "ball";
   return "tee";
 }
 

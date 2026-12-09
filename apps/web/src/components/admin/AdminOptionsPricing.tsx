@@ -1,12 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Save, Search, Trash2, TriangleAlert } from "lucide-react";
+import { Coffee, Crown, Plus, Save, Search, Shirt, ShoppingBag, Smartphone, Trash2, TriangleAlert, Volleyball } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminBadge, AdminButton, AdminCard, AdminCardHeader, AdminEmpty } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
-import { SPEC_PRESETS, brandOf, productTypeIdFor, specPresetForProduct, type AdminProduct } from "@/lib/admin-demo-data";
+import {
+  ADMIN_BRANDS, SPEC_PRESETS, brandOf, productTypeIdFor, specPresetForProduct,
+  type AdminBrand, type AdminProduct, type AdminProductType,
+} from "@/lib/admin-demo-data";
 import { applyChainPatch } from "@/lib/admin-attributes";
+import { productArtKind } from "@/components/ProductArtwork";
 import { formatPriceInput, parsePriceInput } from "@/lib/pricing-combinations";
 import {
   formatUsdInput, parseUsdInput, pricingAttributes, productAttributeKeys, setProductAttributes,
@@ -27,6 +31,25 @@ import {
 
 type Draft = { ks: string; usd: string; stock: string };
 
+function productTypeName(entry: AdminProduct, types: AdminProductType[] | undefined): string {
+  const list = types ?? [];
+  const type = list.find((candidate) => candidate.id === productTypeIdFor(entry, list));
+  return type ? `${brandOf(type)} ${type.name}` : entry.category;
+}
+
+/** The line a product belongs to; a product with no type record stays on the MH Fashion line. */
+function productBrand(entry: AdminProduct, types: AdminProductType[] | undefined): AdminBrand {
+  const list = types ?? [];
+  const type = list.find((candidate) => candidate.id === productTypeIdFor(entry, list));
+  return type ? brandOf(type) : "MH Fashion";
+}
+
+/** The product's own garment icon, so the strip reads like the shop's category row. */
+const PRODUCT_ICONS = {
+  tee: Shirt, polo: Shirt, jersey: Shirt, hoodie: Shirt,
+  cap: Crown, cup: Coffee, bag: ShoppingBag, phone: Smartphone, ball: Volleyball,
+} as const;
+
 const rowStock = (row: SizeTableRow) => (row.stock ? String(row.stock.quantity) : "");
 
 export default function AdminOptionsPricing() {
@@ -35,6 +58,7 @@ export default function AdminOptionsPricing() {
     () => [...data.products].sort((left, right) => left.name.localeCompare(right.name)),
     [data.products],
   );
+  const [brand, setBrand] = useState<AdminBrand>("MH Fashion");
   const [productId, setProductId] = useState(() => products[0]?.id ?? "");
   const [draft, setDraft] = useState<Record<string, Draft>>({});
   const [notice, setNotice] = useState("");
@@ -44,14 +68,28 @@ export default function AdminOptionsPricing() {
   const [adding, setAdding] = useState<{ size: string; options: Record<string, string> } | null>(null);
   const [confirmRow, setConfirmRow] = useState<string | null>(null);
 
-  const product = products.find((entry) => entry.id === productId) ?? products[0];
+  const types = data.productTypes;
   const typeLabel = (entry: AdminProduct) => {
-    const types = data.productTypes ?? [];
-    const type = types.find((candidate) => candidate.id === productTypeIdFor(entry, types));
+    const type = (types ?? []).find((candidate) => candidate.id === productTypeIdFor(entry, types ?? []));
     return type ? `${brandOf(type)} · ${type.name}` : entry.category;
   };
-  const term = productSearch.trim().toLowerCase();
-  const productList = products.filter((entry) => !term || `${entry.name} ${entry.category} ${typeLabel(entry)}`.toLowerCase().includes(term));
+  const brandFor = (entry: AdminProduct) => productBrand(entry, types);
+  const productList = useMemo(() => {
+    const term = productSearch.trim().toLowerCase();
+    if (!term) return products;
+    return products.filter((entry) => `${entry.name} ${entry.category} ${productTypeName(entry, types)}`.toLowerCase().includes(term));
+  }, [products, productSearch, types]);
+  const brandProducts = useMemo(() => productList.filter((entry) => productBrand(entry, types) === brand), [productList, brand, types]);
+  const brandCounts = useMemo(() => ADMIN_BRANDS.map((entry) => ({
+    ...entry,
+    count: products.filter((candidate) => productBrand(candidate, types) === entry.id).length,
+  })), [products, types]);
+  // The chosen product follows the brand: switching to a line that does not hold it opens its first product.
+  const product = useMemo(() => {
+    const ofBrand = products.filter((entry) => productBrand(entry, types) === brand);
+    if (ofBrand.length === 0) return undefined;
+    return ofBrand.find((entry) => entry.id === productId) ?? ofBrand[0];
+  }, [products, productId, brand, types]);
   const chain = useMemo(() => pricingAttributes(data), [data]);
   const ticked = useMemo(() => (product ? productAttributeKeys(data, product) : []), [data, product]);
   const tables = useMemo(() => (product ? sizeTables(data, product) : []), [data, product]);
@@ -69,6 +107,24 @@ export default function AdminOptionsPricing() {
   const cell = (row: SizeTableRow): Draft =>
     draft[row.key] ?? { ks: formatPriceInput(row.priceKs), usd: formatUsdInput(row.priceUsd), stock: rowStock(row) };
   const isDirty = (row: SizeTableRow) => Boolean(draft[row.key]);
+
+  function chooseProduct(id: string) {
+    setProductId(id);
+    setDraft({});
+    setNotice("");
+    setIssues([]);
+    setAdding(null);
+    setConfirmRow(null);
+  }
+
+  /** A line switch opens that line's first product, and drops the previous product's drafts. */
+  function switchBrand(next: AdminBrand) {
+    setBrand(next);
+    const current = products.find((entry) => entry.id === productId);
+    const first = products.find((entry) => brandFor(entry) === next);
+    if (!first) return;
+    if (!current || brandFor(current) !== next) chooseProduct(first.id);
+  }
 
   function typeCell(row: SizeTableRow, field: keyof Draft, value: string) {
     setDraft((current) => ({ ...current, [row.key]: { ...cell(row), [field]: value } }));
@@ -194,15 +250,34 @@ export default function AdminOptionsPricing() {
     <AdminShell
       active="pricing"
       title="Options & Prices"
-      description="Pick a product, tick what it sells, then type the price of each combination."
+      description="Pick a line, then a product; tick what it sells, then type the price of each combination."
     >
       <div className="space-y-3" data-options-pricing>
         <AdminCard>
           <AdminCardHeader
             title="Products"
-            description="Pick the product whose options and prices you are setting. Its tables sit below."
+            description="Pick a line, then its product. The product's tables sit right below."
           />
-          <label className="mb-2 flex h-9 w-full max-w-[360px] items-center gap-2 rounded-full border border-[#e6e9ed] bg-[#f8f9fb] px-3 text-[#8c95a1] focus-within:border-[#a5d972] focus-within:bg-white">
+          <div role="tablist" aria-label="Brand" className="mb-3 flex flex-wrap items-center gap-1.5" data-options-brand-row>
+            {brandCounts.map((entry) => {
+              const selected = entry.id === brand;
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  data-options-brand={entry.id}
+                  onClick={() => switchBrand(entry.id)}
+                  className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-colors ${selected ? "border-[#4cae22] bg-[#4cae22] text-white" : "border-[#e6e9ed] bg-white text-[#38414c] hover:border-[#c9dfae]"}`}
+                >
+                  {entry.label}
+                  <span className={`rounded-full px-1.5 text-[9px] ${selected ? "bg-white/25 text-white" : "bg-[#f1f4f7] text-[#7b8794]"}`}>{entry.count}</span>
+                </button>
+              );
+            })}
+          </div>
+          <label className="mb-3 flex h-9 w-full max-w-[360px] items-center gap-2 rounded-full border border-[#e6e9ed] bg-[#f8f9fb] px-3 text-[#8c95a1] focus-within:border-[#a5d972] focus-within:bg-white">
             <Search size={14} className="shrink-0" />
             <input
               value={productSearch}
@@ -212,37 +287,45 @@ export default function AdminOptionsPricing() {
               className="min-w-0 flex-1 bg-transparent text-[11px] text-[#252c37] outline-none placeholder:text-[#9da5af]"
             />
           </label>
-          <ul data-options-product className="divide-y divide-[#eef0f3]">
-            {productList.map((entry) => {
+          <div data-options-product className="flex flex-wrap gap-1.5">
+            {brandProducts.map((entry) => {
               const selected = entry.id === product?.id;
+              const Icon = PRODUCT_ICONS[productArtKind(entry.category, entry.name)];
               return (
-                <li key={entry.id}>
-                  <button
-                    type="button"
-                    data-options-product-item={entry.id}
-                    aria-pressed={selected}
-                    onClick={() => { setProductId(entry.id); setDraft({}); setNotice(""); setIssues([]); setAdding(null); setConfirmRow(null); }}
-                    className={`flex w-full items-center justify-between gap-3 px-1 py-2 text-left transition-colors ${selected ? "bg-[#f3faee]" : "hover:bg-[#fafbfc]"}`}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-[11px] font-bold text-[#202733]">{entry.name}</span>
-                      <span className="block text-[9px] text-[#7b8794]">{typeLabel(entry)} · {entry.sizes.length} size{entry.sizes.length === 1 ? "" : "s"} · {entry.status}</span>
-                    </span>
-                    {selected ? <AdminBadge tone="green">Open</AdminBadge> : <span className="text-[9px] text-[#a0a8b2]">Open</span>}
-                  </button>
-                </li>
+                <button
+                  key={entry.id}
+                  type="button"
+                  data-options-product-item={entry.id}
+                  aria-pressed={selected}
+                  title={`${entry.name} · ${entry.sizes.length} size${entry.sizes.length === 1 ? "" : "s"}`}
+                  onClick={() => chooseProduct(entry.id)}
+                  className={`flex w-[92px] shrink-0 flex-col items-center gap-1 rounded-xl px-1 py-2 transition-colors ${selected ? "bg-[#f3faee] ring-1 ring-[#bcd9a0]" : "hover:bg-[#fafbfc]"}`}
+                >
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-full ${selected ? "bg-[#4cae22] text-white" : "bg-[#f1f4f7] text-[#3b4652]"}`}>
+                    <Icon size={18} />
+                  </span>
+                  <span className={`w-full truncate text-center text-[9px] font-bold ${selected ? "text-[#2f6d1f]" : "text-[#202733]"}`}>{entry.name}</span>
+                  <span className="text-[8px] text-[#8a939c]">{entry.sizes.length} size{entry.sizes.length === 1 ? "" : "s"}</span>
+                </button>
               );
             })}
-            {productList.length === 0 ? (
-              <li><AdminEmpty title="No product matches" description="Try another word, or add the product in Products." /></li>
-            ) : null}
-          </ul>
+          </div>
+          {brandProducts.length === 0 ? (
+            <p className="py-2 text-[11px] text-[#5c6873]" data-options-empty>
+              {productSearch.trim()
+                ? "No product of this line matches. Clear the search to see the rest."
+                : `${brand} has no product yet. Create one in Products and its icon appears here.`}
+            </p>
+          ) : null}
           <p className="mt-2 text-[11px] text-[#5c6873]" data-options-summary>
-            {rows.length === 0
-              ? "No rows yet."
-              : `${rows.length} row${rows.length === 1 ? "" : "s"} · ${priced} priced${missing ? ` · ${missing} missing a price` : ""}${tables.length ? ` · ${tables.map((table) => `${table.size} ${table.priced}/${table.rows.length}`).join(" · ")}` : ""}`}
+            {!product
+              ? "No product yet."
+              : `${product.name} · ${typeLabel(product)} · ${rows.length === 0
+                ? "no row yet"
+                : `${rows.length} row${rows.length === 1 ? "" : "s"} · ${priced} priced${missing ? ` · ${missing} missing a price` : ""}${tables.length ? ` · ${tables.map((table) => `${table.size} ${table.priced}/${table.rows.length}`).join(" · ")}` : ""}`}`}
           </p>
         </AdminCard>
+
 
         {notice && <p role="status" data-options-notice className="rounded-lg border border-[#d9e9c8] bg-[#f7fbf3] px-3 py-2 text-[11px] font-semibold text-[#3d5a2a]">{notice}</p>}
         {issues.length > 0 && (
@@ -251,55 +334,8 @@ export default function AdminOptionsPricing() {
           </ul>
         )}
 
-        <AdminCard>
-          <AdminCardHeader
-            title="What this product sells"
-            description="Tick an option to sell it. Its values are the ones the customer picks from."
-          />
-          <ul className="divide-y divide-[#eef0f3]">
-            {shown.map((attribute) => {
-              const on = ticked.includes(attribute.key);
-              const isSize = attribute.key === "size";
-              return (
-                <li key={attribute.key} data-option-row={attribute.key} className="flex flex-wrap items-center gap-2 py-2">
-                  <label className="flex w-[150px] shrink-0 items-center gap-2 text-[11px] font-bold text-[#202733]">
-                    <input
-                      type="checkbox"
-                      className="[color-scheme:light] accent-[#4cae22]"
-                      checked={on}
-                      disabled={isSize}
-                      onChange={() => toggleOption(attribute.key)}
-                      aria-label={`Sell ${attribute.label}`}
-                    />
-                    {attribute.label}
-                  </label>
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-                    {(isSize ? (product?.sizes ?? []) : attribute.options).map((option) => (
-                      <span key={option} className="rounded-full bg-[#f2f5f8] px-2 py-0.5 text-[10px] font-semibold text-[#4a5663]">{option}</span>
-                    ))}
-                    {isSize ? (
-                      <span className="text-[9px] text-[#8a939c]">from the product</span>
-                    ) : (
-                      <AddValue onAdd={(value) => addValue(attribute.key, value)} label={attribute.label} />
-                    )}
-                  </div>
-                  {on ? <AdminBadge tone="green">Sold</AdminBadge> : <span className="text-[9px] text-[#a0a8b2]">not sold</span>}
-                </li>
-              );
-            })}
-          </ul>
-          {hiddenCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAll((current) => !current)}
-              data-options-more
-              className="mt-2 text-[10px] font-semibold text-[#397d27] underline-offset-2 hover:underline"
-            >
-              {showAll ? "Show only this product's options" : `Show ${hiddenCount} more option${hiddenCount === 1 ? "" : "s"} (other product types)`}
-            </button>
-          )}
-        </AdminCard>
-
+        {!product ? null : (
+        <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-[12px] font-bold text-[#202733]">Prices</h2>
@@ -310,7 +346,11 @@ export default function AdminOptionsPricing() {
           <AdminButton onClick={save} data-options-save><Save size={14} /> Save prices</AdminButton>
         </div>
 
-        {!product || tables.length === 0 ? (
+        {!product ? (
+          <AdminCard>
+            <AdminEmpty title="No product on this line yet" description="Create one in Products and its icon, tables and prices appear here." />
+          </AdminCard>
+        ) : tables.length === 0 ? (
           <AdminCard>
             <AdminEmpty title="No size yet" description="Give the product a size in Products; each size gets its own table." />
           </AdminCard>
@@ -474,6 +514,56 @@ export default function AdminOptionsPricing() {
             </AdminCard>
           );
         })}
+        <AdminCard>
+          <AdminCardHeader
+            title="What this product sells"
+            description="Tick an option to sell it. Its values are the ones the customer picks from."
+          />
+          <ul className="divide-y divide-[#eef0f3]">
+            {shown.map((attribute) => {
+              const on = ticked.includes(attribute.key);
+              const isSize = attribute.key === "size";
+              return (
+                <li key={attribute.key} data-option-row={attribute.key} className="flex flex-wrap items-center gap-2 py-2">
+                  <label className="flex w-[150px] shrink-0 items-center gap-2 text-[11px] font-bold text-[#202733]">
+                    <input
+                      type="checkbox"
+                      className="[color-scheme:light] accent-[#4cae22]"
+                      checked={on}
+                      disabled={isSize}
+                      onChange={() => toggleOption(attribute.key)}
+                      aria-label={`Sell ${attribute.label}`}
+                    />
+                    {attribute.label}
+                  </label>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                    {(isSize ? (product?.sizes ?? []) : attribute.options).map((option) => (
+                      <span key={option} className="rounded-full bg-[#f2f5f8] px-2 py-0.5 text-[10px] font-semibold text-[#4a5663]">{option}</span>
+                    ))}
+                    {isSize ? (
+                      <span className="text-[9px] text-[#8a939c]">from the product</span>
+                    ) : (
+                      <AddValue onAdd={(value) => addValue(attribute.key, value)} label={attribute.label} />
+                    )}
+                  </div>
+                  {on ? <AdminBadge tone="green">Sold</AdminBadge> : <span className="text-[9px] text-[#a0a8b2]">not sold</span>}
+                </li>
+              );
+            })}
+          </ul>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((current) => !current)}
+              data-options-more
+              className="mt-2 text-[10px] font-semibold text-[#397d27] underline-offset-2 hover:underline"
+            >
+              {showAll ? "Show only this product's options" : `Show ${hiddenCount} more option${hiddenCount === 1 ? "" : "s"} (other product types)`}
+            </button>
+          )}
+        </AdminCard>
+        </>
+        )}
       </div>
     </AdminShell>
   );

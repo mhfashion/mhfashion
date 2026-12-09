@@ -3770,6 +3770,21 @@ Verified in Chromium on the production build: the Cap row shows Size + Cap Style
 panel / Five panel / Bucket, a changed Ks price saves with "1 combination saved." and appends the
 `priceHistory` entry (10,000 → 11,000 for Bucket). Suite: 1,206 tests, 1,205 pass, 0 fail, 1 skipped.
 
+## Options & Prices reads like the shop: line → product icon → tables (owner request 2026-12-08, step 4)
+
+The screen no longer opens on a text list of every product. It opens on the two lines the shop sells
+(MH Fashion and Nyein, `ADMIN_BRANDS`), then shows that line's products as the same round garment icons the
+storefront's "Shop by category" row uses — a tee, a cup, a phone cover, a bag, a cap — each with the
+product's name and size count under it. Choosing an icon opens that product's size tables directly
+underneath; "What this product sells" moved below the prices, because the prices are what the screen is for.
+
+The icons are not a second catalogue: the strip renders `data.products`, and creating a product type in
+Products seeds its first product (`productForType`), so a new line item appears in Options & Prices with its
+tables ready. A line with nothing in it says so instead of showing another line's prices.
+
+While wiring the icons, `productArtKind` was reordered: a "Football Jersey" matched `/football/` before
+`/jersey/` and was drawn — on the card and in the strip — as a ball. Garment words now win.
+
 ## Price per size, and a product card that is never empty (owner request 2026-12-08, step 3)
 
 **One table per size.** `/admin/pricing` (Options & Prices) now renders a table per size under the chosen
