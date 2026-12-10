@@ -16,6 +16,22 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2026-12-08 — A design must name its Cutting GLB
+
+Owner: every cutting gets its own model, and posting a design must choose the product **and** the cutting
+model — no design without a model.
+
+- `AdminDesignDraft` / `AdminDesign` carry `glbModel` (a shelf key such as `mh-fashion/t-shirt/crew-neck`).
+  `designDraftIssues` refuses an empty key and a key that is not in `GLB_MODELS`, so the same rule guards the
+  Save button and the store.
+- The design drawer has a required **Cutting GLB** select (`data-design-glb`) built from `Object.entries(GLB_MODELS)`
+  — never a second list — plus a hint naming the cuttings that have no folder yet
+  (`data-design-glb-missing`, from `MH_CUTTINGS_OPTIONS`), so the gap is visible where the model is chosen.
+- Verified in Chromium on `/admin/designs`: Save with nothing chosen lists "Choose the Cutting GLB for this
+  design.", the hint reads "No model yet for V-Neck, Polo Neck, Round Neck", and choosing the crew-neck row
+  turns the note into "Uses /glb/mh-fashion/t-shirt/crew-neck/model.glb".
+- Tests: `tests/admin-designs.test.cjs` (required key, off-shelf refusal, the stored value, the drawer wiring).
+
 ## 2026-12-08 — The GLB shelf: brand → product → variant
 
 The 3D mockup model lived in the 2D mockup tree (`public/editor/mockups/3d/tshirt-oversized-base.glb`), which

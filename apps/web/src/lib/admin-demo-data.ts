@@ -548,6 +548,8 @@ export type AdminDesign = {
   svg?: AdminDesignSvg | null;
   /** The product types it may be printed on (`data.productTypes` ids). */
   productTypes: string[];
+  /** The Cutting GLB it is shown on (a `public/glb` shelf key); required when a design is posted. */
+  glbModel?: string;
   tags: string[];
   notes?: string;
   updatedAt?: string;
@@ -2091,6 +2093,7 @@ export function normalizeDesign(design: Partial<AdminDesign> | null, products: r
       ? { url: base.svg.url, fileName: base.svg.fileName ?? "design.svg", sizeBytes: base.svg.sizeBytes ?? 0 }
       : null,
     productTypes: types.length || !fallbackType ? types : [fallbackType],
+    glbModel: typeof base.glbModel === "string" && base.glbModel ? base.glbModel : undefined,
     tags: Array.isArray(base.tags) ? base.tags.filter((tag): tag is string => typeof tag === "string" && tag.length > 0) : [],
     notes: typeof base.notes === "string" ? base.notes : "",
     updatedAt: typeof base.updatedAt === "string" ? base.updatedAt : undefined,

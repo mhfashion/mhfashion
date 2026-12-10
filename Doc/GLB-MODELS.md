@@ -37,6 +37,10 @@ walks them from the deepest to the shallowest.
 - **The fallback chain** (`glbModelCandidates`): the exact variant → its parents (`samsung/galaxy-s24` →
   `samsung`) → `<product>/default` → the product folder itself → the product's own `modelUrl` → the 3D surface
   extruded from the SVG panels. A missing model is never an empty card.
+- **A design names its model.** Posting a design in Admin → Designs requires the Cutting GLB beside the
+  product types (`designDraftIssues` refuses an empty or off-shelf key), so no design reaches the press
+  without the model it is photographed on. The drawer lists the shelf and names the cuttings that still have
+  no folder.
 - **The cutting drives the model.** `EditorHeaderBar2` reports MH Cuttings up to `/create`, which passes it to
   `EditorCanvas` → `EditorMockupPreview variant`; `glbModelFor({ product, variant })` then picks the folder.
   Dropping `mh-fashion/t-shirt/v-neck/model.glb` is all a V-neck needs.

@@ -2,6 +2,7 @@ import {
   normalizeDesign, parseProductTags,
   type AdminDemoData, type AdminDesign, type AdminDesignStatus, type AdminDesignSvg, type AdminProductType,
 } from "@/lib/admin-demo-data";
+import { GLB_MODELS } from "@/lib/glb-models";
 
 /**
  * A design is the artwork the shop prints, uploaded as an SVG and filed against the product types it can be
@@ -21,12 +22,14 @@ export type AdminDesignDraft = {
   status: AdminDesignStatus;
   svg: AdminDesignSvg | null;
   productTypes: string[];
+  /** The Cutting GLB this design is photographed on: a shelf key such as `mh-fashion/t-shirt/crew-neck`. */
+  glbModel: string;
   tags: string[];
   notes: string;
 };
 
 export function emptyDesignDraft(): AdminDesignDraft {
-  return { id: null, name: "", author: "", status: "Published", svg: null, productTypes: [], tags: [], notes: "" };
+  return { id: null, name: "", author: "", status: "Published", svg: null, productTypes: [], glbModel: "", tags: [], notes: "" };
 }
 
 export function designDraftFrom(design: AdminDesign): AdminDesignDraft {
@@ -37,6 +40,7 @@ export function designDraftFrom(design: AdminDesign): AdminDesignDraft {
     status: design.status,
     svg: design.svg ?? null,
     productTypes: [...design.productTypes],
+    glbModel: design.glbModel ?? "",
     tags: [...design.tags],
     notes: design.notes ?? "",
   };
@@ -48,6 +52,8 @@ export function designDraftIssues(draft: AdminDesignDraft): string[] {
   if (!draft.name.trim()) issues.push("Give the design a name.");
   if (!draft.svg) issues.push("Upload the design SVG.");
   if (draft.productTypes.length === 0) issues.push("Choose at least one product type to print it on.");
+  if (!draft.glbModel) issues.push("Choose the Cutting GLB for this design.");
+  else if (!GLB_MODELS[draft.glbModel]) issues.push(`"${draft.glbModel}" is not a model on the GLB shelf.`);
   if (draft.tags.length > DESIGN_TAG_LIMIT) issues.push(`Keep the tags to ${DESIGN_TAG_LIMIT}.`);
   if (draft.tags.some((tag) => tag.length > DESIGN_TAG_MAX_LENGTH)) {
     issues.push(`A tag can be at most ${DESIGN_TAG_MAX_LENGTH} characters.`);
@@ -70,6 +76,7 @@ export function designFromDraft(draft: AdminDesignDraft, data: AdminDemoData, no
     downloads: data.designs.find((entry) => entry.id === draft.id)?.downloads ?? 0,
     svg: draft.svg,
     productTypes: types.map((type) => type.id),
+    glbModel: draft.glbModel,
     tags: [...draft.tags],
     notes: draft.notes.trim(),
     updatedAt: now,

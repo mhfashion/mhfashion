@@ -10,6 +10,8 @@ import {
   AdminSelect, AdminStat, AdminTextarea,
 } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
+import { GLB_MODELS, glbModelKey, glbSegment } from "@/lib/glb-models";
+import { MH_CUTTINGS_OPTIONS } from "@/lib/editor-attributes";
 import {
   ADMIN_BRANDS, formatAdminDate, productTypesForBrand, setDesignStatus,
   type AdminDesign, type AdminDesignStatus,
@@ -35,6 +37,14 @@ export default function AdminDesigns() {
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState<"All" | AdminDesignStatus>("All");
   const [draft, setDraft] = useState<AdminDesignDraft | null>(null);
+  // Every cutting of a product wants its own model; the picker says which folders are still empty.
+  const missingCuttingModels = useMemo(
+    () => MH_CUTTINGS_OPTIONS
+      .map((cutting) => ({ cutting, key: glbModelKey({ brand: "MH Fashion", product: "T-Shirt", variant: glbSegment(cutting) }) }))
+      .filter((entry) => !GLB_MODELS[entry.key])
+      .map((entry) => entry.cutting),
+    [],
+  );
   const [issues, setIssues] = useState<string[]>([]);
   const [tagText, setTagText] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -345,6 +355,41 @@ export default function AdminDesigns() {
                 The design is offered on the priced variants of these types. Prices live in Options &amp; Prices.
               </p>
             </div>
+
+            <AdminField
+              label="Cutting GLB (required)"
+              hint="The model this design is photographed on. Each cutting has its own folder on the GLB shelf."
+            >
+              <AdminSelect
+                value={draft.glbModel}
+                onChange={(event) => {
+                  const glbModel = event.target.value;
+                  setDraft({ ...draft, glbModel });
+                  // The message is about this field only; choosing a model answers it.
+                  if (glbModel) setIssues((current) => current.filter((issue) => !/Cutting GLB/.test(issue)));
+                }}
+                aria-label="Cutting GLB"
+                data-design-glb
+                aria-invalid={!draft.glbModel}
+                className={!draft.glbModel ? "!border-[#d98b8b]" : undefined}
+              >
+                <option value="">Choose the cutting model…</option>
+                {Object.entries(GLB_MODELS).map(([key, model]) => (
+                  <option key={key} value={key}>{model.brand} · {model.name}</option>
+                ))}
+              </AdminSelect>
+              <p className="mt-1 text-[9px] text-[#7b8794]" data-design-glb-note>
+                {draft.glbModel
+                  ? `Uses /glb/${draft.glbModel}/model.glb`
+                  : "A design cannot be posted until its cutting model is chosen."}
+              </p>
+              {missingCuttingModels.length ? (
+                <p className="mt-1 text-[9px] font-semibold text-[#a2701e]" data-design-glb-missing>
+                  No model yet for {missingCuttingModels.join(", ")} — each cutting needs its own
+                  {" "}<code>glb/mh-fashion/t-shirt/&lt;cutting&gt;/model.glb</code>.
+                </p>
+              ) : null}
+            </AdminField>
 
             <AdminField label="Tags" hint="Comma separated. The shop search reads them.">
               <AdminInput
