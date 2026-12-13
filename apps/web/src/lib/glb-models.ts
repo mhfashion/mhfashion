@@ -85,6 +85,50 @@ export const GLB_MODELS: Record<string, GlbModelEntry> = {
   },
 };
 
+/** Where the manifest is read from: the R2 copy when the bucket is configured, else the shipped file. */
+export function glbManifestUrl(): string {
+  const base = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "").replace(/\/+$/, "");
+  return base ? `${base}/glb/manifest.json` : `${GLB_MODEL_ROOT}/manifest.json`;
+}
+
+/** The word a product's third select uses: a T-shirt has cuttings, a phone cover has phone models. */
+export function glbVariantLabel(product: string): string {
+  if (/t-?shirt|jersey|hoodie|polo/i.test(product)) return "Cutting";
+  if (/phone/i.test(product)) return "Phone model";
+  if (/bag|tote/i.test(product)) return "Size";
+  if (/cup|mug/i.test(product)) return "Type";
+  return "Variant";
+}
+
+/** `samsung/galaxy-s24` → `Samsung · Galaxy S24`, so a phone reads as a phone. */
+export function glbVariantDisplay(variant: string): string {
+  return variant
+    .split("/")
+    .map((segment) => segment.split("-").map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word)).join(" "))
+    .join(" · ");
+}
+
+export type GlbShelfProduct = {
+  brand: GlbBrand;
+  product: EditorProduct;
+  variants: { key: string; variant: string; label: string }[];
+};
+
+/**
+ * The shelf as the admin picks it: product first, then its own variants. Order follows the list it is
+ * given, so the manifest (or `GLB_MODELS`) decides the reading order and nothing is sorted by accident.
+ */
+export function glbShelf(models: Record<string, GlbModelEntry> = GLB_MODELS): GlbShelfProduct[] {
+  const shelf: GlbShelfProduct[] = [];
+  for (const [key, entry] of Object.entries(models)) {
+    const product = shelf.find((row) => row.brand === entry.brand && row.product === entry.product);
+    const target = product ?? { brand: entry.brand, product: entry.product, variants: [] };
+    if (!product) shelf.push(target);
+    target.variants.push({ key, variant: entry.variant, label: glbVariantDisplay(entry.variant) });
+  }
+  return shelf;
+}
+
 export function glbModelFor(selection: GlbModelSelection): GlbModelEntry | null {
   for (const key of glbModelCandidates(selection)) {
     const entry = GLB_MODELS[key];

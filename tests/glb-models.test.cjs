@@ -82,3 +82,50 @@ test("the editor reads the shelf instead of hard-coding a model path", () => {
   assert.doesNotMatch(preview, /\/editor\/mockups\/3d\//, "the old 3d folder is gone");
   assert.equal(existsSync(path.join(root, "public/editor/mockups/3d")), false);
 });
+
+test("the admin picks a model in three steps: product, then that product's own variants", () => {
+  const models = {
+    ...shelf.GLB_MODELS,
+    "mh-fashion/phone/samsung/galaxy-s24": {
+      brand: "MH Fashion", product: "Phone", variant: "samsung/galaxy-s24",
+      name: "Phone cover · Samsung Galaxy S24", url: "/glb/mh-fashion/phone/samsung/galaxy-s24/model.glb",
+    },
+  };
+  const groups = shelf.glbShelf(models);
+  assert.deepEqual(groups.map((group) => group.product), ["T-Shirt", "Phone"], "product order follows the shelf");
+  assert.deepEqual(groups[1].variants, [
+    { key: "mh-fashion/phone/samsung/galaxy-s24", variant: "samsung/galaxy-s24", label: "Samsung · Galaxy S24" },
+  ]);
+  assert.equal(shelf.glbVariantLabel("T-Shirt"), "Cutting");
+  assert.equal(shelf.glbVariantLabel("Phone"), "Phone model");
+  assert.equal(shelf.glbVariantLabel("Bag"), "Size");
+  assert.equal(shelf.glbVariantLabel("Cup"), "Type");
+  assert.equal(shelf.glbVariantDisplay("crew-neck"), "Crew Neck");
+});
+
+test("a model that only exists in the bucket manifest is offered and accepted", () => {
+  const designs = loadModule("apps/web/src/lib/admin-designs.ts");
+  const bucket = {
+    "nyein/t-shirt/polo-neck": {
+      brand: "Nyein", product: "T-Shirt", variant: "polo-neck",
+      name: "Polo Neck", url: "https://assets.example.com/glb/nyein/t-shirt/polo-neck/model.glb",
+    },
+  };
+  const draft = {
+    ...designs.emptyDesignDraft(),
+    name: "Polo crest",
+    svg: { url: "data:image/svg+xml;utf8,%3Csvg%2F%3E", fileName: "polo.svg", sizeBytes: 8 },
+    productTypes: ["type-t-shirt"],
+    glbBrand: "Nyein",
+    glbProduct: "T-Shirt",
+    glbVariant: "polo-neck",
+    glbModel: "nyein/t-shirt/polo-neck",
+  };
+  assert.deepEqual(
+    designs.designDraftIssues(draft),
+    ['"nyein/t-shirt/polo-neck" is not a model on the GLB shelf.'],
+    "the shipped shelf does not know it",
+  );
+  assert.deepEqual(designs.designDraftIssues(draft, { ...shelf.GLB_MODELS, ...bucket }), [], "the bucket list does");
+  assert.equal(shelf.glbManifestUrl(), "/glb/manifest.json", "no bucket configured: the shipped manifest");
+});

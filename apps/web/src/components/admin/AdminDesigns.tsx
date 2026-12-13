@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   EyeOff, ImagePlus, Pencil, Plus, RotateCcw, Search, Trash2,
 } from "lucide-react";
@@ -10,7 +10,10 @@ import {
   AdminSelect, AdminStat, AdminTextarea,
 } from "@/components/admin/AdminUi";
 import { updateAdminData, useAdminDemoData } from "@/lib/admin-demo-store";
-import { GLB_MODELS, glbModelKey, glbSegment } from "@/lib/glb-models";
+import {
+  GLB_MODELS, glbManifestUrl, glbModelKey, glbSegment, glbShelf, glbVariantLabel, parseGlbModelManifest,
+  type GlbModelEntry,
+} from "@/lib/glb-models";
 import { MH_CUTTINGS_OPTIONS } from "@/lib/editor-attributes";
 import {
   ADMIN_BRANDS, formatAdminDate, productTypesForBrand, setDesignStatus,
@@ -37,13 +40,30 @@ export default function AdminDesigns() {
   const [term, setTerm] = useState("");
   const [status, setStatus] = useState<"All" | AdminDesignStatus>("All");
   const [draft, setDraft] = useState<AdminDesignDraft | null>(null);
+  // The list follows the manifest, so a model uploaded to R2 shows up here without a code change; the
+  // shipped shelf is the baseline and stays usable while the bucket is not configured.
+  const [bucketModels, setBucketModels] = useState<Record<string, GlbModelEntry> | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(glbManifestUrl(), { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((json) => {
+        if (!live || !json) return;
+        const { manifest } = parseGlbModelManifest(json);
+        setBucketModels(Object.fromEntries(manifest.models.map((model) => [glbModelKey(model), model])));
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  const glbModels = useMemo(() => ({ ...GLB_MODELS, ...(bucketModels ?? {}) }), [bucketModels]);
+  const shelf = useMemo(() => glbShelf(glbModels), [glbModels]);
   // Every cutting of a product wants its own model; the picker says which folders are still empty.
   const missingCuttingModels = useMemo(
     () => MH_CUTTINGS_OPTIONS
       .map((cutting) => ({ cutting, key: glbModelKey({ brand: "MH Fashion", product: "T-Shirt", variant: glbSegment(cutting) }) }))
-      .filter((entry) => !GLB_MODELS[entry.key])
+      .filter((entry) => !glbModels[entry.key])
       .map((entry) => entry.cutting),
-    [],
+    [glbModels],
   );
   const [issues, setIssues] = useState<string[]>([]);
   const [tagText, setTagText] = useState("");
@@ -100,7 +120,7 @@ export default function AdminDesigns() {
 
   function save() {
     if (!draft) return;
-    const found = designDraftIssues(draft);
+    const found = designDraftIssues(draft, glbModels);
     if (found.length) {
       setIssues(found);
       return;
@@ -357,32 +377,55 @@ export default function AdminDesigns() {
             </div>
 
             <AdminField
-              label="Cutting GLB (required)"
-              hint="The model this design is photographed on. Each cutting has its own folder on the GLB shelf."
+              label="Model GLB (required)"
+              hint="Product first, then the variant that product actually differs by: a cutting for a T-shirt, a phone model for a phone cover."
             >
-              <AdminSelect
-                value={draft.glbModel}
-                onChange={(event) => {
-                  const glbModel = event.target.value;
-                  setDraft({ ...draft, glbModel });
-                  // The message is about this field only; choosing a model answers it.
-                  if (glbModel) setIssues((current) => current.filter((issue) => !/Cutting GLB/.test(issue)));
-                }}
-                aria-label="Cutting GLB"
-                data-design-glb
-                aria-invalid={!draft.glbModel}
-                className={!draft.glbModel ? "!border-[#d98b8b]" : undefined}
-              >
-                <option value="">Choose the cutting model…</option>
-                {Object.entries(GLB_MODELS).map(([key, model]) => (
-                  <option key={key} value={key}>{model.brand} · {model.name}</option>
-                ))}
-              </AdminSelect>
-              <p className="mt-1 text-[9px] text-[#7b8794]" data-design-glb-note>
-                {draft.glbModel
-                  ? `Uses /glb/${draft.glbModel}/model.glb`
-                  : "A design cannot be posted until its cutting model is chosen."}
-              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <AdminSelect
+                  value={draft.glbProduct}
+                  onChange={(event) => {
+                    const glbProduct = event.target.value;
+                    setDraft({ ...draft, glbProduct, glbVariant: "", glbModel: "" });
+                    setIssues((current) => current.filter((issue) => !/model is for|for this design|GLB shelf/.test(issue)));
+                  }}
+                  aria-label="Model product"
+                  data-design-glb-product
+                  aria-invalid={!draft.glbProduct}
+                  className={!draft.glbProduct ? "!border-[#d98b8b]" : undefined}
+                >
+                  <option value="">Choose a product…</option>
+                  {shelf.map((row) => (
+                    <option key={`${row.brand}/${row.product}`} value={row.product}>{row.brand} · {row.product}</option>
+                  ))}
+                </AdminSelect>
+                <AdminSelect
+                  value={draft.glbVariant}
+                  onChange={(event) => {
+                    const glbVariant = event.target.value;
+                    const row = shelf.find((entry) => entry.product === draft.glbProduct);
+                    const match = row?.variants.find((variant) => variant.variant === glbVariant);
+                    setDraft({ ...draft, glbVariant, glbModel: match?.key ?? "" });
+                    setIssues((current) => current.filter((issue) => !/for this design|GLB shelf/.test(issue)));
+                  }}
+                  aria-label={draft.glbProduct ? `${glbVariantLabel(draft.glbProduct)} model` : "Model variant"}
+                  data-design-glb-variant
+                  disabled={!draft.glbProduct}
+                  aria-invalid={Boolean(draft.glbProduct) && !draft.glbVariant}
+                  className={draft.glbProduct && !draft.glbVariant ? "!border-[#d98b8b]" : undefined}
+                >
+                  <option value="">
+                    {draft.glbProduct ? `Choose a ${glbVariantLabel(draft.glbProduct).toLowerCase()}…` : "Choose a product first"}
+                  </option>
+                  {(shelf.find((entry) => entry.product === draft.glbProduct)?.variants ?? []).map((variant) => (
+                    <option key={variant.key} value={variant.variant}>{variant.label}</option>
+                  ))}
+                </AdminSelect>
+                <p className="flex items-center rounded-lg bg-[#f7f9fb] px-2.5 text-[9px] font-semibold text-[#5e6b77]" data-design-glb-note>
+                  {draft.glbModel
+                    ? `/glb/${draft.glbModel}/model.glb`
+                    : "A design cannot be posted until its model is chosen."}
+                </p>
+              </div>
               {missingCuttingModels.length ? (
                 <p className="mt-1 text-[9px] font-semibold text-[#a2701e]" data-design-glb-missing>
                   No model yet for {missingCuttingModels.join(", ")} — each cutting needs its own

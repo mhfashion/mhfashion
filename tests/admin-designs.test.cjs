@@ -78,22 +78,33 @@ test("a design is an SVG plus the product types it prints on", () => {
     "Give the design a name.",
     "Upload the design SVG.",
     "Choose at least one product type to print it on.",
-    "Choose the Cutting GLB for this design.",
+    "Choose the product this design's model is for.",
   ]);
   const filled = {
     ...draft,
     name: "Golden Lotus",
     svg: { url: "data:image/svg+xml;utf8,%3Csvg%2F%3E", fileName: "lotus.svg", sizeBytes: 12 },
     productTypes: ["type-t-shirt", "type-hoodie"],
+    glbBrand: "MH Fashion",
+    glbProduct: "T-Shirt",
+    glbVariant: "crew-neck",
     glbModel: "mh-fashion/t-shirt/crew-neck",
   };
   assert.deepEqual(designs.designDraftIssues(filled), []);
+  assert.deepEqual(
+    designs.designDraftIssues({ ...filled, glbProduct: "Phone Cover", glbVariant: "", glbModel: "" }),
+    ["Choose the phone model for this design."],
+    "the third select is named after the product it belongs to",
+  );
+  assert.deepEqual(
+    designs.designDraftIssues({ ...filled, glbVariant: "", glbModel: "" }),
+    ["Choose the cutting for this design."],
+  );
   assert.deepEqual(
     designs.designDraftIssues({ ...filled, glbModel: "mh-fashion/t-shirt/no-such-cut" }),
     ['"mh-fashion/t-shirt/no-such-cut" is not a model on the GLB shelf.'],
     "the shelf is the list of models a design may name",
   );
-  assert.deepEqual(designs.designDraftIssues({ ...filled, glbModel: "" }), ["Choose the Cutting GLB for this design."]);
   const design = designs.designFromDraft(filled, data, "2026-12-08T11:00:00.000Z");
   assert.deepEqual(design.productTypes, ["type-t-shirt", "type-hoodie"]);
   assert.equal(design.glbModel, "mh-fashion/t-shirt/crew-neck", "the design keeps the cutting it is shown on");
@@ -147,13 +158,16 @@ test("the screen is the upload form: SVG, product types, tags, save", () => {
 
 test("the design drawer requires the cutting model and reads it from the shelf", () => {
   const screen = read("apps/web/src/components/admin/AdminDesigns.tsx");
-  assert.match(screen, /data-design-glb/, "the Cutting GLB select is in the drawer");
-  assert.match(screen, /Cutting GLB \(required\)/);
-  assert.match(screen, /Object\.entries\(GLB_MODELS\)/, "the options come from the shelf, not a second list");
-  assert.match(screen, /A design cannot be posted until its cutting model is chosen\./);
+  assert.match(screen, /data-design-glb-product/, "the product select is in the drawer");
+  assert.match(screen, /data-design-glb-variant/, "the variant select is in the drawer");
+  assert.match(screen, /Model GLB \(required\)/);
+  assert.match(screen, /glbShelf\(glbModels\)/, "the options come from the shelf, not a second list");
+  assert.match(screen, /glbManifestUrl\(\)/, "the list follows the manifest, so an R2 upload needs no code change");
+  assert.match(screen, /glbVariantLabel\(/, "the third select is named for the product");
+  assert.match(screen, /A design cannot be posted until its model is chosen\./);
   assert.match(screen, /data-design-glb-missing/, "the drawer names the cuttings that have no model yet");
   assert.match(screen, /MH_CUTTINGS_OPTIONS/, "the cutting list is the chain's, not a second copy");
   const lib = read("apps/web/src/lib/admin-designs.ts");
-  assert.match(lib, /if \(!draft\.glbModel\) issues\.push\("Choose the Cutting GLB for this design\."\)/);
-  assert.match(lib, /GLB_MODELS\[draft\.glbModel\]/, "a key that is not on the shelf is refused");
+  assert.match(lib, /Choose the product this design's model is for\./);
+  assert.match(lib, /!models\[draft\.glbModel\]/, "a key that is not on the shelf is refused");
 });

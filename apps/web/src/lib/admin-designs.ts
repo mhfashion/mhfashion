@@ -2,7 +2,7 @@ import {
   normalizeDesign, parseProductTags,
   type AdminDemoData, type AdminDesign, type AdminDesignStatus, type AdminDesignSvg, type AdminProductType,
 } from "@/lib/admin-demo-data";
-import { GLB_MODELS } from "@/lib/glb-models";
+import { GLB_MODELS, glbModelKey, glbVariantLabel, type GlbBrand, type GlbModelEntry } from "@/lib/glb-models";
 
 /**
  * A design is the artwork the shop prints, uploaded as an SVG and filed against the product types it can be
@@ -22,17 +22,25 @@ export type AdminDesignDraft = {
   status: AdminDesignStatus;
   svg: AdminDesignSvg | null;
   productTypes: string[];
-  /** The Cutting GLB this design is photographed on: a shelf key such as `mh-fashion/t-shirt/crew-neck`. */
+  /** The shelf row this design is photographed on, picked in three steps: brand → product → variant. */
+  glbBrand: GlbBrand | "";
+  glbProduct: string;
+  glbVariant: string;
+  /** The composed shelf key (`mh-fashion/t-shirt/crew-neck`); stored on the design. */
   glbModel: string;
   tags: string[];
   notes: string;
 };
 
 export function emptyDesignDraft(): AdminDesignDraft {
-  return { id: null, name: "", author: "", status: "Published", svg: null, productTypes: [], glbModel: "", tags: [], notes: "" };
+  return {
+    id: null, name: "", author: "", status: "Published", svg: null, productTypes: [],
+    glbBrand: "", glbProduct: "", glbVariant: "", glbModel: "", tags: [], notes: "",
+  };
 }
 
 export function designDraftFrom(design: AdminDesign): AdminDesignDraft {
+  const shelf = design.glbModel ? GLB_MODELS[design.glbModel] : undefined;
   return {
     id: design.id,
     name: design.name,
@@ -40,6 +48,9 @@ export function designDraftFrom(design: AdminDesign): AdminDesignDraft {
     status: design.status,
     svg: design.svg ?? null,
     productTypes: [...design.productTypes],
+    glbBrand: shelf?.brand ?? "",
+    glbProduct: shelf?.product ?? "",
+    glbVariant: shelf?.variant ?? "",
     glbModel: design.glbModel ?? "",
     tags: [...design.tags],
     notes: design.notes ?? "",
@@ -47,13 +58,17 @@ export function designDraftFrom(design: AdminDesign): AdminDesignDraft {
 }
 
 /** Every problem in one pass, so the drawer marks all of them instead of one at a time. */
-export function designDraftIssues(draft: AdminDesignDraft): string[] {
+export function designDraftIssues(
+  draft: AdminDesignDraft,
+  models: Record<string, GlbModelEntry> = GLB_MODELS,
+): string[] {
   const issues: string[] = [];
   if (!draft.name.trim()) issues.push("Give the design a name.");
   if (!draft.svg) issues.push("Upload the design SVG.");
   if (draft.productTypes.length === 0) issues.push("Choose at least one product type to print it on.");
-  if (!draft.glbModel) issues.push("Choose the Cutting GLB for this design.");
-  else if (!GLB_MODELS[draft.glbModel]) issues.push(`"${draft.glbModel}" is not a model on the GLB shelf.`);
+  if (!draft.glbProduct) issues.push("Choose the product this design's model is for.");
+  else if (!draft.glbVariant) issues.push(`Choose the ${glbVariantLabel(draft.glbProduct).toLowerCase()} for this design.`);
+  else if (!models[draft.glbModel]) issues.push(`"${draft.glbModel}" is not a model on the GLB shelf.`);
   if (draft.tags.length > DESIGN_TAG_LIMIT) issues.push(`Keep the tags to ${DESIGN_TAG_LIMIT}.`);
   if (draft.tags.some((tag) => tag.length > DESIGN_TAG_MAX_LENGTH)) {
     issues.push(`A tag can be at most ${DESIGN_TAG_MAX_LENGTH} characters.`);
@@ -76,7 +91,7 @@ export function designFromDraft(draft: AdminDesignDraft, data: AdminDemoData, no
     downloads: data.designs.find((entry) => entry.id === draft.id)?.downloads ?? 0,
     svg: draft.svg,
     productTypes: types.map((type) => type.id),
-    glbModel: draft.glbModel,
+    glbModel: draft.glbModel || glbModelKey({ brand: (draft.glbBrand || "MH Fashion") as GlbBrand, product: draft.glbProduct as never, variant: draft.glbVariant }),
     tags: [...draft.tags],
     notes: draft.notes.trim(),
     updatedAt: now,

@@ -16,6 +16,29 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2026-12-08 — The design picks product → variant; the shelf can live in R2
+
+Owner: when a design is posted the product must be chosen, then the variant that product actually differs by
+(a cutting for a T-shirt, a phone model for a phone cover). The GLB files will move from GitHub to R2, so the
+picker must not be a hard-coded list.
+
+- `glb-models.ts` gained `glbShelf(models)` (product → its variants, shelf order), `glbVariantLabel(product)`
+  (Cutting / Phone model / Size / Type / Variant), `glbVariantDisplay(variant)` (`samsung/galaxy-s24` →
+  `Samsung · Galaxy S24`) and `glbManifestUrl()` (R2 manifest when `NEXT_PUBLIC_R2_PUBLIC_URL` is set, else
+  `/glb/manifest.json`).
+- `AdminDesignDraft` holds `glbBrand` / `glbProduct` / `glbVariant` and composes the stored `glbModel` key.
+  `designDraftIssues(draft, models)` refuses a missing product ("Choose the product this design's model is
+  for."), a missing variant ("Choose the cutting for this design." / "Choose the phone model…") and a key that
+  is not in the supplied shelf.
+- The drawer fetches `glbManifestUrl()` once and merges the rows over `GLB_MODELS`, so an R2 upload with a
+  manifest row is offered without a code change; the shipped shelf keeps working while the bucket is not
+  configured.
+- Verified in Chromium on `/admin/designs`: the variant select is disabled until a product is chosen, its
+  options become "Crew Neck" with `aria-label="Cutting model"`, Save lists the missing-product then the
+  missing-cutting sentence, and choosing crew-neck shows `/glb/mh-fashion/t-shirt/crew-neck/model.glb`.
+- Tests: `tests/admin-designs.test.cjs`, `tests/glb-models.test.cjs` (cascade, label per product, display
+  name, a bucket-only model accepted, manifest URL).
+
 ## 2026-12-08 — A design must name its Cutting GLB
 
 Owner: every cutting gets its own model, and posting a design must choose the product **and** the cutting
