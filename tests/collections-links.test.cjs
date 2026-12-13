@@ -33,10 +33,11 @@ test("a collection keeps only its own products", () => {
 
 test("the home page rows link where the owner asked", () => {
   const page = read("apps/web/src/app/page.tsx");
-  // Popular Products -> /popular, New Arrivals -> /new, each kind row -> its collection.
+  // Popular Products -> /popular, New Arrivals -> /new. The kind rows are gone (owner, 2026-12-13):
+  // a row per kind left four empty slots beside a lone card.
   assert.match(page, /<T k="home\.popular" \/><\/h2><a href="\/popular"/);
   assert.match(page, /<T k="home\.newArrivals" \/><\/h2><a href="\/new"/);
-  assert.match(page, /href=\{`\/collections\?category=\$\{collectionSlugForType\(type\)\}#collection-products`\}/);
+  assert.equal(/collections\?category=/.test(page), false, "a kind-row link came back");
 });
 
 test("the listing pages show two rows and a More button that adds two more", () => {

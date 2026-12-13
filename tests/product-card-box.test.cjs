@@ -32,17 +32,15 @@ test("the mh-fashion card holds its star row inside the card border", () => {
   assert.match(page, /<div className="aspect-square w-full min-h-0"><ProductCard product=\{product\} \/><\/div>/);
 });
 
-test("the home page shows the other products as cards in the rows, not as a list", () => {
+test("the home page shows the other products as cards in the two shelves, not as extra rows", () => {
   const page = read("apps/web/src/app/page.tsx");
   // The owner rejected the one-per-row "More Products" list twice: phone covers, bags and mugs belong in
-  // the same card rows as the tees (2026-12-08).
+  // the same card rows as the tees (2026-12-08). A row per kind left four empty slots beside a lone card,
+  // so the home page is the two shelves only (Plan §15.1).
   assert.equal(/data-more-products|ProductRow/.test(page), false, "the one-per-row list is back");
+  assert.equal(/data-category-shelf|shelfRowsByType/.test(page), false, "the sparse per-kind rows are back");
   assert.match(page, /<ProductStrip products=\{popular\} badges \/>/);
   assert.match(page, /<ProductStrip products=\{fresh\} badges \/>/);
-
-  // Below the two shelves each product kind gets its own card row (Phone Cover, Bag, ...).
-  assert.match(page, /const categoryRows = shelfRowsByType\(catalogue\);/);
-  assert.match(page, /data-category-shelf=\{type\}/);
 
   const shelves = read("apps/web/src/lib/product-shelves.ts");
   // The rows make room for another kind of product instead of repeating one kind.

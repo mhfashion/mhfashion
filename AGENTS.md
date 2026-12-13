@@ -1357,8 +1357,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `/collections?category=`: `t-shirts`, `kids`, `phone-covers`, `bags`, `cups`, `hoodies`
   (`collectionSlugForType`; an unknown kind falls back to its slugified `productType`).
   `matchesCollection` filters a collection's products, and Kids T-Shirts are **not** part of `t-shirts`.
-- Home links: Popular Products → `/popular`, New Arrivals → `/new`, each kind row →
-  `/collections?category=<slug>#collection-products`. Do not point a View All at `/products`.
+- Home links: Popular Products → `/popular`, New Arrivals → `/new`. Do not point a View All at `/products`.
 - `/collections` reads `searchParams.category` (a Promise in Next 16), filters `getAllProducts(60)` and names
   the collection in the heading; its tiles link to their own `?category=` (plus a Hoodies tile).
 - `/new`, `/popular` and `/collections` render through `ProductGridMore`: **two rows** of cards, then a
@@ -1367,14 +1366,13 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   2 x 5 — never hard-code 10.
 - Copy: `products.more` (EN "More" / MY "နောက်ထပ်").
 
-## Home rows: two shelves, then one row per kind (`shelfRowsByType`)
-- The order on `/` is hero → categories → Popular Products → New Arrivals → **one card row per product kind**
-  (Phone Cover, Bag, Cup, ...) → promo cards → footer. Each kind row is `[data-category-shelf="<type>"]` with a
-  heading, a View All link to `/search?q=<type>` and a `ProductStrip` of that kind's products.
-- `shelfRowsByType(products)` groups the catalogue by `productType` in first-appearance order and drops the tee
-  kinds (T-Shirt, Kids T-Shirt, Tee) because the two shelves already lead with them. A kind with one product
-  shows one card — that is the catalogue, not a layout bug.
-- The heading icon follows the kind (`TypeIcon` in `app/page.tsx`: phone cover, bag, cup, else a box).
+## Home rows: the two shelves are the only product rows (owner, 2026-12-13)
+- The order on `/` is hero → categories → Popular Products → New Arrivals → promo cards → footer
+  (`Plan/PLAN.md` §15.1). There is **no row per product kind**: a kind row held one card and four empty
+  slots, which is the empty space the owner rejects.
+- The other products (phone cover, bag, mug, hoodie, cap) ride **inside the two shelves**, put there by
+  `fillShelf`'s type spread. Do not add a third row, a kind row, or `shelfRowsByType` back; the function is
+  deleted and `tests/product-card-box.test.cjs` fails if `data-category-shelf` returns.
 
 ## The home page has no one-per-row list (owner, 2026-12-08)
 - A "More Products" list under the shelves was tried twice — first with the leftover tees, then with the non-tee

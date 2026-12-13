@@ -16,6 +16,23 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2026-12-13 — The home page is the two shelves again, with every box the same
+
+Owner: "အတိအကျ တူချင်တယ်" — the product rows must look exactly alike. The live page carried the two
+shelves plus a row per product kind, and each kind row held one card with four empty slots, which is the
+empty space the owner has rejected twice.
+
+- `app/page.tsx` renders Popular Products and New Arrivals only; the `categoryRows` map, `TypeIcon` and the
+  `data-category-shelf` sections are gone, and `shelfRowsByType` is deleted from `lib/product-shelves.ts`.
+- The other products are still on the page: `fillShelf`'s type spread puts the phone cover, tote bag, mug,
+  hoodie and cap into the two five-card shelves, so every row is full and every card is the same square.
+- `ProductCard`'s box is untouched — `flex h-full aspect-square` with the picture filling the leftover
+  height, as restored on 2026-12-08.
+- Measured in Chromium against production at 1440x900 and 390x844: two rows of five cards, every card
+  240.6 x 240.6 on desktop and 151 x 151 on a phone, no horizontal overflow.
+- `tests/product-card-box.test.cjs` now fails if `data-category-shelf` or `shelfRowsByType` comes back;
+  `tests/product-shelves.test.cjs` keeps the `fillShelf` rules and drops the kind-row tests.
+
 ## 2026-12-08 — The 3D mockup wears the live design too
 
 Owner: the artwork on the SVG mockup must appear on the 3D mockup; it did not — the 3D card only ever
