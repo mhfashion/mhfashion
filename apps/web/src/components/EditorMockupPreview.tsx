@@ -131,7 +131,7 @@ export type MockupArtworkPlacement = DesignMockupPlacement & { artworkSvg: strin
 
 type PlacementPointerHandler = (event: ReactPointerEvent<SVGElement>) => void;
 
-function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, live, livePick, onLivePointerDown, onLivePointerMove, onLivePointerUp }: { placements: MockupArtworkPlacement[]; config: EditorMockupDefinition; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; live?: MockupLiveArtwork | null; livePick?: boolean; onLivePointerDown?: PlacementPointerHandler; onLivePointerMove?: PlacementPointerHandler; onLivePointerUp?: PlacementPointerHandler }) {
+function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, live }: { placements: MockupArtworkPlacement[]; config: EditorMockupDefinition; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; live?: MockupLiveArtwork | null }) {
   const product = config.product;
   const panels = Object.keys(config.panels) as MockupPanelId[];
   const view = config.viewBox ?? { x: 0, y: 0, width: 3000, height: 3500 };
@@ -226,9 +226,6 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
                   <rect data-editor-mockup-live-selection="true" x={live.selection.x} y={live.selection.y} width={live.selection.width} height={live.selection.height} fill="none" stroke="#4c9dff" strokeWidth="1.5" strokeDasharray="7 5" vectorEffect="non-scaling-stroke" />
                 )}
               </g>
-            )}
-            {live && livePick && printArea && (
-              <path data-editor-mockup-artwork-surface={panel} d={printArea.path} fill="#000000" fillOpacity="0.001" pointerEvents="all" className="cursor-move" aria-label="Select or move design artwork" onPointerDown={onLivePointerDown} onPointerMove={onLivePointerMove} onPointerUp={onLivePointerUp} onPointerCancel={onLivePointerUp} onLostPointerCapture={onLivePointerUp} />
             )}
             {printArea && (
               <path d={printArea.path} fill="none" stroke="#f59e0b" strokeOpacity="0.75" strokeWidth="8" strokeDasharray="24 16" pointerEvents="none" data-editor-mockup-print-area={printArea.id} />
@@ -1518,7 +1515,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, livePick = false, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, onLivePointerDown, onLivePointerMove, onLivePointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; livePick?: boolean; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; onLivePointerDown?: PlacementPointerHandler; onLivePointerMove?: PlacementPointerHandler; onLivePointerUp?: PlacementPointerHandler }) {
+export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
   const config = editorMockupFor(product);
   // A shelf model is chosen per variant (a cutting, a phone brand + model); with none the product's own
@@ -1590,7 +1587,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} config={effectiveConfig} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} live={live} livePick={livePick} onLivePointerDown={onLivePointerDown} onLivePointerMove={onLivePointerMove} onLivePointerUp={onLivePointerUp} /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} config={effectiveConfig} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} live={live} /></div>
           )}
           {show3D ? (
             <>

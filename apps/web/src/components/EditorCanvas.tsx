@@ -1118,7 +1118,6 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
   const pinchStartRef = useRef<PinchFrame | null>(null);
   const activeNodeDragRef = useRef<ActiveNodeDrag | null>(null);
   const placementDragRef = useRef<PlacementDrag | null>(null);
-  const mockupLiveDragRef = useRef<{ pointerId: number; start: Point; origin: Record<string, Point> } | null>(null);
   const nextMockupPlacementIdRef = useRef(1);
   const activeArtworkStrokeRef = useRef<ActiveArtworkStroke | null>(null);
   const activeShapeDragRef = useRef<ActiveShapeDrag | null>(null);
@@ -2068,64 +2067,6 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
       moved: false,
     };
     setSelectedMockupPlacementId(placementId);
-  }
-
-  /**
-   * The Move tool's press on the mockup. The pointer is mapped through the panel transform into
-   * artwork units, the canvas hit test picks the layer, and the drag writes the canvas transform —
-   * one source of truth, so the artwork tracks the pointer exactly. A press that hits no layer is
-   * left alone, so empty space still drags the mockup card.
-   */
-  function mockupLivePointAt(event: ReactPointerEvent<Element>): Point | null {
-    const target = event.currentTarget as SVGElement;
-    const svg = target.ownerSVGElement;
-    const matrix = svg?.getScreenCTM();
-    if (!svg || !matrix) return null;
-    const point = svg.createSVGPoint();
-    point.x = event.clientX;
-    point.y = event.clientY;
-    const local = point.matrixTransform(matrix.inverse());
-    const artwork = mockupLiveArtwork.artwork;
-    return { x: (local.x - artwork.x) / (artwork.scaleX || 1), y: (local.y - artwork.y) / (artwork.scaleY || 1) };
-  }
-
-  function startMockupLiveDrag(event: ReactPointerEvent<SVGElement>) {
-    if (activeTool !== "move" || event.button !== 0 || !event.isPrimary) return;
-    const point = mockupLivePointAt(event);
-    if (!point) return;
-    const hitId = hitTestLayerAt(point);
-    if (!hitId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const ids = selectedLayerIds.includes(hitId) ? resolveLinkedLayerIds(selectedLayerIds) : [hitId];
-    if (!selectedLayerIds.includes(hitId)) selectLayer(hitId, "artwork");
-    mockupLiveDragRef.current = {
-      pointerId: event.pointerId,
-      start: point,
-      origin: Object.fromEntries(ids.map((id) => [id, canvasLayerTransforms[id] ?? { x: 0, y: 0 }])),
-    };
-  }
-
-  function moveMockupLiveDrag(event: ReactPointerEvent<SVGElement>) {
-    const drag = mockupLiveDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const point = mockupLivePointAt(event);
-    if (!point) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const clamp = (value: number) => Math.max(-CANVAS_LAYER_TRAVEL_LIMIT, Math.min(CANVAS_LAYER_TRAVEL_LIMIT, value));
-    const dx = point.x - drag.start.x;
-    const dy = point.y - drag.start.y;
-    setCanvasLayerTransforms((current) => ({
-      ...current,
-      ...Object.fromEntries(Object.entries(drag.origin).map(([id, origin]) => [id, { x: clamp(origin.x + dx), y: clamp(origin.y + dy) }])),
-    }));
-  }
-
-  function endMockupLiveDrag(event: ReactPointerEvent<SVGElement>) {
-    if (mockupLiveDragRef.current?.pointerId !== event.pointerId) return;
-    mockupLiveDragRef.current = null;
   }
 
   function moveMockupPlacement(event: ReactPointerEvent<SVGElement>) {
@@ -3788,10 +3729,6 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
                   showGrid={showGrid}
                   selectedPlacementId={selectedMockupPlacementId}
                   live={mockupLiveArtwork}
-                  livePick={activeTool === "move"}
-                  onLivePointerDown={startMockupLiveDrag}
-                  onLivePointerMove={moveMockupLiveDrag}
-                  onLivePointerUp={endMockupLiveDrag}
                   onPlacementPointerDown={startMockupPlacementMove}
                   onPlacementPointerMove={moveMockupPlacement}
                   onPlacementPointerUp={endMockupPlacementMove}

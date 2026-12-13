@@ -16,6 +16,24 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2026-12-08 — The SVG mockup mirrors the canvas one way
+
+Owner: dragging on the SVG mockup must never move the canvas artwork, dragging on the canvas must move the
+mockup, and artwork dragged off the canvas must still be painted on the mockup.
+
+- The mockup's live pick surface is gone: `MockupSvgSurface` no longer renders
+  `[data-editor-mockup-artwork-surface]`, `EditorMockupPreview` dropped `livePick`/`onLivePointer*`, and
+  `EditorCanvas` dropped `startMockupLiveDrag`/`moveMockupLiveDrag`/`endMockupLiveDrag` and
+  `mockupLiveDragRef`. The canvas drag is the only writer of `canvasLayerTransforms`, so the mirror is one way.
+  A press on the card still drags the card itself, which is the editor's node behaviour.
+- Off-canvas artwork stays on the mockup: the live group has no `clipPath` and the mirror is every layer
+  (minus the ones dropped on the mockup as placements) — visibility, not canvas bounds, decides.
+- Verified in Chromium at 1440x900 with a seeded text layer and the 2D mockup card: a 70 px drag on the mockup
+  left the canvas layer box byte-identical; an 80 px canvas drag moved the mirrored artwork; four 260 px drags
+  pushed the layer past the canvas edge (x 899 against a canvas ending at 858) and the mockup still painted
+  both of its ink nodes.
+- Tests: `tests/editor-mockup-live-artwork.test.cjs`.
+
 ## 2026-12-08 — The design picks product → variant; the shelf can live in R2
 
 Owner: when a design is posted the product must be chosen, then the variant that product actually differs by

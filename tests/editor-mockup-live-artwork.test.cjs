@@ -18,16 +18,22 @@ test("the SVG mockup draws the live design with the canvas renderer", () => {
   assert.doesNotMatch(svgSurface, /clipPath/, "the live design is not clipped to the print area");
 });
 
-test("the Move tool picks and drags the same layers on the mockup", () => {
-  assert.match(svgSurface, /data-editor-mockup-artwork-surface=\{panel\}/, "the Move tool has a pick surface on the mockup");
-  assert.match(svgSurface, /onPointerDown=\{onLivePointerDown\}/, "the surface owns the press");
-  assert.match(canvas, /live=\{mockupLiveArtwork\}/, "the 2D mockup is given the live design");
-  assert.match(canvas, /livePick=\{activeTool === "move"\}/, "picking is limited to the Move tool");
-  assert.match(canvas, /const hitId = hitTestLayerAt\(point\);\n    if \(!hitId\) return;/, "a press that hits no layer leaves the card drag alone");
-  assert.match(canvas, /function mockupLivePointAt\(/, "pointer positions are mapped into artwork units");
-  assert.match(canvas, /point\.matrixTransform\(matrix\.inverse\(\)\)/, "the mapping goes through the SVG's own screen matrix");
-  assert.match(canvas, /x: \(local\.x - artwork\.x\) \/ \(artwork\.scaleX \|\| 1\)/, "the panel transform is undone, so no offset is introduced");
-  assert.match(canvas, /x: clamp\(origin\.x \+ dx\), y: clamp\(origin\.y \+ dy\)/, "the drag writes the artwork-unit delta into the canvas transform");
+test("the mockup is a preview: a press on it never moves the canvas", () => {
+  assert.doesNotMatch(svgSurface, /data-editor-mockup-artwork-surface/, "there is no pick surface over the live design");
+  assert.doesNotMatch(svgSurface, /onLivePointerDown/, "the surface owns no press");
+  assert.doesNotMatch(canvas, /startMockupLiveDrag|moveMockupLiveDrag|endMockupLiveDrag|mockupLiveDragRef/,
+    "no handler writes a canvas transform from the mockup");
+  assert.doesNotMatch(canvas, /livePick=/, "picking is gone with the surface");
+  assert.match(canvas, /live=\{mockupLiveArtwork\}/, "the 2D mockup is still given the live design");
+  assert.match(canvas, /setCanvasLayerTransforms\(\(current\) => \(\{/, "the canvas drag is the only writer");
+});
+
+test("artwork dragged off the canvas still paints on the mockup", () => {
+  // The live group is not clipped to the print area and the mirror is not limited to on-canvas layers.
+  assert.doesNotMatch(svgSurface, /clipPath/, "nothing crops the live design");
+  assert.match(canvas, /layers: layers\.filter\(\(layer\) => !mockupArtworkPlacements\.some\(\(placement\) => placement\.layerId === layer\.id\)\)/,
+    "every layer is mirrored, not only the ones inside the canvas");
+  assert.doesNotMatch(canvas, /layers: layers\.filter\(\(layer\) => layer\.visible && /, "visibility, not canvas bounds, decides");
 });
 
 test("the mockup mirrors the canvas through the printed panel", () => {
