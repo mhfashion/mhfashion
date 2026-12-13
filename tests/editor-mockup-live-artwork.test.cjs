@@ -43,3 +43,18 @@ test("the mockup mirrors the canvas through the printed panel", () => {
   assert.match(canvas, /!mockupArtworkPlacements\.some\(\(placement\) => placement\.layerId === layer\.id\)/, "a placed copy is not painted twice");
   assert.match(canvas, /import \{ mockupPrintAreaFor \} from "@\/lib\/editor-mockups";/, "the print-area rule is the shared one");
 });
+
+test("the 3D mockup wears the same live design", () => {
+  const threeD = mockup.slice(mockup.indexOf("function ThreeDPreview"), mockup.indexOf("/** Compact product-page viewer"));
+  // The GLB decal is a texture, so the canvas serializes the export renderer the download writes.
+  assert.match(canvas, /setLiveArtworkSvg\(serializeArtworkSvg\(exportSvgRef\.current\)\)/,
+    "the live artwork comes from the one export renderer");
+  assert.match(canvas, /mode="3d"[\s\S]{0,120}liveArtworkSvg=\{liveArtworkSvg\}/,
+    "the 3D card is given the serialized design");
+  assert.match(mockup, /liveArtworkSvg\?: string/, "the preview accepts it");
+  assert.match(threeD, /id: "editor-live-front"/, "it becomes a front-panel placement");
+  assert.match(threeD, /panel: "front-body" as const/, "on the chest");
+  assert.match(threeD, /bounds: \{ x: 0, y: 0, width: 1000, height: 1200 \}/, "the whole artwork canvas maps onto the panel");
+  assert.match(threeD, /const shirtPlacements = useMemo<MockupArtworkPlacement\[\]>\(/, "memoized, so a rotation drag does not reload every texture");
+  assert.equal((threeD.match(/placements=\{shirtPlacements\}/g) ?? []).length, 3, "all three surfaces (SVG-built, GLB, extruded) paint it");
+});

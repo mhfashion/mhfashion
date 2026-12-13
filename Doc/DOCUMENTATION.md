@@ -16,6 +16,25 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2026-12-08 — The 3D mockup wears the live design too
+
+Owner: the artwork on the SVG mockup must appear on the 3D mockup; it did not — the 3D card only ever
+received the artwork dropped onto it (`mockupArtworkPlacements`), never the canvas.
+
+- A GLB decal is a texture, so the canvas serializes its own export renderer:
+  `setLiveArtworkSvg(serializeArtworkSvg(exportSvgRef.current))` after a 120 ms pause on
+  `layers` / `canvasLayerTransforms` / `canvasLayerScales` / `canvasLayerRotations`. The same renderer
+  "Download my design" writes, so the shirt and the file cannot disagree.
+- `EditorCanvas` passes `liveArtworkSvg` to the 3D card; `ThreeDPreview` turns it into one `front-body`
+  placement (`bounds` 0,0,1000,1200) ahead of any dropped copies and hands the memoized list
+  (`shirtPlacements`) to all three surfaces — the SVG-built shirt, the GLB and the extruded path model.
+- Memoizing matters: a fresh array on every render tore the scene down and reloaded every texture.
+- Verified in Chromium at 1440x900 with the 2D and 3D cards side by side: typed "MH FASHION" paints on
+  both; a 90x120 px canvas drag moves the decal on the shirt the same way it moves the 2D print; no
+  console errors. The decal follows the documented `source: "config"` whole-panel mapping, so it is a
+  little larger than the 2D print box (the box is wider than the panel) but sits in the same place.
+- Tests: `tests/editor-mockup-live-artwork.test.cjs`.
+
 ## 2026-12-08 — The SVG mockup mirrors the canvas one way
 
 Owner: dragging on the SVG mockup must never move the canvas artwork, dragging on the canvas must move the

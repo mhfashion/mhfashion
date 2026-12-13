@@ -625,6 +625,9 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
   const [isDrawingStroke, setIsDrawingStroke] = useState(false);
   const [toolNotice, setToolNotice] = useState("");
   const exportSvgRef = useRef<SVGSVGElement>(null);
+  // The 3D card's decal is a texture, so it needs the artwork as markup. Serializing the export
+  // renderer (the one "Download my design" writes) keeps the shirt and the file identical.
+  const [liveArtworkSvg, setLiveArtworkSvg] = useState("");
   const [selectedShape, setSelectedShape] = useState<EditorShapePreset>("rectangle");
   const [shapeDrawing, setShapeDrawing] = useState<ActiveShapeDrag | null>(null);
   const [gradientDrawing, setGradientDrawing] = useState<ActiveGradientDrag | null>(null);
@@ -944,6 +947,13 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
     const panels = Object.keys(mockupConfig.panels) as MockupPanelId[];
     return panels.find((panel) => mockupPrintAreaFor(mockupConfig, panel)?.side === "front") ?? panels[0] ?? "front-body";
   }, [mockupConfig]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setLiveArtworkSvg(serializeArtworkSvg(exportSvgRef.current));
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [layers, canvasLayerTransforms, canvasLayerScales, canvasLayerRotations]);
+
   const mockupLiveArtwork = useMemo<MockupLiveArtwork>(() => {
     const area = mockupPrintAreaFor(mockupConfig, mockupLivePanel);
     return {
@@ -3809,7 +3819,7 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
-                <EditorMockupPreview mode="3d" product={product} variant={cutting} placements={mockupArtworkPlacements} />
+                <EditorMockupPreview mode="3d" product={product} variant={cutting} placements={mockupArtworkPlacements} liveArtworkSvg={liveArtworkSvg} />
                 <button
                   type="button"
                   data-editor-mockup-close="3d"

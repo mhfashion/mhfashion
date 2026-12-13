@@ -104,8 +104,8 @@ test("SVG and 3D Mockup cards have independent close controls", () => {
 });
 
 test("the original GLB garment remains the 3D surface and mirrors every placed layer", () => {
-  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{modelUrl\} modelFallback=\{modelFallback\} onError=\{onModelError\} placements=\{placements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
-  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{placements\} \/>/);
+  assert.match(component, /<GLBGarmentSurface rotation=\{rotation\} fitMargin=\{config\.fitMargin\} modelUrl=\{modelUrl\} modelFallback=\{modelFallback\} onError=\{onModelError\} placements=\{shirtPlacements\} garmentColor=\{config\.modelColor\} printAreas=\{config\.printAreas\} \/>/);
+  assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{shirtPlacements\} \/>/);
   assert.match(component, /nextPlacements\.forEach\(\(placement\) =>/);
   assert.match(component, /new DecalGeometry\(/);
   assert.match(component, /hitMesh/);

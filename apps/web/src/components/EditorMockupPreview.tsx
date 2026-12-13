@@ -1375,7 +1375,7 @@ function EditorRotate3DIcon() {
 
 const USE_SVG_BUILT_TSHIRT = false;
 
-function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError, placements }: { rotation: number; config: EditorMockupDefinition; modelUrl?: string; modelFallback?: string; onModelError: () => void; placements: MockupArtworkPlacement[] }) {
+function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError, placements, liveArtworkSvg }: { rotation: number; config: EditorMockupDefinition; modelUrl?: string; modelFallback?: string; onModelError: () => void; placements: MockupArtworkPlacement[]; liveArtworkSvg?: string }) {
   // The T-shirt is built from the SVG panel paths; the authored GLB stays as a fallback if the
   // path mesh cannot be assembled.
   const [svgFailed, setSvgFailed] = useState(false);
@@ -1383,14 +1383,32 @@ function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError
   // authored GLB's silhouette (sleeve cap, crew neck, shoulder slope). Keep the GLB as the
   // shipped look until that comparison passes.
   const svgShirt = USE_SVG_BUILT_TSHIRT && config.product === "T-Shirt" && !svgFailed;
+  // The editor's live design is the print, so it goes on the shirt beside any dropped copies.
+  // A new array identity only when the serialized artwork changes, or a rotate drag would reload
+  // every decal texture.
+  const shirtPlacements = useMemo<MockupArtworkPlacement[]>(() => (
+    liveArtworkSvg
+      ? [{
+        id: "editor-live-front",
+        layerId: "editor-live-front",
+        panel: "front-body" as const,
+        offsetX: 0,
+        offsetY: 0,
+        scale: { x: 1, y: 1 },
+        rotation: 0,
+        bounds: { x: 0, y: 0, width: 1000, height: 1200 },
+        artworkSvg: liveArtworkSvg,
+      }, ...placements]
+      : placements
+  ), [liveArtworkSvg, placements]);
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={Object.keys(config.panels).join(",")}>
       {svgShirt ? (
-        <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={() => setSvgFailed(true)} placements={placements} garmentColor={config.modelColor} />
+        <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={() => setSvgFailed(true)} placements={shirtPlacements} garmentColor={config.modelColor} />
       ) : modelUrl ? (
-        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={placements} garmentColor={config.modelColor} printAreas={config.printAreas} />
+        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} />
       ) : (
-        <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={placements} />
+        <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={shirtPlacements} />
       )}
     </div>
   );
@@ -1515,7 +1533,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
   );
 }
 
-export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
+export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, liveArtworkSvg, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; liveArtworkSvg?: string; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
   const config = editorMockupFor(product);
   // A shelf model is chosen per variant (a cutting, a phone brand + model); with none the product's own
@@ -1577,7 +1595,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
         <div className={`relative ${show3D ? "aspect-[5/6]" : "aspect-square"} w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm`} data-editor-mockup-view={show3D ? "3d" : "svg"} data-editor-mockup-product={product}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
-              <ThreeDPreview rotation={rotation} config={effectiveConfig} modelUrl={modelUrl ?? effectiveConfig.modelUrl} modelFallback={modelFallback ?? effectiveConfig.modelFallback} onModelError={handleModelError} placements={placements} />
+              <ThreeDPreview rotation={rotation} config={effectiveConfig} modelUrl={modelUrl ?? effectiveConfig.modelUrl} modelFallback={modelFallback ?? effectiveConfig.modelFallback} onModelError={handleModelError} placements={placements} liveArtworkSvg={liveArtworkSvg} />
             </div>
           ) : show3D ? (
             <div className="absolute inset-2 flex items-center justify-center [perspective:900px]" data-editor-mockup-interactive="true">
