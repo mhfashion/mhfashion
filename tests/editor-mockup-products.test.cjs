@@ -114,15 +114,19 @@ test("the T-shirt keeps its authored GLB and four SVG panels", () => {
   assert.match(component, /modelUrl: EDITOR_TSHIRT_MODEL_URL/);
   assert.match(component, /modelFallback: EDITOR_TSHIRT_MODEL_FALLBACK/);
   assert.match(component, /Phone: withGlbModel\(PHONE_MOCKUP\)/, "the shelf dresses the phone when its model arrives");
-  assert.match(component, /return EDITOR_MOCKUPS\[product\] \?\? TSHIRT_MOCKUP/);
+  // The product's R2 pack overrides the built-in file URLs; the built-in definition is the fallback.
+  assert.match(component, /const base = EDITOR_MOCKUPS\[product\] \?\? TSHIRT_MOCKUP/);
+  assert.match(component, /r2AssetsFor\(product, variant\)/);
 });
 
 test("the editor selects the mockup by product and drops panels the product does not have", () => {
-  assert.match(canvas, /const mockupConfig = editorMockupFor\(product\)/);
+  assert.match(canvas, /const mockupDefinition = useMemo\(\(\) => editorMockupFor\(product, cutting\), \[product, cutting\]\)/);
+  assert.match(canvas, /const mockupConfig = useEditorMockupConfig\(mockupDefinition\)/);
   assert.match(canvas, /<EditorMockupPreview\s+mode="2d"\s+product=\{product\}/);
   assert.match(canvas, /<EditorMockupPreview mode="3d" product=\{product\}/);
   assert.match(canvas, /current\.filter\(\(placement\) => mockupConfig\.panels\[placement\.panel\]\)/);
-  assert.match(component, /const config = editorMockupFor\(product\)/);
+  assert.match(component, /const config = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
+  assert.match(component, /const effectiveConfig = useEditorMockupConfig\(config\)/);
   assert.match(component, /aria-label=\{config\.label\}/);
   assert.match(component, /href=\{config\.svgUrl\}/);
   assert.match(component, /data-editor-mockup-product=\{product\}/);

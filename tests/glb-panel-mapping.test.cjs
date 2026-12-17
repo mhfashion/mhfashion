@@ -11,6 +11,9 @@ const {
   inlineArtworkImages,
   MOCKUP_PANEL_BOUNDS,
   modelOrientationYaw,
+  printPanelForMeshName,
+  printPlaneFromGeometry,
+  projectPlacementToPrintPlane,
   projectSvgPlacementToGlb,
 } = loadModule("apps/web/src/lib/glb-panel-mapping.ts");
 
@@ -235,4 +238,76 @@ test("a photo the proxy cannot fetch keeps its URL", async () => {
   const artwork = '<image href="https://picsum.photos/seed/x/10/10"/>';
   const inlined = await inlineArtworkImages(artwork, async () => new Response("nope", { status: 502 }));
   assert.match(inlined, /picsum\.photos/);
+});
+
+/** A flat rectangle in the XY plane, facing +Z, as the shop's exporter writes a print surface. */
+function flatPrintMesh(width, height) {
+  const positions = [0, 0, 0, width, 0, 0, width, height, 0, 0, height, 0];
+  const normals = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
+  return { positions, normals, indices: [0, 1, 2, 0, 2, 3] };
+}
+
+function canonicalFor(geometry, scale = 1, center = { x: 0, y: 0, z: 0 }) {
+  return { yaw: 0, positions: geometry.positions, normals: geometry.normals, indices: geometry.indices, size: { x: 1, y: 1, z: 1 }, center, scale, torsoHalfX: 0.2 };
+}
+
+test("a named print mesh names the panel it belongs to", () => {
+  assert.equal(printPanelForMeshName("Print_Back"), "back-body");
+  assert.equal(printPanelForMeshName("print_front"), "front-body");
+  assert.equal(printPanelForMeshName("Print_Left_Sleeve"), "left-sleeve");
+  assert.equal(printPanelForMeshName("Print_RightSleeve"), "right-sleeve");
+  assert.equal(printPanelForMeshName("Case_Body"), null);
+  assert.equal(printPanelForMeshName("Print_Top"), null);
+});
+
+test("the print plane is the mesh's own rectangle, in the canonical frame", () => {
+  const plane = printPlaneFromGeometry(flatPrintMesh(0.067, 0.1381), canonicalFor(flatPrintMesh(0.067, 0.1381)));
+  assert.ok(plane);
+  assert.ok(Math.abs(plane.width - 0.067) < 1e-9);
+  assert.ok(Math.abs(plane.height - 0.1381) < 1e-9);
+  assert.deepEqual(plane.normal, { x: 0, y: 0, z: 1 });
+  assert.deepEqual(plane.axisX, { x: 1, y: 0, z: 0 });
+  assert.deepEqual(plane.axisY, { x: 0, y: 1, z: 0 });
+  assert.ok(Math.abs(plane.center.x - 0.0335) < 1e-9);
+  assert.ok(Math.abs(plane.center.y - 0.06905) < 1e-9);
+});
+
+test("the canonical scale and centre move the plane with the model", () => {
+  const geometry = flatPrintMesh(1, 2);
+  const plane = printPlaneFromGeometry(geometry, canonicalFor(geometry, 10, { x: 5, y: 5, z: 5 }));
+  assert.ok(plane);
+  assert.ok(Math.abs(plane.width - 10) < 1e-9);
+  assert.ok(Math.abs(plane.height - 20) < 1e-9);
+  assert.ok(Math.abs(plane.center.x - -45) < 1e-9);
+  assert.ok(Math.abs(plane.center.y - -40) < 1e-9);
+});
+
+test("a placement maps onto its slice of the print plane", () => {
+  const geometry = flatPrintMesh(100, 200);
+  const plane = printPlaneFromGeometry(geometry, canonicalFor(geometry));
+  const area = { x: 0, y: 0, width: 1000, height: 1200 };
+  const full = projectPlacementToPrintPlane({ center: { x: 500, y: 600 }, width: 1000, height: 1200, rotation: 0 }, area, plane);
+  assert.ok(Math.abs(full.position.x - 50) < 1e-9);
+  assert.ok(Math.abs(full.position.y - 100) < 1e-9);
+  assert.ok(Math.abs(full.position.z - 0.001) < 1e-9);
+  assert.ok(Math.abs(full.width - 100) < 1e-9);
+  assert.ok(Math.abs(full.height - 200) < 1e-9);
+
+  const quarter = projectPlacementToPrintPlane({ center: { x: 250, y: 300 }, width: 500, height: 600, rotation: 0 }, area, plane);
+  assert.ok(Math.abs(quarter.position.x - 25) < 1e-9);
+  assert.ok(Math.abs(quarter.position.y - 150) < 1e-9);
+  assert.ok(Math.abs(quarter.width - 50) < 1e-9);
+  assert.ok(Math.abs(quarter.height - 100) < 1e-9);
+
+  const turned = projectPlacementToPrintPlane({ center: { x: 500, y: 600 }, width: 100, height: 100, rotation: 90 }, area, plane);
+  assert.ok(Math.abs(turned.basis.x.x) < 1e-9, "a 90 degree turn swaps the plane axes");
+  assert.ok(Math.abs(Math.abs(turned.basis.x.y) - 1) < 1e-9);
+});
+
+test("a back-facing print plane is mirrored so the artwork reads the right way round", () => {
+  const geometry = flatPrintMesh(10, 20);
+  geometry.normals = geometry.normals.map((value, index) => (index % 3 === 2 ? -1 : value));
+  const plane = printPlaneFromGeometry(geometry, canonicalFor(geometry));
+  assert.deepEqual(plane.normal, { x: 0, y: 0, z: -1 });
+  assert.deepEqual(plane.axisX, { x: -1, y: 0, z: 0 });
 });

@@ -16,6 +16,38 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2026-12-13 — The mockup is the product's own files from R2
+
+Owner: the editor's mockup must be product-accurate, and the mockups are uploaded to R2, not `public/`.
+
+- A product's mockup is three files in the bucket: `GLB/<Family>/<series>/<model>/<file>.glb`,
+  `mockups/<Family>/<series>/<model>/<file>.svg` and `designs/<Family>/<design>.svg`. `lib/r2-assets.ts`
+  names one pack per product and `editorMockupFor` overlays it on the built-in definition, so the built-in
+  phone cover stays the fallback for a product whose files are not uploaded yet. The sample pack is the
+  iPhone 6.
+- The bucket sends no CORS header, so the GLB is fetched through `/api/image-proxy?type=model` (bytes must
+  start with `glTF`) and the design through the new `/api/design-svg`, which returns the artwork alone on
+  this origin.
+- The exporter's mockup SVG carries the **print area**, not the garment (`print-area-back` with red/blue
+  guides). `lib/svg-mockup.ts` reads it as `printOnly`, makes that area the panel and fills it with the case
+  gradient, so the drawing's guides are not painted as product art.
+- The exporter's GLB names the printed surface (`Print_Back`). `lib/glb-panel-mapping.ts` measures that mesh
+  and the 3D card puts the artwork on a plane there instead of cutting a decal into a garment silhouette;
+  the named print mesh is hidden and the model keeps its authored materials.
+- The live canvas design now mirrors onto the panel the mockup actually prints: `liveMockupPanel(config)` is
+  shared by the 2D card and the 3D card (it was hard-coded to `front-body`, a panel a phone cover does not
+  have).
+- Three defects found by driving the real page, all fixed: the Illustrator export declares DTD entities
+  (`xmlns:x="&ns_extend;"`), which made the browser refuse the file once the DOCTYPE was stripped; an SVG
+  without `width`/`height` decodes at 150 px tall, so the design arrived as a 73 x 150 texture (the route now
+  writes 993 x 2048 from the `viewBox`); and the 3D card gated its live design on `live`, which it is never
+  given, so the sample design stayed on the case after the canvas had artwork.
+- Verified in Chromium at 1440x900 and 390x844: the phone case shows the owner's floral design on both cards,
+  a pencil stroke on the canvas appears on the case's printed face at the same position on both, the T-shirt
+  cards are unchanged, no console errors and no horizontal overflow.
+- Tests: `tests/r2-assets.test.cjs`, `tests/design-svg.test.cjs`, the print-plane cases in
+  `tests/glb-panel-mapping.test.cjs`, the print-only cases in `tests/svg-mockup.test.cjs`.
+
 ## 2026-12-13 — The home page is the two shelves again, with every box the same
 
 Owner: "အတိအကျ တူချင်တယ်" — the product rows must look exactly alike. The live page carried the two

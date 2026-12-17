@@ -1,0 +1,121 @@
+import type { EditorProduct } from "@/lib/editor-product";
+
+/**
+ * The shop's R2 asset layout (owner, 2026-12-17):
+ *
+ *   GLB/<Family>/<series>/<model>/<file>.glb
+ *   mockups/<Family>/<series>/<model>/<file>.svg
+ *   designs/<Family>/<design name>.svg
+ *
+ * One pack ties a product to the three files that make its mockup: the print-area SVG, the authored
+ * GLB and (optionally) a sample design. The folders are the owner's own names — `Phones`, `iphones`,
+ * `iphone6` — so the segments keep their case and spaces and are only percent-encoded, never
+ * slugified: a renamed folder must not silently point at a different object.
+ */
+
+export const R2_DEFAULT_PUBLIC_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev";
+
+export const R2_ASSET_BASE = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? R2_DEFAULT_PUBLIC_URL)
+  .trim()
+  .replace(/\/+$/, "");
+
+export type R2AssetPack = {
+  /** The editor product this pack dresses. */
+  product: EditorProduct;
+  /** The shelf variant it dresses, when it is one of several (`crew-neck`, `samsung/galaxy-s24`). */
+  variant?: string;
+  /** `Phones`, `T-Shirts`. */
+  family: string;
+  /** `iphones`, `tees`. */
+  series: string;
+  /** The model folder: `iphone6`. */
+  model: string;
+  /** The file stem: `iphone-6` → `iphone-6.glb`, `iphone-6.svg`. */
+  file: string;
+  /** The design SVG stem under `designs/<family>/`: `iphone-6 Design 1`. */
+  design?: string;
+  /** Explicit URLs for a file that predates the folder layout (the shipped T-shirt pair). */
+  mockupUrl?: string;
+  modelUrl?: string;
+};
+
+export type R2AssetUrls = {
+  mockupSvgUrl: string;
+  modelUrl: string;
+  designSvgUrl?: string;
+};
+
+const SEGMENT = /^[A-Za-z0-9](?:[A-Za-z0-9 ._-]{0,63})$/;
+
+/**
+ * A folder or file name the shop may type: letters, digits, spaces, `.`, `_` and `-`. No `/`, no
+ * `..`, no leading dot and no URL syntax, so a pack can never address another host or escape its
+ * prefix.
+ */
+export function isSafeR2Segment(segment: string): boolean {
+  return SEGMENT.test(segment) && !segment.includes("..") && !/[ .]$/.test(segment);
+}
+
+/** `iphone-6 Design 1` → `iphone-6%20Design%201`; a slash or `..` is refused outright. */
+export function r2EncodeSegment(segment: string): string {
+  if (!isSafeR2Segment(segment)) throw new Error(`Unsafe R2 segment: ${segment}`);
+  return encodeURIComponent(segment);
+}
+
+function assetUrl(base: string, segments: string[], file: string): string {
+  const path = segments.map(r2EncodeSegment).join("/");
+  return `${base}/${path}/${encodeURIComponent(file)}`;
+}
+
+/** The three URLs a pack resolves to, under `base` (the public bucket origin). */
+export function r2PackUrls(pack: R2AssetPack, base: string = R2_ASSET_BASE): R2AssetUrls {
+  const folder = [pack.family, pack.series, pack.model];
+  return {
+    mockupSvgUrl: pack.mockupUrl ?? assetUrl(base, ["mockups", ...folder], `${pack.file}.svg`),
+    modelUrl: pack.modelUrl ?? assetUrl(base, ["GLB", ...folder], `${pack.file}.glb`),
+    designSvgUrl: pack.design
+      ? `${base}/designs/${r2EncodeSegment(pack.family)}/${encodeURIComponent(`${pack.design}.svg`)}`
+      : undefined,
+  };
+}
+
+/**
+ * The packs the shop has uploaded. The phone sample is the first structured one; the T-shirt keeps
+ * the two files already in the bucket until its folder layout is uploaded, so nothing moves today.
+ */
+export const R2_ASSET_PACKS: R2AssetPack[] = [
+  {
+    product: "Phone",
+    family: "Phones",
+    series: "iphones",
+    model: "iphone6",
+    file: "iphone-6",
+    design: "iphone-6 Design 1",
+  },
+  {
+    product: "T-Shirt",
+    family: "T-Shirts",
+    series: "tees",
+    model: "tshirt",
+    file: "t-shirt",
+    mockupUrl: `${R2_ASSET_BASE}/mockups/t%20shirt%20patten.svg`,
+    modelUrl: `${R2_ASSET_BASE}/models/t-shirt.glb`,
+  },
+];
+
+/** The pack that dresses a product, the exact variant first. */
+export function r2AssetPackFor(product: EditorProduct, variant?: string | null): R2AssetPack | null {
+  const packs = R2_ASSET_PACKS.filter((pack) => pack.product === product);
+  if (!packs.length) return null;
+  if (variant) {
+    const exact = packs.find((pack) => pack.variant === variant);
+    if (exact) return exact;
+  }
+  return packs.find((pack) => !pack.variant) ?? null;
+}
+
+/** The URLs a product's mockup loads, or null when the shop has uploaded nothing for it. */
+export function r2AssetsFor(product: EditorProduct, variant?: string | null): R2AssetUrls | null {
+  const pack = r2AssetPackFor(product, variant);
+  return pack ? r2PackUrls(pack) : null;
+}

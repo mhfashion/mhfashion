@@ -7,6 +7,7 @@ const read = (relativePath) => readFileSync(path.join(__dirname, "..", relativeP
 const mockup = read("apps/web/src/components/EditorMockupPreview.tsx");
 const canvas = read("apps/web/src/components/EditorCanvas.tsx");
 const svgSurface = mockup.slice(mockup.indexOf("function MockupSvgSurface"), mockup.indexOf("function TShirtFace"));
+const definitions = read("apps/web/src/lib/editor-mockups.ts");
 
 test("the SVG mockup draws the live design with the canvas renderer", () => {
   assert.match(mockup, /export type MockupLiveArtwork = \{/, "the mockup takes a live artwork view");
@@ -37,8 +38,9 @@ test("artwork dragged off the canvas still paints on the mockup", () => {
 });
 
 test("the mockup mirrors the canvas through the printed panel", () => {
-  assert.match(canvas, /const mockupLivePanel = useMemo<MockupPanelId>\(/, "one panel is chosen for the mirror");
-  assert.match(canvas, /mockupPrintAreaFor\(mockupConfig, panel\)\?\.side === "front"/, "the front print area is the printed one");
+  assert.match(canvas, /const mockupLivePanel = useMemo<MockupPanelId>\(\(\) => liveMockupPanel\(mockupConfig\), \[mockupConfig\]\)/, "one panel is chosen for the mirror");
+  assert.match(definitions, /mockupPrintAreaFor\(config, panel\)\?\.side === "front"/, "the front print area is the printed one");
+  assert.match(definitions, /return panels\.find\(\(panel\) => mockupPrintAreaFor\(config, panel\)\?\.side === "front"\) \?\? panels\[0\] \?\? "front-body"/, "a product with no front print uses its own surface");
   assert.match(canvas, /offsets: canvasLayerTransforms/, "one transform source for both surfaces");
   assert.match(canvas, /!mockupArtworkPlacements\.some\(\(placement\) => placement\.layerId === layer\.id\)/, "a placed copy is not painted twice");
   assert.match(canvas, /import \{ mockupPrintAreaFor \} from "@\/lib\/editor-mockups";/, "the print-area rule is the shared one");
@@ -52,8 +54,9 @@ test("the 3D mockup wears the same live design", () => {
   assert.match(canvas, /mode="3d"[\s\S]{0,120}liveArtworkSvg=\{liveArtworkSvg\}/,
     "the 3D card is given the serialized design");
   assert.match(mockup, /liveArtworkSvg\?: string/, "the preview accepts it");
-  assert.match(threeD, /id: "editor-live-front"/, "it becomes a front-panel placement");
-  assert.match(threeD, /panel: "front-body" as const/, "on the chest");
+  assert.match(threeD, /id: "editor-live-front"/, "it becomes the printed panel's placement");
+  assert.match(threeD, /const livePanel = liveMockupPanel\(config\)/, "on the panel the mockup prints");
+  assert.match(threeD, /panel: livePanel,/, "the same panel the 2D card mirrors");
   assert.match(threeD, /bounds: \{ x: 0, y: 0, width: 1000, height: 1200 \}/, "the whole artwork canvas maps onto the panel");
   assert.match(threeD, /const shirtPlacements = useMemo<MockupArtworkPlacement\[\]>\(/, "memoized, so a rotation drag does not reload every texture");
   assert.equal((threeD.match(/placements=\{shirtPlacements\}/g) ?? []).length, 3, "all three surfaces (SVG-built, GLB, extruded) paint it");

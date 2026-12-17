@@ -5,12 +5,15 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
 import type { EditorProduct } from "@/lib/editor-product";
-import { PHONE_MOCKUP, mockupPrintAreaFor, printAreaFromArtwork, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId, type MockupPanelTransform } from "@/lib/editor-mockups";
-import { mergeSvgMockupConfig, parseSvgMockup, type SvgMockupPrintArea, type SvgMockupReading } from "@/lib/svg-mockup";
+import { PHONE_MOCKUP, liveMockupPanel, mockupPrintAreaFor, printAreaFromArtwork, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId, type MockupPanelTransform } from "@/lib/editor-mockups";
+import type { SvgMockupPrintArea } from "@/lib/svg-mockup";
+import { useEditorMockupConfig } from "@/lib/use-editor-mockup";
+import { r2AssetsFor } from "@/lib/r2-assets";
+import { designLayersHaveArtwork } from "@/lib/design-draft";
 import { SVG_GARMENT_TARGET_HEIGHT, bodyPlacement, buildSvgGarment, sleevePlacement, type SvgGarmentAssembly } from "@/lib/svg-garment";
 import { createFabricNormalMap } from "@/lib/fabric-normal-map";
 import GarmentRealisticLayer from "@/components/GarmentRealisticLayer";
@@ -24,10 +27,14 @@ import {
   canonicalizeModel,
   inlineArtworkImages,
   MOCKUP_PANEL_BOUNDS,
+  printPanelForMeshName,
+  printPlaneFromGeometry,
+  projectPlacementToPrintPlane,
   projectSvgPlacementToGlb,
   type Bounds2,
   type GlbPanelRegion,
   type GlbPanelRegions,
+  type GlbPrintPlaneGeometry,
   type MeshGeometryData,
 } from "@/lib/glb-panel-mapping";
 
@@ -119,8 +126,21 @@ export const EDITOR_MOCKUPS: Record<EditorProduct, EditorMockupDefinition> = {
   Phone: withGlbModel(PHONE_MOCKUP),
 };
 
-export function editorMockupFor(product: EditorProduct): EditorMockupDefinition {
-  return EDITOR_MOCKUPS[product] ?? TSHIRT_MOCKUP;
+const PACKED_MOCKUPS = new Map<string, EditorMockupDefinition>();
+
+export function editorMockupFor(product: EditorProduct, variant?: string | null): EditorMockupDefinition {
+  const key = `${product}|${variant ?? ""}`;
+  const cached = PACKED_MOCKUPS.get(key);
+  if (cached) return cached;
+  const base = EDITOR_MOCKUPS[product] ?? TSHIRT_MOCKUP;
+  // The R2 pack names the three files that make the mockup (print-area SVG, GLB, sample design);
+  // the built-in definition stays the fallback for a product whose files are not uploaded yet.
+  const assets = r2AssetsFor(product, variant);
+  const next: EditorMockupDefinition = assets
+    ? { ...base, svgUrl: assets.mockupSvgUrl, modelUrl: assets.modelUrl, sampleDesignUrl: assets.designSvgUrl }
+    : base;
+  PACKED_MOCKUPS.set(key, next);
+  return next;
 }
 
 type RotationDrag = { pointerId: number; startX: number; startY: number; startRotation: number };
@@ -131,11 +151,12 @@ export type MockupArtworkPlacement = DesignMockupPlacement & { artworkSvg: strin
 
 type PlacementPointerHandler = (event: ReactPointerEvent<SVGElement>) => void;
 
-function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, live }: { placements: MockupArtworkPlacement[]; config: EditorMockupDefinition; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; live?: MockupLiveArtwork | null }) {
+function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp, live, sampleDesignUrl }: { placements: MockupArtworkPlacement[]; config: EditorMockupDefinition; showGrid?: boolean; selectedPlacementId?: string | null; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler; live?: MockupLiveArtwork | null; sampleDesignUrl?: string }) {
   const product = config.product;
   const panels = Object.keys(config.panels) as MockupPanelId[];
   const view = config.viewBox ?? { x: 0, y: 0, width: 3000, height: 3500 };
   const svgRef = useRef<SVGSVGElement>(null);
+  const sampleMaskId = `editor-mockup-sample-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [unitScale, setUnitScale] = useState(1);
   // Fabric shading is derived from the SVG's own panel paths; nothing is redrawn.
   const realisticComponents = useMemo<GarmentComponent[]>(() => {
@@ -188,11 +209,47 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
   };
   return (
     <svg ref={svgRef} data-editor-mockup-svg="true" data-editor-mockup-product={product} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label={config.label} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
-      <image
-        href={config.svgUrl}
-        onError={(event) => event.currentTarget.setAttribute("href", config.svgFallback)}
-        x={view.x} y={view.y} width={view.width} height={view.height} preserveAspectRatio="xMidYMid meet"
-      />
+      {config.hideSourceImage ? null : (
+        <image
+          href={config.svgUrl}
+          onError={(event) => event.currentTarget.setAttribute("href", config.svgFallback)}
+          x={view.x} y={view.y} width={view.width} height={view.height} preserveAspectRatio="xMidYMid meet"
+        />
+      )}
+      {config.hideSourceImage && (
+        <>
+          <defs>
+            <linearGradient id={`${sampleMaskId}-case`} x1="0" y1="0" x2="1" y2="1">
+              {(config.caseGradient ?? [{ at: 0, color: config.modelColor }, { at: 1, color: config.modelColor }]).map((stop) => (
+                <stop key={stop.at} offset={stop.at} stopColor={stop.color} />
+              ))}
+            </linearGradient>
+          </defs>
+          {panels.map((panel) => (
+            <path key={`case-${panel}`} d={config.panels[panel]!.path} fill={`url(#${sampleMaskId}-case)`} stroke="#7c8790" strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-editor-mockup-case={panel} />
+          ))}
+        </>
+      )}
+      {sampleDesignUrl && config.printAreas?.[0] && (
+        <g data-editor-mockup-sample-design="true">
+          {/* A mask, not a clip: placed artwork must stay visible past the print area, and this
+              component is checked for exactly that. The sample design is the shop's print file. */}
+          <defs>
+            <mask id={sampleMaskId} maskUnits="userSpaceOnUse" x={config.printAreas[0].bounds.x} y={config.printAreas[0].bounds.y} width={config.printAreas[0].bounds.width} height={config.printAreas[0].bounds.height}>
+              <path d={config.printAreas[0].path} fill="#ffffff" />
+            </mask>
+          </defs>
+          <image
+            href={sampleDesignUrl}
+            x={config.printAreas[0].bounds.x}
+            y={config.printAreas[0].bounds.y}
+            width={config.printAreas[0].bounds.width}
+            height={config.printAreas[0].bounds.height}
+            preserveAspectRatio="xMidYMid meet"
+            mask={`url(#${sampleMaskId})`}
+          />
+        </g>
+      )}
       {realisticComponents.length > 0 ? (
         <GarmentRealisticLayer components={realisticComponents} color={SVG_MOCKUP_COLOR} mode="overlay" />
       ) : null}
@@ -417,7 +474,12 @@ function continuationRegion(region: GlbPanelRegion, modelWidth: number): GlbPane
   return { ...region, horizontal: { from: -modelWidth / 2, to: modelWidth / 2 } };
 }
 
-function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[] }) {
+/** A cross-origin model is fetched through this origin: the R2 bucket answers no CORS header. */
+function modelLoadUrl(url: string): string {
+  return /^https?:/i.test(url) ? `/api/image-proxy?type=model&url=${encodeURIComponent(url)}` : url;
+}
+
+function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas, sampleDesignUrl }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[]; sampleDesignUrl?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ rotation });
   const placementsRef = useRef(placements);
@@ -426,6 +488,8 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
   const meshesRef = useRef<THREE.Mesh[]>([]);
   const decalGroupRef = useRef<THREE.Group | null>(null);
   const regionsRef = useRef<GlbPanelRegions | null>(null);
+  const printPlanesRef = useRef<Partial<Record<MockupPanelId, GlbPrintPlaneGeometry>>>({});
+  const sampleDesignRef = useRef<string | undefined>(sampleDesignUrl);
   const panelBoundsRef = useRef<Record<MockupPanelId, Bounds2> | null>(null);
   const modelSizeRef = useRef(new THREE.Vector3(1, 1, 1));
   const printAreasRef = useRef(printAreas);
@@ -436,7 +500,8 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     viewRef.current = { rotation };
     placementsRef.current = placements;
     printAreasRef.current = printAreas;
-  }, [rotation, placements, printAreas]);
+    sampleDesignRef.current = sampleDesignUrl;
+  }, [rotation, placements, printAreas, sampleDesignUrl]);
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
@@ -467,13 +532,50 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     garment.add(decals);
     const modelSize = modelSizeRef.current;
     const loader = new THREE.TextureLoader();
+    // A model that names its printed surface carries the print area itself; the artwork becomes a
+    // flat plane on that rectangle instead of being projected onto a garment silhouette.
+    const addTexturePlane = (texture: THREE.Texture, width: number, height: number, placementOnPlane: ReturnType<typeof projectPlacementToPrintPlane>, name: string) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+      mesh.position.set(placementOnPlane.position.x, placementOnPlane.position.y, placementOnPlane.position.z);
+      const { x, y, z } = placementOnPlane.basis;
+      mesh.setRotationFromMatrix(new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(x.x, x.y, x.z),
+        new THREE.Vector3(y.x, y.y, y.z),
+        new THREE.Vector3(z.x, z.y, z.z),
+      ));
+      mesh.name = name;
+      mesh.renderOrder = 2;
+      decals.add(mesh);
+    };
     nextPlacements.forEach((placement) => {
       if (!placement.artworkSvg) return;
-      const region = regions[placement.panel];
-      if (!region) return;
       const area = printAreasRef.current?.find((candidate) => candidate.side === (placement.panel === "back-body" ? "back" : "front")) ?? null;
       const artwork = area?.artwork ?? MOCKUP_PANEL_ARTWORK_TRANSFORMS[placement.panel];
       const frame = mockupPlacementFrame(placement, artwork);
+      const printPlane = printPlanesRef.current[placement.panel];
+      if (printPlane) {
+        void (async () => {
+          const inlined = await inlineArtworkImages(placement.artworkSvg);
+          if (decalGroupRef.current !== decals) return;
+          const textureDocument = artworkTextureDocument(inlined, placement.bounds);
+          const areaBounds = area?.bounds ?? panelBounds[placement.panel];
+          const onPlane = projectPlacementToPrintPlane(frame, areaBounds, printPlane);
+          loader.load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(textureDocument)}`, (texture) => {
+            if (decalGroupRef.current !== decals) {
+              texture.dispose();
+              return;
+            }
+            addTexturePlane(texture, onPlane.width, onPlane.height, onPlane, `svg-artwork-${placement.id}`);
+          });
+        })();
+        return;
+      }
+      const region = regions[placement.panel];
+      if (!region) return;
       // The built-in fallback print area is the whole panel (the artwork box was authored against
       // the panel), so it keeps the original whole-region mapping. A real print layer is a sub-area
       // of the panel and maps to the matching sub-region of the garment.
@@ -582,6 +684,31 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
         });
       })();
     });
+    // The shop's sample design fills the printed surface until the canvas has artwork of its own.
+    const sampleUrl = sampleDesignRef.current;
+    const samplePlane = printPlanesRef.current["back-body"]
+      ?? printPlanesRef.current["front-body"]
+      ?? Object.values(printPlanesRef.current).find((plane): plane is GlbPrintPlaneGeometry => Boolean(plane));
+    if (sampleUrl && !nextPlacements.length && samplePlane) {
+      loader.load(sampleUrl, (texture) => {
+        if (decalGroupRef.current !== decals) {
+          texture.dispose();
+          return;
+        }
+        addTexturePlane(texture, samplePlane.width, samplePlane.height, {
+          position: {
+            x: samplePlane.center.x + samplePlane.normal.x * 0.0012,
+            y: samplePlane.center.y + samplePlane.normal.y * 0.0012,
+            z: samplePlane.center.z + samplePlane.normal.z * 0.0012,
+          },
+          width: samplePlane.width,
+          height: samplePlane.height,
+          basis: { x: samplePlane.axisX, y: samplePlane.axisY, z: samplePlane.normal },
+        }, "sample-design");
+      }, undefined, () => {
+        // A design that cannot decode leaves the plane empty; the 2D card still shows the file.
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -634,7 +761,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       camera.lookAt(garmentSphere.center);
     };
     const loader = new GLTFLoader();
-    const load = (url: string, allowFallback: boolean) => loader.load(url, (gltf) => {
+    const load = (url: string, allowFallback: boolean) => loader.load(modelLoadUrl(url), (gltf) => {
       if (disposed) return;
       const model = gltf.scene;
       const meshes: THREE.Mesh[] = [];
@@ -643,9 +770,14 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
         meshes.push(object);
         object.castShadow = true;
         object.receiveShadow = true;
+        const namedPrint = printPanelForMeshName(object.name) !== null;
+        if (namedPrint) {
+          // The exporter's print surface is a placeholder colour, and the artwork plane covers it.
+          object.visible = false;
+        }
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach((material) => {
-          if (material instanceof THREE.MeshStandardMaterial) {
+          if (!namedPrint && material instanceof THREE.MeshStandardMaterial) {
             // Keep the generated fabric texture's folds/normal map, but tint the garment to
             // the same source colour as the SVG cutting panels.
             material.color.set(garmentColor);
@@ -671,6 +803,14 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       // SVG panels and the decal projector both use that frame.
       const authored = collectMeshGeometry(meshes, model);
       const canonical = canonicalizeModel(authored);
+      const printPlanes: Partial<Record<MockupPanelId, GlbPrintPlaneGeometry>> = {};
+      for (const mesh of meshes) {
+        const panel = printPanelForMeshName(mesh.name);
+        if (!panel || printPlanes[panel]) continue;
+        const plane = printPlaneFromGeometry(collectMeshGeometry([mesh], model), canonical);
+        if (plane) printPlanes[panel] = plane;
+      }
+      printPlanesRef.current = printPlanes;
       model.rotation.y = canonical.yaw;
       model.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(model);
@@ -756,6 +896,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       modelRef.current = null;
       meshesRef.current = [];
       regionsRef.current = null;
+      printPlanesRef.current = {};
       panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
@@ -763,7 +904,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
-  }, [placements, rebuildArtworkDecals]);
+  }, [placements, sampleDesignUrl, rebuildArtworkDecals]);
 
   return <div ref={hostRef} className="absolute inset-0" data-editor-glb-viewer="true" />;
 }
@@ -1375,7 +1516,7 @@ function EditorRotate3DIcon() {
 
 const USE_SVG_BUILT_TSHIRT = false;
 
-function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError, placements, liveArtworkSvg }: { rotation: number; config: EditorMockupDefinition; modelUrl?: string; modelFallback?: string; onModelError: () => void; placements: MockupArtworkPlacement[]; liveArtworkSvg?: string }) {
+function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError, placements, liveArtworkSvg, sampleDesignUrl }: { rotation: number; config: EditorMockupDefinition; modelUrl?: string; modelFallback?: string; onModelError: () => void; placements: MockupArtworkPlacement[]; liveArtworkSvg?: string; sampleDesignUrl?: string }) {
   // The T-shirt is built from the SVG panel paths; the authored GLB stays as a fallback if the
   // path mesh cannot be assembled.
   const [svgFailed, setSvgFailed] = useState(false);
@@ -1386,12 +1527,13 @@ function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError
   // The editor's live design is the print, so it goes on the shirt beside any dropped copies.
   // A new array identity only when the serialized artwork changes, or a rotate drag would reload
   // every decal texture.
+  const livePanel = liveMockupPanel(config);
   const shirtPlacements = useMemo<MockupArtworkPlacement[]>(() => (
     liveArtworkSvg
       ? [{
         id: "editor-live-front",
         layerId: "editor-live-front",
-        panel: "front-body" as const,
+        panel: livePanel,
         offsetX: 0,
         offsetY: 0,
         scale: { x: 1, y: 1 },
@@ -1400,13 +1542,13 @@ function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError
         artworkSvg: liveArtworkSvg,
       }, ...placements]
       : placements
-  ), [liveArtworkSvg, placements]);
+  ), [liveArtworkSvg, livePanel, placements]);
   return (
     <div className="absolute inset-2 overflow-hidden rounded-lg border border-slate-200 bg-[#f7f8fa]" data-editor-mockup-3d-surface="true" data-editor-mockup-panel-source={Object.keys(config.panels).join(",")}>
       {svgShirt ? (
         <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={() => setSvgFailed(true)} placements={shirtPlacements} garmentColor={config.modelColor} />
       ) : modelUrl ? (
-        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} />
+        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} sampleDesignUrl={sampleDesignUrl} />
       ) : (
         <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={shirtPlacements} />
       )}
@@ -1535,32 +1677,23 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
 
 export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, liveArtworkSvg, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; liveArtworkSvg?: string; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
-  const config = editorMockupFor(product);
+  const config = useMemo(() => editorMockupFor(product, variant), [product, variant]);
   // A shelf model is chosen per variant (a cutting, a phone brand + model); with none the product's own
   // model is used, and with neither the surface is extruded from the SVG panels.
   const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);
   const modelUrl = shelfModel?.url ?? config.modelUrl;
   const modelFallback = shelfModel?.fallback ?? config.modelFallback;
-  const [svgReading, setSvgReading] = useState<SvgMockupReading | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    if (!config.svgUrl) return;
-    // A public R2 object is readable as an image but not always CORS-readable as text; the app's
-    // allow-listed proxy returns the same SVG bytes on this origin.
-    const url = /^https?:/i.test(config.svgUrl)
-      ? `/api/image-proxy?url=${encodeURIComponent(config.svgUrl)}`
-      : config.svgUrl;
-    fetch(url)
-      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
-      .then((text) => parseSvgMockup(text))
-      .then((reading) => { if (!cancelled) setSvgReading(reading); })
-      .catch(() => { if (!cancelled) setSvgReading(null); });
-    return () => { cancelled = true; };
-  }, [config.svgUrl]);
-  const effectiveConfig = useMemo<EditorMockupDefinition>(
-    () => mergeSvgMockupConfig(config, svgReading),
-    [config, svgReading],
-  );
+  const effectiveConfig = useEditorMockupConfig(config);
+  // The shop's sample design fills the card until the canvas has artwork of its own. The 3D card is
+  // given the serialized artwork only, so its markup is what says whether there is anything to print.
+  const liveHasArtwork = live ? designLayersHaveArtwork(live.layers) : Boolean(liveArtworkSvg);
+  const sampleDesignUrl = effectiveConfig.sampleDesignUrl
+    && placements.length === 0
+    && !liveHasArtwork
+    ? `/api/design-svg?url=${encodeURIComponent(effectiveConfig.sampleDesignUrl)}`
+    : undefined;
+  // An empty canvas paints nothing, so the 3D card must not carry a blank decal for it.
+  const printedArtworkSvg = liveHasArtwork ? liveArtworkSvg : undefined;
   const [rotation, setRotation] = useState(0);
   const [modelFailed, setModelFailed] = useState(false);
   const rotationDragRef = useRef<RotationDrag | null>(null);
@@ -1595,7 +1728,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
         <div className={`relative ${show3D ? "aspect-[5/6]" : "aspect-square"} w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm`} data-editor-mockup-view={show3D ? "3d" : "svg"} data-editor-mockup-product={product}>
           {show3D && !modelFailed ? (
             <div className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing" onPointerDown={startRotationDrag} onPointerMove={moveRotationDrag} onPointerUp={endRotationDrag} onPointerCancel={endRotationDrag} onLostPointerCapture={endRotationDrag} data-editor-mockup-interactive="true">
-              <ThreeDPreview rotation={rotation} config={effectiveConfig} modelUrl={modelUrl ?? effectiveConfig.modelUrl} modelFallback={modelFallback ?? effectiveConfig.modelFallback} onModelError={handleModelError} placements={placements} liveArtworkSvg={liveArtworkSvg} />
+              <ThreeDPreview rotation={rotation} config={effectiveConfig} modelUrl={modelUrl ?? effectiveConfig.modelUrl} modelFallback={modelFallback ?? effectiveConfig.modelFallback} onModelError={handleModelError} placements={placements} liveArtworkSvg={printedArtworkSvg} sampleDesignUrl={sampleDesignUrl} />
             </div>
           ) : show3D ? (
             <div className="absolute inset-2 flex items-center justify-center [perspective:900px]" data-editor-mockup-interactive="true">
@@ -1605,7 +1738,7 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
               </div>
             </div>
           ) : (
-            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} config={effectiveConfig} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} live={live} /></div>
+            <div className="absolute inset-2 overflow-hidden rounded-md" data-editor-mockup-2d="true"><MockupSvgSurface placements={placements} config={effectiveConfig} showGrid={showGrid} selectedPlacementId={selectedPlacementId} onPlacementPointerDown={onPlacementPointerDown} onPlacementPointerMove={onPlacementPointerMove} onPlacementPointerUp={onPlacementPointerUp} live={live} sampleDesignUrl={sampleDesignUrl} /></div>
           )}
           {show3D ? (
             <>

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import { GradientPreview } from "@/components/EditorLayerPreview";
 import EditorMockupPreview, { MOCKUP_PANEL_ARTWORK_TRANSFORMS, editorMockupFor, type MockupArtworkPlacement, type MockupLiveArtwork, type MockupPanelId } from "@/components/EditorMockupPreview";
+import { liveMockupPanel } from "@/lib/editor-mockups";
+import { useEditorMockupConfig } from "@/lib/use-editor-mockup";
 import { mockupPrintAreaFor } from "@/lib/editor-mockups";
 import EditorToolsBar, { type EditorTool } from "@/components/EditorToolsBar";
 import { pinchFrameFrom, pinchView, type PinchFrame } from "@/lib/editor-pinch";
@@ -576,8 +578,10 @@ function ArtworkOverlay({
 
 export default function EditorCanvas({ product, cutting = null }: { product: EditorProduct; cutting?: string | null }) {
   // The SVG mockup and its 3D model follow the product: a phone cover shows the phone-cover
-  // panels, not the T-shirt ones.
-  const mockupConfig = editorMockupFor(product);
+  // panels, not the T-shirt ones. The mockup SVG is parsed once here and reused by the card, so the
+  // canvas mirrors the surface the file actually declares.
+  const mockupDefinition = useMemo(() => editorMockupFor(product, cutting), [product, cutting]);
+  const mockupConfig = useEditorMockupConfig(mockupDefinition);
   const mockupPanelArtwork = (panel: MockupPanelId) => mockupConfig.panels[panel]?.artwork ?? MOCKUP_PANEL_ARTWORK_TRANSFORMS[panel];
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -943,10 +947,7 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
   const selectionBounds = useMemo(() => boundsForLayerIds(selectedLayerIds), [boundsForLayerIds, selectedLayerIds]);
   // The SVG mockup mirrors the print canvas through the print-area panel that is actually printed,
   // so the design shows there without a copy and the Move tool works on the same layers.
-  const mockupLivePanel = useMemo<MockupPanelId>(() => {
-    const panels = Object.keys(mockupConfig.panels) as MockupPanelId[];
-    return panels.find((panel) => mockupPrintAreaFor(mockupConfig, panel)?.side === "front") ?? panels[0] ?? "front-body";
-  }, [mockupConfig]);
+  const mockupLivePanel = useMemo<MockupPanelId>(() => liveMockupPanel(mockupConfig), [mockupConfig]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setLiveArtworkSvg(serializeArtworkSvg(exportSvgRef.current));

@@ -551,6 +551,141 @@ export function projectSvgPlacementToGlb(
   };
 }
 
+/**
+ * A purpose-built GLB can name its printed surface: a mesh called `Print_Back` (or `Print_Front`,
+ * `Print_Left_Sleeve`) is the rectangle the artwork belongs on, and the shop's exporter measures it
+ * in the product's own millimetres. The plane is read from the mesh itself, so a new product needs
+ * no mapping constants — the model carries its print area.
+ */
+export type GlbPrintPlane = {
+  panel: GlbPanelId;
+  /** Plane centre in the canonical model space (the frame the renderer draws in). */
+  center: Vec3;
+  axisX: Vec3;
+  axisY: Vec3;
+  normal: Vec3;
+  width: number;
+  height: number;
+};
+
+export type GlbPrintPlaneGeometry = Omit<GlbPrintPlane, "panel">;
+
+/** `Print_Back` → back-body, `Print_Front` → front-body, `Print_Left_Sleeve` → left-sleeve. */
+export function printPanelForMeshName(name: string): GlbPanelId | null {
+  if (!/print/i.test(name)) return null;
+  if (/sleeve|arm/i.test(name)) {
+    if (/left/i.test(name)) return "left-sleeve";
+    if (/right/i.test(name)) return "right-sleeve";
+    return null;
+  }
+  if (/back/i.test(name)) return "back-body";
+  if (/front/i.test(name)) return "front-body";
+  return null;
+}
+
+/**
+ * The rectangle a named print mesh covers, in the canonical model frame: the thinnest axis is the
+ * surface normal, and the sign comes from the mesh's own normals so a back print faces the viewer.
+ */
+export function printPlaneFromGeometry(
+  geometry: MeshGeometryData,
+  canonical: CanonicalModel,
+): GlbPrintPlaneGeometry | null {
+  const { yaw, center, scale } = canonical;
+  const positions: number[] = [];
+  for (let i = 0; i + 2 < geometry.positions.length; i += 3) {
+    const point = rotateY(geometry.positions[i], geometry.positions[i + 1], geometry.positions[i + 2], yaw);
+    positions.push((point.x - center.x) * scale, (point.y - center.y) * scale, (point.z - center.z) * scale);
+  }
+  if (!positions.length) return null;
+  const bounds = boundsOf(positions);
+  const size = {
+    x: bounds.maxX - bounds.minX,
+    y: bounds.maxY - bounds.minY,
+    z: bounds.maxZ - bounds.minZ,
+  };
+  const normalAxis: "x" | "y" | "z" = size.x <= size.y && size.x <= size.z ? "x" : size.y <= size.z ? "y" : "z";
+  let facing = 0;
+  for (let i = 0; i + 2 < geometry.normals.length; i += 3) {
+    const normal = rotateY(geometry.normals[i], geometry.normals[i + 1], geometry.normals[i + 2], yaw);
+    facing += normalAxis === "x" ? normal.x : normalAxis === "y" ? normal.y : normal.z;
+  }
+  const sign = facing >= 0 ? 1 : -1;
+  const planeCenter = {
+    x: (bounds.minX + bounds.maxX) / 2,
+    y: (bounds.minY + bounds.maxY) / 2,
+    z: (bounds.minZ + bounds.maxZ) / 2,
+  };
+  if (normalAxis === "z") {
+    return {
+      center: planeCenter,
+      // A plane that faces -Z is seen from behind, so its right edge is the model's -X.
+      axisX: { x: sign, y: 0, z: 0 },
+      axisY: { x: 0, y: 1, z: 0 },
+      normal: { x: 0, y: 0, z: sign },
+      width: Math.max(size.x, 1e-4),
+      height: Math.max(size.y, 1e-4),
+    };
+  }
+  if (normalAxis === "y") {
+    return {
+      center: planeCenter,
+      axisX: { x: 1, y: 0, z: 0 },
+      axisY: { x: 0, y: 0, z: -sign },
+      normal: { x: 0, y: sign, z: 0 },
+      width: Math.max(size.x, 1e-4),
+      height: Math.max(size.z, 1e-4),
+    };
+  }
+  return {
+    center: planeCenter,
+    axisX: { x: 0, y: 0, z: -sign },
+    axisY: { x: 0, y: 1, z: 0 },
+    normal: { x: sign, y: 0, z: 0 },
+    width: Math.max(size.z, 1e-4),
+    height: Math.max(size.y, 1e-4),
+  };
+}
+
+export type GlbPrintPlanePlacement = {
+  position: Vec3;
+  width: number;
+  height: number;
+  /** Orthonormal decal basis: +X texture right, +Y texture up, +Z the outward normal. */
+  basis: { x: Vec3; y: Vec3; z: Vec3 };
+};
+
+/** Map a placement's frame inside the print area onto the plane's rectangle. */
+export function projectPlacementToPrintPlane(
+  frame: PanelPlacementFrame,
+  areaBounds: Bounds2,
+  plane: GlbPrintPlaneGeometry,
+  surfaceGap = 0.001,
+): GlbPrintPlanePlacement {
+  const u = (frame.center.x - areaBounds.x) / Math.max(areaBounds.width, 1e-6);
+  const v = (frame.center.y - areaBounds.y) / Math.max(areaBounds.height, 1e-6);
+  // SVG rotation is clockwise on screen; a positive rotation is negative about the outward normal.
+  const spin = -(frame.rotation * Math.PI) / 180;
+  const basisX = normalize(rotateAroundAxis(plane.axisX, plane.normal, spin));
+  const basisY = normalize(rotateAroundAxis(plane.axisY, plane.normal, spin));
+  const offsetX = (u - 0.5) * plane.width;
+  const offsetY = (0.5 - v) * plane.height;
+  const cos = Math.cos(spin);
+  const sin = Math.sin(spin);
+  const localX = offsetX * cos - offsetY * sin;
+  const localY = offsetX * sin + offsetY * cos;
+  return {
+    position: {
+      x: plane.center.x + plane.axisX.x * localX + plane.axisY.x * localY + plane.normal.x * surfaceGap,
+      y: plane.center.y + plane.axisX.y * localX + plane.axisY.y * localY + plane.normal.y * surfaceGap,
+      z: plane.center.z + plane.axisX.z * localX + plane.axisY.z * localY + plane.normal.z * surfaceGap,
+    },
+    width: Math.max((frame.width / Math.max(areaBounds.width, 1e-6)) * plane.width, 1e-4),
+    height: Math.max((frame.height / Math.max(areaBounds.height, 1e-6)) * plane.height, 1e-4),
+    basis: { x: basisX, y: basisY, z: plane.normal },
+  };
+}
+
 /** Crop the serialized artwork to the placement bounds before it becomes a decal texture. */
 export function artworkTextureDocument(artworkSvg: string, bounds: Bounds2, maxPixels = 2048): string {
   // Three pixels per artwork unit keeps text and vector edges crisp at the card's size; the cap

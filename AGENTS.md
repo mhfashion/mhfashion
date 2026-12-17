@@ -710,6 +710,66 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `/nyein` lists the `Nyein` catalogue line through `getProductsBySubBrand("Nyein")` (`sub_brand` column, case-insensitive). The page is no longer a placeholder; it shows the count, a card grid, and an empty state that points at `/new`.
 - `Product` gained `subBrand`; every product select must list `product_type, sub_brand, is_customizable` or the cards lose the flags.
 
+## R2 asset packs: the mockup is three files in the bucket (`lib/r2-assets.ts`)
+- The owner uploads a product's mockup to R2, not to `public/` (2026-12-17):
+  `GLB/<Family>/<series>/<model>/<file>.glb`, `mockups/<Family>/<series>/<model>/<file>.svg` and
+  `designs/<Family>/<design name>.svg`. The sample pack is the iPhone 6:
+  `GLB/Phones/iphones/iphone6/iphone-6.glb`, `mockups/Phones/iphones/iphone6/iphone-6.svg`,
+  `designs/Phones/iphone-6 Design 1.svg`.
+- `R2_ASSET_PACKS` names one pack per product (`r2AssetPackFor(product, variant)`; an exact variant wins,
+  else the product-level pack). Folder segments keep the owner's case and spaces and are only
+  percent-encoded (`r2EncodeSegment`); `isSafeR2Segment` refuses `/`, `..`, a leading dot, URL syntax, a
+  trailing space/dot and names over 64 characters, so a pack cannot address another host or escape its prefix.
+- `editorMockupFor(product, variant)` overlays the pack's URLs on the built-in definition, so `PHONE_MOCKUP`
+  keeps its local `svgUrl`/panels as the fallback and a product with no pack is unchanged. The T-shirt pack
+  points at the two files already in the bucket (`mockups/t shirt patten.svg`, `models/t-shirt.glb`) so the
+  structured layout can be uploaded later without a code change. **`models/t-shirt.glb` is 404 on R2 today**;
+  the shelf file is the working fallback.
+- The bucket answers **no CORS header**, so neither the GLB nor the SVG text can be fetched cross-origin by
+  the browser. The GLB goes through `/api/image-proxy?type=model&url=…` (`.glb` only, bytes must start with
+  `glTF`, 32 MB cap, answers `model/gltf-binary`); the mockup SVG goes through the existing image proxy and the
+  design through `/api/design-svg`.
+
+## A print-area mockup SVG is the surface (`lib/svg-mockup.ts`)
+- The shop's exporter writes the print area, not the garment: `print-area-back` plus red/blue guides and no
+  `front-body`/`back-body`. `parseSvgMockup` then reports `printOnly: true`, turns the area into the panel
+  (back → `back-body`, front → `front-body`), sets `continuation: false` (it is the whole surface, not a wrap
+  print) and `relative` 0,0,1,1.
+- `mergeSvgMockupConfig` replaces the built-in panels with that one and sets `hideSourceImage`, so
+  `MockupSvgSurface` fills the panel path with the definition's `caseGradient` instead of painting the drawing
+  (its guides are not product art).
+- `liveMockupPanel(config)` is the one answer for "which panel does the canvas mirror": the front print when
+  one exists, else the file's own panel. `EditorCanvas` and `ThreeDPreview` both call it; a hard-coded
+  `front-body` put a phone's live artwork on a panel the case does not have.
+
+## A named print mesh is the 3D print area (`lib/glb-panel-mapping.ts`)
+- The exporter names the printed surface `Print_Back` / `Print_Front` / `Print_Left_Sleeve`.
+  `printPanelForMeshName` maps the name to a panel; `printPlaneFromGeometry` measures that mesh in the
+  canonical frame (thinnest axis = normal, sign from the mesh normals) and returns its rectangle, so a new
+  product needs no mapping constants.
+- In `GLBGarmentSurface` a panel with a print plane gets a textured `PlaneGeometry` at
+  `projectPlacementToPrintPlane(...)` instead of a `DecalGeometry` cut into a garment silhouette; the plane is
+  offset `0.001` along its normal. The named print mesh is hidden and the model keeps its **authored**
+  materials — tinting it with `garmentColor` turned the white case red.
+- The sample design (`sampleDesignUrl`, the pack's `designs/…svg`) fills the plane while the canvas is empty.
+  It is loaded through `/api/design-svg`, which strips the Illustrator `Layer_1` (print-area shape + guides)
+  and the C2PA `<metadata>`, so a guide can never print. `stripDesignGuides` removes the group by matching
+  nested `<g>`s, not by a regex to the first `</g>`.
+- **A DTD entity is a fatal error.** The owner's export declares `xmlns:x="&ns_extend;"` with those entities
+  defined only in its `<!DOCTYPE>`, which the route strips, so the browser refused the whole file (`[object
+  Event]` on the texture, a broken `<image>` on the 2D card). `ENTITY_NAMESPACE` drops every
+  `xmlns:<prefix>="&<entity>;"` declaration; only `xmlns:xlink` (a real namespace) survives.
+- **An SVG with no `width`/`height` decodes at 150 px tall**, so the design arrived as a 73 × 150 texture on
+  the case and a blurry picture on the 2D card. `withIntrinsicSize(svg, 2048)` writes a size from the
+  `viewBox` (the phone design becomes 993 × 2048) and the route returns it.
+- The 3D card is handed `liveArtworkSvg`, not `live`, so `liveHasArtwork` falls back to
+  `Boolean(liveArtworkSvg)`; gating it on `live` alone kept the sample design on the case after the canvas
+  had a stroke on it.
+- The 2D sample is masked with `<mask>` (not `clipPath`): `tests/glb-mockup.test.cjs` forbids a `clipPath` in
+  `MockupSvgSurface`, because placed artwork must stay visible past the print area.
+- Tests: `tests/r2-assets.test.cjs`, `tests/design-svg.test.cjs`, the print-plane cases in
+  `tests/glb-panel-mapping.test.cjs`, and the print-only cases in `tests/svg-mockup.test.cjs`.
+
 ## R2 storage (`Doc/R2-STORAGE.md`)
 - Bucket `mh-fashion-assets`, public origin in `NEXT_PUBLIC_R2_PUBLIC_URL`.
 - Layout: `mockups/product/<product-slug>/<look>.<webp|png|jpg>`, `mockups/editor/<garment-slug>/<look>.<webp|png|jpg>`, `mockups/3d/<product-slug>/<look>.<webp|png|jpg>` + `models/<product-slug>.glb` (reserved for the 3D viewer), `designs/<design-slug>.svg`, `posts/<post-slug>.svg`, `orders/<order-id>/...`.

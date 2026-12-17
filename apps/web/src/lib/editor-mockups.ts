@@ -35,6 +35,13 @@ export type EditorMockupDefinition = {
   /** An authored GLB, when one exists. Without it the panels are extruded into a 3D model. */
   modelUrl?: string;
   modelFallback?: string;
+  /**
+   * The mockup SVG is a print-area drawing (its own guides, no body panels), so the card must not
+   * paint the file itself: the panel paths are filled with the case colour instead.
+   */
+  hideSourceImage?: boolean;
+  /** A design the shop uploaded beside the model, shown while the canvas is still empty. */
+  sampleDesignUrl?: string;
   modelColor: string;
   /** The source mockup's case gradient, baked into an SVG-extruded body. */
   caseGradient?: readonly { at: number; color: string }[];
@@ -138,6 +145,15 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
   // off the case.
   fitMargin: 0.95,
 };
+
+/**
+ * The panel the canvas mirrors: the printed front when the mockup has one, else the surface the
+ * file declares (a phone case's back).
+ */
+export function liveMockupPanel(config: Pick<EditorMockupDefinition, "panels" | "printAreas">): MockupPanelId {
+  const panels = Object.keys(config.panels) as MockupPanelId[];
+  return panels.find((panel) => mockupPrintAreaFor(config, panel)?.side === "front") ?? panels[0] ?? "front-body";
+}
 
 /** The print area a placement on `panel` belongs to, if the mockup has one. */
 export function mockupPrintAreaFor(

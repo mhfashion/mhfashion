@@ -43,6 +43,12 @@ export type SvgMockupReading = {
   panels: Partial<Record<MockupPanelId, EditorMockupPanel>>;
   printAreas: SvgMockupPrintArea[];
   issues: string[];
+  /**
+   * The file is a print-area drawing (`print-area-back` plus its guides) rather than a flat
+   * garment pattern: the print area is the whole surface, so it doubles as the body panel and the
+   * file itself must not be painted (its guides are not product art).
+   */
+  printOnly?: boolean;
 };
 
 type Matrix = [number, number, number, number, number, number];
@@ -360,6 +366,18 @@ export function parseSvgMockup(svg: string): SvgMockupReading {
     const area = printAreas.find((print) => print.side === (panelId === "back-body" ? "back" : "front"));
     if (area) panel.artwork = area.artwork;
   }
+  // A print-area drawing has no body layer of its own: the area is the surface (a phone case back),
+  // so it becomes the panel and the file's guides stay out of the product art.
+  const printOnly = Object.keys(panels).length === 0 && printAreas.length > 0;
+  if (printOnly) {
+    for (const area of printAreas) {
+      const panel: MockupPanelId = area.side === "back" ? "back-body" : "front-body";
+      panels[panel] = { path: area.path, bounds: area.bounds, artwork: area.artwork };
+      // The area is the whole panel, so it is not a wrap print that continues onto a garment.
+      area.continuation = false;
+      area.relative = { x: 0, y: 0, width: 1, height: 1 };
+    }
+  }
   for (const area of printAreas) {
     const body = panels[area.side === "front" ? "front-body" : "back-body"];
     if (!body) continue;
@@ -371,7 +389,7 @@ export function parseSvgMockup(svg: string): SvgMockupReading {
     };
   }
 
-  return { viewBox: view, layers, panels, printAreas, issues };
+  return { viewBox: view, layers, panels, printAreas, issues, printOnly };
 }
 
 /** The print area a placement on `panel` belongs to, if the mockup has one. */
@@ -395,6 +413,17 @@ export function mergeSvgMockupConfig(
   reading: SvgMockupReading | null,
 ): EditorMockupDefinition {
   if (!reading) return config;
+  if (reading.printOnly) {
+    // The file declares only the printed surface (a phone case back). Its panels replace the
+    // product's own, and the card fills them instead of painting the drawing's guides.
+    return {
+      ...config,
+      viewBox: reading.viewBox,
+      panels: { ...reading.panels },
+      printAreas: reading.printAreas,
+      hideSourceImage: true,
+    };
+  }
   const panels = { ...config.panels };
   for (const [id, panel] of Object.entries(reading.panels) as [MockupPanelId, EditorMockupPanel][]) {
     const area = reading.printAreas.find((print) => print.side === (id === "back-body" ? "back" : "front"));
