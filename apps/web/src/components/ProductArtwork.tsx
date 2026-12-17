@@ -80,9 +80,11 @@ function escapeXmlText(value: string): string {
  * chest, so the text is positioned in artwork units, not in the flat SVG's 196 x 198 viewBox.
  */
 /** The product name as an artwork fragment in the 1000 x 1200 print space (no `<svg>` wrapper). */
-export function productNameArtworkFragment(product: { slug: string; name: string }): string {
+export function productNameArtworkFragment(product: { slug: string; name: string }, inkOverride?: string): string {
   const lines = productArtLines(product.name);
-  const ink = productArtInk(product.slug, product.name);
+  // The 3D surface passes its own ink: the case is white, while the flat illustration's garment
+  // colour (and therefore its ink) has nothing to do with the model.
+  const ink = inkOverride ?? productArtInk(product.slug, product.name);
   // The chest print is a small part of the shirt, so the name is set to span the artwork width
   // instead of the card's own type scale.
   const longest = Math.max(...lines.map((line) => line.length), 1);

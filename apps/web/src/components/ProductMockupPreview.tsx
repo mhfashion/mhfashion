@@ -214,7 +214,11 @@ export default function ProductMockupPreview({
     return () => cancelAnimationFrame(frame);
   }, [useProduct3DMockup, draftLayers]);
 
-  const nameArtwork = useMemo(() => productNameArtworkFragment({ slug, name }), [slug, name]);
+  // A phone case is white, so its name print is dark; the tee keeps the illustration's ink.
+  const nameArtwork = useMemo(
+    () => productNameArtworkFragment({ slug, name }, editorProduct === "Phone" ? "#161b22" : undefined),
+    [slug, name, editorProduct],
+  );
   const frontArtwork = productArtworkSvg ?? (draftArtwork || (useProduct3DMockup ? nameArtwork : undefined));
   const backArtwork = undefined;
 

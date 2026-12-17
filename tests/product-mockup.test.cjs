@@ -156,7 +156,7 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(preview, /data-product-zoom/);
   // The 3D garment wears the product's own design, never a sample of another product's.
   assert.equal(/LOST_IN_SPACE_SAMPLE_SVG/.test(preview), false, "the sample artwork is back");
-  assert.match(preview, /productNameArtworkFragment\(\{ slug, name \}\)/);
+  assert.match(preview, /productNameArtworkFragment\(\{ slug, name \}, editorProduct === "Phone" \? "#161b22" : undefined\)/);
   assert.match(preview, /designLayersHaveArtwork\(draftLayers\)/);
   assert.match(preview, /serializeArtworkSvg\(draftSvgRef\.current\)/);
   assert.match(preview, /<EditorDesignExport svgRef=\{draftSvgRef\} layers=\{draftLayers\} \/>/);
