@@ -27,6 +27,7 @@ import {
   canonicalizeModel,
   inlineArtworkImages,
   MOCKUP_PANEL_BOUNDS,
+  printAreaAlphaDocument,
   printPanelForMeshName,
   printPlaneFromGeometry,
   projectPlacementToPrintPlane,
@@ -286,8 +287,20 @@ function MockupSvgSurface({ placements, config, showGrid, selectedPlacementId, o
                 )}
               </g>
             )}
-            {printArea && (
-              <path d={printArea.path} fill="none" stroke="#f59e0b" strokeOpacity="0.75" strokeWidth="8" strokeDasharray="24 16" pointerEvents="none" data-editor-mockup-print-area={printArea.id} />
+            {/* The guide is a hint on the garment; on a print-area file the whole surface prints and
+                an outline over the shop's own artwork is noise. Its stroke is sized from the viewBox,
+                so the phone's 67-unit mockup gets a hairline instead of an 8-unit band. */}
+            {printArea && !config.hideSourceImage && (
+              <path
+                d={printArea.path}
+                fill="none"
+                stroke="#f59e0b"
+                strokeOpacity="0.75"
+                strokeWidth={Math.max(0.5, view.width * 0.006)}
+                strokeDasharray={`${Math.max(3, view.width * 0.018)} ${Math.max(2, view.width * 0.012)}`}
+                pointerEvents="none"
+                data-editor-mockup-print-area={printArea.id}
+              />
             )}
           </g>
         );
@@ -481,7 +494,7 @@ function modelLoadUrl(url: string): string {
   return /^https?:/i.test(url) ? `/api/image-proxy?type=model&url=${encodeURIComponent(url)}` : url;
 }
 
-function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas, sampleDesignUrl }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[]; sampleDesignUrl?: string }) {
+function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas, clipArea = null, sampleDesignUrl }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[]; /** A print-area mockup's surface, which the artwork is cut to. */ clipArea?: SvgMockupPrintArea | null; sampleDesignUrl?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ rotation });
   const placementsRef = useRef(placements);
@@ -492,6 +505,8 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
   const regionsRef = useRef<GlbPanelRegions | null>(null);
   const printPlanesRef = useRef<Partial<Record<MockupPanelId, GlbPrintPlaneGeometry>>>({});
   const sampleDesignRef = useRef<string | undefined>(sampleDesignUrl);
+  const clipAreaRef = useRef(clipArea);
+  const alphaMapRef = useRef<THREE.Texture | null>(null);
   const panelBoundsRef = useRef<Record<MockupPanelId, Bounds2> | null>(null);
   const modelSizeRef = useRef(new THREE.Vector3(1, 1, 1));
   const printAreasRef = useRef(printAreas);
@@ -503,7 +518,8 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     placementsRef.current = placements;
     printAreasRef.current = printAreas;
     sampleDesignRef.current = sampleDesignUrl;
-  }, [rotation, placements, printAreas, sampleDesignUrl]);
+    clipAreaRef.current = clipArea;
+  }, [rotation, placements, printAreas, sampleDesignUrl, clipArea]);
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
@@ -540,7 +556,8 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 8;
       texture.needsUpdate = true;
-      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      const alphaMap = alphaMapRef.current;
+      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaMap, depthTest: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
       mesh.position.set(placementOnPlane.position.x, placementOnPlane.position.y, placementOnPlane.position.z);
       const { x, y, z } = placementOnPlane.basis;
@@ -833,6 +850,20 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       // Fit the full garment inside the Canvas-matching 5:6 preview card. Using the bounding sphere rather than
       // a fixed camera distance prevents the collar and hem from being cropped at any rotation.
       model.updateMatrixWorld(true);
+      // Cut the artwork to the printed surface's own shape (a case's corners and camera hole), so the
+      // 3D card does not paint a rectangle where the 2D card shows the product.
+      const clip = clipAreaRef.current;
+      alphaMapRef.current = null;
+      if (clip) {
+        const alpha = new THREE.TextureLoader().load(
+          `data:image/svg+xml;charset=utf-8,${encodeURIComponent(printAreaAlphaDocument(clip))}`,
+          () => {
+            if (disposed) return;
+            alphaMapRef.current = alpha;
+            rebuildArtworkDecals(placementsRef.current);
+          },
+        );
+      }
       rebuildArtworkDecals(placementsRef.current);
       const fittedBounds = new THREE.Box3().setFromObject(model);
       const fittedSphere = fittedBounds.getBoundingSphere(new THREE.Sphere());
@@ -902,7 +933,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
-  }, [garmentColor, fitMargin, modelFallback, modelUrl, rebuildArtworkDecals]);
+  }, [garmentColor, fitMargin, modelFallback, modelUrl, clipArea, rebuildArtworkDecals]);
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
@@ -1550,7 +1581,7 @@ function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError
       {svgShirt ? (
         <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={() => setSvgFailed(true)} placements={shirtPlacements} garmentColor={config.modelColor} />
       ) : modelUrl ? (
-        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} sampleDesignUrl={sampleDesignUrl} />
+        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} sampleDesignUrl={sampleDesignUrl} />
       ) : (
         <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={shirtPlacements} />
       )}
@@ -1578,7 +1609,16 @@ export function ProductRotation3DIcon({ marker = true }: { marker?: boolean } = 
   );
 }
 
-export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1, fitMargin = 1.2, initialRotation = 18, rotation: controlledRotation, onRotationChange, onReady, capture = false }: { garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number; /** Camera distance: below 1 fills more of the frame. */ fitMargin?: number; /** Yaw the garment opens at; 0 is head-on, which a product card wants. */ initialRotation?: number; /** Controlled yaw, for a parent that owns the rotation bar. */ rotation?: number; onRotationChange?: (degrees: number) => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean }) {
+export function Product3DMockup({ product = "T-Shirt", variant = null, garmentColor, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1, fitMargin, initialRotation = 18, rotation: controlledRotation, onRotationChange, onReady, capture = false }: { /** The product whose mockup definition, model and print panel are used. */ product?: EditorProduct; variant?: string | null; garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number; /** Camera distance: below 1 fills more of the frame. */ fitMargin?: number; /** Yaw the garment opens at; 0 is head-on, which a product card wants. */ initialRotation?: number; /** Controlled yaw, for a parent that owns the rotation bar. */ rotation?: number; onRotationChange?: (degrees: number) => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean }) {
+  const config = useMemo(() => editorMockupFor(product, variant), [product, variant]);
+  const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);
+  const modelUrl = shelfModel?.url ?? config.modelUrl;
+  const modelFallback = shelfModel?.fallback ?? config.modelFallback;
+  // The panel the mockup prints on: the T-shirt's front, a phone cover's back.
+  const printPanel = liveMockupPanel(config);
+  // A T-shirt keeps the product page's 1.2 fit (the editor's 0.80 crops the media box); a flat case
+  // takes its own definition's margin.
+  const resolvedFit = fitMargin ?? (product === "T-Shirt" ? 1.2 : config.fitMargin ?? 1.2);
   const [ownRotation, setOwnRotation] = useState(initialRotation);
   const rotation = controlledRotation ?? ownRotation;
   const setRotation = (degrees: number) => {
@@ -1615,7 +1655,7 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
     ...(artworkSvg ? [{
       id: "product-design-front",
       layerId: "product-design-front",
-      panel: "front-body" as const,
+      panel: printPanel,
       offsetX: 0,
       offsetY: 0,
       scale: { x: 1, y: 1 },
@@ -1634,12 +1674,12 @@ export function Product3DMockup({ garmentColor = SVG_MOCKUP_COLOR, garmentSize, 
       bounds: { x: 0, y: 0, width: 1000, height: 1200 },
       artworkSvg: backArtworkSvg,
     }] : []),
-  ], [artworkSvg, backArtworkSvg]);
+  ], [artworkSvg, backArtworkSvg, printPanel]);
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
-        <GLBGarmentSurface rotation={rotation} onError={handleModelError} onReady={onReady} capture={capture} fitMargin={fitMargin} placements={placements} garmentColor={garmentColor} />
+        <GLBGarmentSurface rotation={rotation} onError={handleModelError} onReady={onReady} capture={capture} fitMargin={resolvedFit} modelUrl={modelUrl} modelFallback={modelFallback} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} placements={placements} garmentColor={garmentColor ?? config.modelColor} />
       </div>
       {showControls ? (
         <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">

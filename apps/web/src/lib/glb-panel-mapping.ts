@@ -697,6 +697,21 @@ export function artworkTextureDocument(artworkSvg: string, bounds: Bounds2, maxP
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}">${artworkSvg}</svg>`;
 }
 
+/**
+ * The printed surface as an alpha map: the print area's own path, white on black, in the plane's
+ * 0..1 space. A print-area mockup's shape is the case — rounded corners and the camera hole — so the
+ * artwork has to be cut by it, or the 3D card paints a rectangle where the 2D card shows the case.
+ */
+export function printAreaAlphaDocument(printArea: { path: string; bounds: Bounds2 }, pixels = 512): string {
+  const { x, y, width, height } = printArea.bounds;
+  const scaleX = pixels / Math.max(width, 1e-6);
+  const scaleY = pixels / Math.max(height, 1e-6);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="0 0 ${pixels} ${pixels}">`
+    + `<rect width="${pixels}" height="${pixels}" fill="#000"/>`
+    + `<path d="${printArea.path}" fill="#fff" fill-rule="evenodd" transform="scale(${scaleX} ${scaleY}) translate(${-x} ${-y})"/>`
+    + `</svg>`;
+}
+
 const EXTERNAL_IMAGE_HREF = /<image\b[^>]*?\bhref="(https?:\/\/[^"]+)"/g;
 
 async function blobToDataUrl(blob: Blob): Promise<string> {

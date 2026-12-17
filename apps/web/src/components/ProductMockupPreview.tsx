@@ -6,6 +6,8 @@ import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import EditorDesignExport from "@/components/EditorDesignExport";
 import { productNameArtworkFragment } from "@/components/ProductArtwork";
 import { Product3DMockup, ProductRotation3DIcon } from "@/components/EditorMockupPreview";
+import { editorProductForProduct } from "@/lib/editor-product";
+import { r2AssetsFor } from "@/lib/r2-assets";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import { designLayersHaveArtwork, type DesignOverlay } from "@/lib/design-draft";
 import { serializeArtworkSvg } from "@/lib/design-export";
@@ -161,7 +163,12 @@ export default function ProductMockupPreview({
 }: Props) {
   const { color, fit, sleeve, size } = selection;
   const normalizedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space");
+  // A phone cover is modelled too: its R2 pack supplies the GLB and the print surface, so the page
+  // shows the case instead of "Product image unavailable".
+  const editorProduct = editorProductForProduct(productType, name);
+  const hasPhoneModel = editorProduct === "Phone" && Boolean(r2AssetsFor("Phone"));
+  const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space") || hasPhoneModel;
+  const garmentColor = editorProduct === "Phone" ? undefined : PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24";
   // The 3D garment is the default view; picking a colour photo shows that close-up, and the rotate
   // button brings the garment back. A look with no photo keeps the 3D view, and a T-shirt asks the
   // bucket for nothing until a photo is picked.
@@ -286,7 +293,8 @@ export default function ProductMockupPreview({
           {show3dView ? (
             <div data-product-3d-viewer className="h-full w-full">
               <Product3DMockup
-                garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                product={editorProduct}
+                garmentColor={garmentColor}
                 garmentSize={size ?? undefined}
                 showControls={false}
                 showRotationControl
@@ -364,7 +372,8 @@ export default function ProductMockupPreview({
             {show3dView ? (
               <>
                 <Product3DMockup
-                  garmentColor={PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24"}
+                  product={editorProduct}
+                  garmentColor={garmentColor}
                   garmentSize={size ?? undefined}
                   showControls={false}
                   scaleMultiplier={1}

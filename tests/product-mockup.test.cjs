@@ -17,6 +17,9 @@ function loadModule(relativePath) {
 
 const mockup = loadModule("apps/web/src/lib/product-mockup.ts");
 const draft = loadModule("apps/web/src/lib/design-draft.ts");
+const editorProduct = loadModule("apps/web/src/lib/editor-product.ts");
+const previewSource = readFileSync(path.join(__dirname, "..", "apps/web/src/components/ProductMockupPreview.tsx"), "utf8");
+const mockupSource = readFileSync(path.join(__dirname, "..", "apps/web/src/components/EditorMockupPreview.tsx"), "utf8");
 
 test("looks are slugified so a colour name is safe in an object key", () => {
   assert.equal(mockup.mockupSegment("Premium Cotton"), "premium-cotton");
@@ -197,8 +200,8 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(editorPreview, /const placements = useMemo<MockupArtworkPlacement\[\]>\(\(\) => \[/);
   assert.match(editorPreview, /const handleModelError = useCallback\(\(\) => setModelFailed\(true\), \[\]\)/);
   assert.match(editorPreview, /onErrorRef\.current\(\)/);
-  assert.match(editorPreview, /\[garmentColor, fitMargin, modelFallback, modelUrl, rebuildArtworkDecals\]/);
-  assert.match(editorPreview, /panel: "front-body" as const/);
+  assert.match(editorPreview, /\[garmentColor, fitMargin, modelFallback, modelUrl, clipArea, rebuildArtworkDecals\]/);
+  assert.match(editorPreview, /panel: printPanel/);
   assert.match(editorPreview, /panel: "back-body" as const/);
   assert.match(editorPreview, /const PRODUCT_SIZE_SCALE: Record<string, number>/);
   assert.match(editorPreview, /transform: `scale\(\$\{zoom \* sizeScale \* scaleMultiplier\}\)`/);
@@ -330,4 +333,44 @@ test("the catalogue hands the product's design file to the 3D viewer", () => {
   assert.ok(calls.length >= 6, `only ${calls.length} listings use the design column`);
   assert.equal(/\.select\("id, name, slug, image_url, is_new, product_type, sub_brand, is_customizable"\)/.test(products), false,
     "a listing still pins the old column list");
+});
+
+test("a phone cover wears the phone mockup, and everything else the tee", () => {
+  assert.equal(editorProduct.editorProductForProduct("Phone Cover"), "Phone");
+  assert.equal(editorProduct.editorProductForProduct("Accessory", "Skull Case"), "Phone");
+  assert.equal(editorProduct.editorProductForProduct("T-Shirt"), "T-Shirt");
+  assert.equal(editorProduct.editorProductForProduct("Accessory", "Tote Bag"), "T-Shirt");
+  assert.equal(editorProduct.editorProductForProduct(null, null), "T-Shirt");
+});
+
+test("the product page models a phone cover from its R2 pack", () => {
+  assert.match(previewSource, /const hasPhoneModel = editorProduct === "Phone" && Boolean\(r2AssetsFor\("Phone"\)\)/,
+    "only the phone pack extends the 3D view; a bag must not borrow the tee");
+  assert.match(previewSource, /\|\| hasPhoneModel;/, "the phone cover gets the modelled view");
+  assert.match(previewSource, /product=\{editorProduct\}/, "the surface is told which product it dresses");
+  assert.match(previewSource, /const garmentColor = editorProduct === "Phone" \? undefined : PRODUCT_GARMENT_COLORS/,
+    "the case keeps the model's own material instead of the T-shirt colour");
+});
+
+test("the 3D surface reads its product definition, not the T-shirt's constants", () => {
+  assert.match(mockupSource, /const config = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
+  assert.match(mockupSource, /const modelUrl = shelfModel\?\.url \?\? config\.modelUrl/);
+  assert.match(mockupSource, /const printPanel = liveMockupPanel\(config\)/);
+  assert.match(mockupSource, /panel: printPanel,/);
+  assert.match(mockupSource, /garmentColor=\{garmentColor \?\? config\.modelColor\}/);
+  assert.match(mockupSource, /printAreas=\{config\.printAreas\}/);
+});
+
+test("a print-area mockup cuts the artwork to the product's own shape", () => {
+  assert.match(mockupSource, /clipArea=\{config\.hideSourceImage \? config\.printAreas\?\.\[0\] \?\? null : null\}/);
+  assert.match(mockupSource, /printAreaAlphaDocument\(clip\)/);
+  assert.match(mockupSource, /alphaMapRef\.current = alpha/);
+  assert.match(mockupSource, /alphaMap,/);
+});
+
+test("the print-area guide is a hairline, and not painted on a print-area mockup", () => {
+  assert.match(mockupSource, /printArea && !config\.hideSourceImage &&/,
+    "the whole surface prints, so an outline over the artwork is noise");
+  assert.match(mockupSource, /strokeWidth=\{Math\.max\(0\.5, view\.width \* 0\.006\)\}/,
+    "an 8-unit stroke is a band on the phone's 67-unit mockup");
 });

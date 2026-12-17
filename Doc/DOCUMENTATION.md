@@ -3379,6 +3379,17 @@ None of these is a regression from recent work; all seven predate it and are now
 rediscovered one at a time.
 
 
+## Product page mockup (phone covers)
+
+- `ProductMockupPreview` now opens the modelled view for a phone cover, not only a T-shirt:
+  `editorProductForProduct` maps the catalogue type/name to the editor's shape (`Phone` for phone / cover / case),
+  and the 3D view opens when that product has an R2 pack. `Product3DMockup` reads the product's own definition
+  (model URL/fallback, print panel, print areas, model colour), so the case keeps its authored material.
+- The print plane is cut to the print area's own path (`printAreaAlphaDocument` → `alphaMap`), so a case's rounded
+  corners and camera hole are not covered by a rectangle.
+- The amber print-area guide is a hairline sized from the viewBox, and it is not drawn at all on a print-area
+  mockup (the whole surface prints).
+
 ## Editor side-toggle styling (2026-12-03)
 
 The Edit sidebar and Layers panel arrows now use the same rounded light dock shell and compact accent circle as the bottom-center Tools toggle. Arrow directions, panel actions, labels, and expanded-state semantics are unchanged.

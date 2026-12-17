@@ -313,6 +313,19 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `liveArtworkSvg`, and `ThreeDPreview` turns it into one `front-body` placement ahead of the placements
   list. Memoize that list (`shirtPlacements`) — a fresh array reloads every decal texture on a rotate drag.
 - The editor card fits the garment with `EDITOR_FIT_MARGIN` **0.80** — the camera sits 20% closer than the exact bounding-sphere fit, so the shirt fills more of the frame. The product page keeps the 1.2 default and **does not** add a zoom scale (`scaleMultiplier={1}`): the old 1.32× scale cropped the garment at the media box's edges, which the owner rejected. The sphere is rotation-invariant, and the shirt's own silhouette stays inside the frame at every yaw and size (`PRODUCT_SIZE_SCALE` tops out at 1.09, inside the 1.2 fit margin).
+- **The product page models a phone cover too.** `ProductMockupPreview` asks `editorProductForProduct(productType, name)`
+  which shape the product is (phone/cover/case → `Phone`, else `T-Shirt`) and opens the 3D view when that product has
+  an R2 pack (`r2AssetsFor("Phone")`); a tote bag must not borrow the tee. `Product3DMockup` takes `product`/`variant`,
+  reads `editorMockupFor`, the shelf model (`glbModelFor`), the print panel (`liveMockupPanel` — the phone prints on
+  its `back-body`), `config.modelColor` and `config.printAreas`, so no T-shirt constant reaches a case. Without this the
+  shop's phone products showed "Product image unavailable".
+- **A print-area mockup cuts the artwork to the product's own shape.** `printAreaAlphaDocument` builds the print area's
+  path (white on black) and `GLBGarmentSurface` uses it as the plane's `alphaMap`, so a case's rounded corners and
+  camera hole are not painted over with a rectangle. The T-shirt is never clipped (its 2D card does not clip either).
+- **The print-area guide is a hairline, and it is not drawn on a print-area mockup.** It was `strokeWidth="8"` in the
+  SVG's own units — a 12 % band across the phone's 67-unit viewBox, painted over the artwork. The width now scales
+  with the viewBox (`view.width * 0.006`), and `config.hideSourceImage` (a print-area file: the whole surface prints)
+  skips the outline entirely.
 - The product page's compact viewer uses the same in-card rotate icon (`data-product-3d-rotation-icon`, the 3D cube glyph) instead of its old icon+slider bar; it turns left/right only. The enlarged lightbox passes `showControls={false}` with no rotation control, so it shows the garment and the close button only — the owner removed its rotation/zoom bar (2026-12-08); `tests/product-mockup.test.cjs` fails if either comes back.
 - A rotation or zoom render must not rebuild the WebGL scene. `GLBGarmentSurface` and `SvgPathGarmentSurface` read `onError` through a ref, so it is not a build dependency, and `Product3DMockup` memoizes its placements and its error callback. A fresh callback/array on every render tore the scene down and reloaded every texture — the owner saw the print appear and disappear (2026-12-07).
 - The GLB's embedded textures decode from same-origin blob URLs, so `proxy.ts` `connect-src` includes `blob:`. Without it the shirt renders untextured and the console logs `THREE.GLTFLoader: Couldn't load texture`.
