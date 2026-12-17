@@ -762,9 +762,12 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - **An SVG with no `width`/`height` decodes at 150 px tall**, so the design arrived as a 73 × 150 texture on
   the case and a blurry picture on the 2D card. `withIntrinsicSize(svg, 2048)` writes a size from the
   `viewBox` (the phone design becomes 993 × 2048) and the route returns it.
-- The 3D card is handed `liveArtworkSvg`, not `live`, so `liveHasArtwork` falls back to
-  `Boolean(liveArtworkSvg)`; gating it on `live` alone kept the sample design on the case after the canvas
-  had a stroke on it.
+- **An empty canvas still serializes artwork.** `serializeArtworkSvg` copies the export group, which holds a
+  wrapper `<g>` per layer even when nothing is painted (175 characters), so `Boolean(liveArtworkSvg)` is true
+  on a blank canvas. `liveHasArtwork` reads the layers (`designLayersHaveArtwork(live.layers)`, and
+  `EditorCanvas` passes `live` to the 3D card too) and falls back to `ARTWORK_ELEMENT.test(liveArtworkSvg)`
+  for a painted element. Testing the string's truthiness hid the shop's sample design on the 3D card in
+  production while a local run happened to show it — a timing accident, not a working feature.
 - The 2D sample is masked with `<mask>` (not `clipPath`): `tests/glb-mockup.test.cjs` forbids a `clipPath` in
   `MockupSvgSurface`, because placed artwork must stay visible past the print area.
 - Tests: `tests/r2-assets.test.cjs`, `tests/design-svg.test.cjs`, the print-plane cases in

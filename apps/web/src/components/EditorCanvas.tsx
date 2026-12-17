@@ -3820,7 +3820,7 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
                 className={`relative z-20 w-[min(18.25rem,78vw)] shrink-0 self-center touch-none select-none md:ml-6 ${draggingNode === "3D Mockup" ? "cursor-grabbing" : "cursor-grab"}`}
                 style={{ transform: `translate(${nodePositions["3D Mockup"].x}px, ${nodePositions["3D Mockup"].y}px)` }}
               >
-                <EditorMockupPreview mode="3d" product={product} variant={cutting} placements={mockupArtworkPlacements} liveArtworkSvg={liveArtworkSvg} />
+                <EditorMockupPreview mode="3d" product={product} variant={cutting} placements={mockupArtworkPlacements} live={mockupLiveArtwork} liveArtworkSvg={liveArtworkSvg} />
                 <button
                   type="button"
                   data-editor-mockup-close="3d"

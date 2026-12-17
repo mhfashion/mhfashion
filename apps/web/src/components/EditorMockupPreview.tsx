@@ -64,6 +64,8 @@ const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleev
 const EDITOR_FIT_MARGIN = 0.80;
 // The supplied cutting SVG uses this colour for all four source panels (.st0).
 const SVG_MOCKUP_COLOR = "#ED1E24";
+// Elements that actually paint. A layer group with no artwork serializes as nested empty <g>s.
+const ARTWORK_ELEMENT = /<(?:path|circle|ellipse|rect|line|polyline|polygon|image|text|tspan|use|foreignObject)\b/i;
 const TORSO_PATH = "M270 118 L350 76 Q500 205 650 76 L730 118 L730 1090 L270 1090Z";
 const LEFT_SLEEVE_PATH = "M270 135 L178 190 L78 292 L178 438 L270 378Z";
 const RIGHT_SLEEVE_PATH = "M730 135 L822 190 L922 292 L822 438 L730 378Z";
@@ -1684,9 +1686,9 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
   const modelUrl = shelfModel?.url ?? config.modelUrl;
   const modelFallback = shelfModel?.fallback ?? config.modelFallback;
   const effectiveConfig = useEditorMockupConfig(config);
-  // The shop's sample design fills the card until the canvas has artwork of its own. The 3D card is
-  // given the serialized artwork only, so its markup is what says whether there is anything to print.
-  const liveHasArtwork = live ? designLayersHaveArtwork(live.layers) : Boolean(liveArtworkSvg);
+  // The shop's sample design fills the card until the canvas has artwork of its own. An empty canvas
+  // still serializes a wrapper <g> per layer, so the markup has to be read for painted elements.
+  const liveHasArtwork = live ? designLayersHaveArtwork(live.layers) : ARTWORK_ELEMENT.test(liveArtworkSvg ?? "");
   const sampleDesignUrl = effectiveConfig.sampleDesignUrl
     && placements.length === 0
     && !liveHasArtwork

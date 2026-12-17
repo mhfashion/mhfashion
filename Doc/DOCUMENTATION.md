@@ -42,7 +42,10 @@ Owner: the editor's mockup must be product-accurate, and the mockups are uploade
   without `width`/`height` decodes at 150 px tall, so the design arrived as a 73 x 150 texture (the route now
   writes 993 x 2048 from the `viewBox`); and the 3D card gated its live design on `live`, which it is never
   given, so the sample design stayed on the case after the canvas had artwork.
-- Verified in Chromium at 1440x900 and 390x844: the phone case shows the owner's floral design on both cards,
+- A blank canvas was mistaken for artwork: the export renderer writes a wrapper `<g>` per layer, so the
+  serialized string is never empty and the 3D card dropped the sample design (it showed on a local run only
+  by timing accident). The card now reads the layers, and a painted-element test covers the string path.
+- Verified in Chromium at 1440x900 and 390x844 against production: the phone case shows the owner's floral design on both cards,
   a pencil stroke on the canvas appears on the case's printed face at the same position on both, the T-shirt
   cards are unchanged, no console errors and no horizontal overflow.
 - Tests: `tests/r2-assets.test.cjs`, `tests/design-svg.test.cjs`, the print-plane cases in

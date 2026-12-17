@@ -46,6 +46,14 @@ test("the mockup mirrors the canvas through the printed panel", () => {
   assert.match(canvas, /import \{ mockupPrintAreaFor \} from "@\/lib\/editor-mockups";/, "the print-area rule is the shared one");
 });
 
+test("an empty canvas is not mistaken for artwork", () => {
+  // The export renderer still writes a wrapper <g> per layer, so a truthy string says nothing.
+  assert.match(mockup, /const ARTWORK_ELEMENT = \/</, "painted elements are matched, not the wrapper");
+  assert.match(mockup, /const liveHasArtwork = live \? designLayersHaveArtwork\(live\.layers\) : ARTWORK_ELEMENT\.test\(liveArtworkSvg \?\? ""\)/,
+    "the sample design stays while the canvas paints nothing");
+  assert.match(canvas, /mode="3d"[^>]*live=\{mockupLiveArtwork\}/, "the 3D card gets the layers, so it can test them");
+});
+
 test("the 3D mockup wears the same live design", () => {
   const threeD = mockup.slice(mockup.indexOf("function ThreeDPreview"), mockup.indexOf("/** Compact product-page viewer"));
   // The GLB decal is a texture, so the canvas serializes the export renderer the download writes.
