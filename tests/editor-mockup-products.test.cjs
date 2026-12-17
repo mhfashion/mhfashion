@@ -108,6 +108,22 @@ test("the 3D phone model is built from the SVG paths instead of a GLB", () => {
   assert.match(component, /<SvgPathGarmentSurface rotation=\{rotation\} config=\{config\} onError=\{onModelError\} placements=\{shirtPlacements\} \/>/);
 });
 
+test("the live artwork prints on the panel the mockup file declares", () => {
+  // A phone case prints on its back: the built-in definition lists front-body first, so a plain
+  // `panels.find(front)` answer sent the artwork to a panel with no print plane and the case
+  // rendered blank. The panel with a print area wins.
+  const phoneBackOnly = { ...mockups.PHONE_MOCKUP, printAreas: mockups.PHONE_MOCKUP.printAreas.filter((area) => area.side === "back") };
+  assert.equal(mockups.liveMockupPanel(phoneBackOnly), "back-body");
+  assert.equal(mockups.liveMockupPanel(mockups.PHONE_MOCKUP), "front-body", "a file with a front print area keeps it");
+  assert.match(component, /const printPanel = liveMockupPanel\(config\)/);
+  assert.match(component, /data-product-3d-panel=\{printPanel\}/);
+});
+
+test("the product page's 3D card reads the mockup file, not just the built-in definition", () => {
+  assert.match(component, /const baseConfig = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
+  assert.match(component, /const config = useEditorMockupConfig\(baseConfig\)/);
+});
+
 test("the T-shirt keeps its authored GLB and four SVG panels", () => {
   assert.match(component, /const TSHIRT_MOCKUP: EditorMockupDefinition = \{/);
   assert.match(component, /svgUrl: EDITOR_TSHIRT_MOCKUP_SVG_URL/);
@@ -125,7 +141,7 @@ test("the editor selects the mockup by product and drops panels the product does
   assert.match(canvas, /<EditorMockupPreview\s+mode="2d"\s+product=\{product\}/);
   assert.match(canvas, /<EditorMockupPreview mode="3d" product=\{product\}/);
   assert.match(canvas, /current\.filter\(\(placement\) => mockupConfig\.panels\[placement\.panel\]\)/);
-  assert.match(component, /const config = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
+  assert.match(component, /const baseConfig = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
   assert.match(component, /const effectiveConfig = useEditorMockupConfig\(config\)/);
   assert.match(component, /aria-label=\{config\.label\}/);
   assert.match(component, /href=\{config\.svgUrl\}/);

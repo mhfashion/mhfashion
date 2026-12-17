@@ -40,7 +40,8 @@ test("artwork dragged off the canvas still paints on the mockup", () => {
 test("the mockup mirrors the canvas through the printed panel", () => {
   assert.match(canvas, /const mockupLivePanel = useMemo<MockupPanelId>\(\(\) => liveMockupPanel\(mockupConfig\), \[mockupConfig\]\)/, "one panel is chosen for the mirror");
   assert.match(definitions, /mockupPrintAreaFor\(config, panel\)\?\.side === "front"/, "the front print area is the printed one");
-  assert.match(definitions, /return panels\.find\(\(panel\) => mockupPrintAreaFor\(config, panel\)\?\.side === "front"\) \?\? panels\[0\] \?\? "front-body"/, "a product with no front print uses its own surface");
+  assert.match(definitions, /const printed = panels\.filter\(\(panel\) => mockupPrintAreaFor\(config, panel\)\)/, "only a panel with a print area can carry the artwork");
+  assert.match(definitions, /return printed\.find\(\(panel\) => mockupPrintAreaFor\(config, panel\)\?\.side === "front"\) \?\? printed\[0\] \?\? panels\[0\] \?\? "front-body"/, "a product with no front print uses its own surface");
   assert.match(canvas, /offsets: canvasLayerTransforms/, "one transform source for both surfaces");
   assert.match(canvas, /!mockupArtworkPlacements\.some\(\(placement\) => placement\.layerId === layer\.id\)/, "a placed copy is not painted twice");
   assert.match(canvas, /import \{ mockupPrintAreaFor \} from "@\/lib\/editor-mockups";/, "the print-area rule is the shared one");

@@ -1610,7 +1610,10 @@ export function ProductRotation3DIcon({ marker = true }: { marker?: boolean } = 
 }
 
 export function Product3DMockup({ product = "T-Shirt", variant = null, garmentColor, garmentSize, artworkSvg, backArtworkSvg, showControls = true, showRotationControl = false, scaleMultiplier = 1, fitMargin, initialRotation = 18, rotation: controlledRotation, onRotationChange, onReady, capture = false }: { /** The product whose mockup definition, model and print panel are used. */ product?: EditorProduct; variant?: string | null; garmentColor?: string; garmentSize?: string; artworkSvg?: string; backArtworkSvg?: string; showControls?: boolean; showRotationControl?: boolean; scaleMultiplier?: number; /** Camera distance: below 1 fills more of the frame. */ fitMargin?: number; /** Yaw the garment opens at; 0 is head-on, which a product card wants. */ initialRotation?: number; /** Controlled yaw, for a parent that owns the rotation bar. */ rotation?: number; onRotationChange?: (degrees: number) => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean }) {
-  const config = useMemo(() => editorMockupFor(product, variant), [product, variant]);
+  const baseConfig = useMemo(() => editorMockupFor(product, variant), [product, variant]);
+  // The parsed file decides which panel prints and what shape it is; the built-in definition only
+  // knows the T-shirt's front/back. Without this a phone case has no print plane to put artwork on.
+  const config = useEditorMockupConfig(baseConfig);
   const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);
   const modelUrl = shelfModel?.url ?? config.modelUrl;
   const modelFallback = shelfModel?.fallback ?? config.modelFallback;
@@ -1677,7 +1680,14 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
   ], [artworkSvg, backArtworkSvg, printPanel]);
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#f7f8fa]" data-product-3d-mockup="true" data-product-garment-size={garmentSize ?? "default"}>
+    <div
+      className="relative h-full w-full overflow-hidden bg-[#f7f8fa]"
+      data-product-3d-mockup="true"
+      data-product-3d-panel={printPanel}
+      data-product-3d-placements={placements.length}
+      data-product-3d-artwork={placements[0]?.artworkSvg ? "true" : "false"}
+      data-product-garment-size={garmentSize ?? "default"}
+    >
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
         <GLBGarmentSurface rotation={rotation} onError={handleModelError} onReady={onReady} capture={capture} fitMargin={resolvedFit} modelUrl={modelUrl} modelFallback={modelFallback} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} placements={placements} garmentColor={garmentColor ?? config.modelColor} />
       </div>
@@ -1719,7 +1729,10 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
 
 export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", variant = null, placements = [], showGrid = false, selectedPlacementId = null, live = null, liveArtworkSvg, onPlacementPointerDown, onPlacementPointerMove, onPlacementPointerUp }: { mode?: "2d" | "3d"; product?: EditorProduct; variant?: string | null; placements?: MockupArtworkPlacement[]; showGrid?: boolean; selectedPlacementId?: string | null; live?: MockupLiveArtwork | null; liveArtworkSvg?: string; onPlacementPointerDown?: PlacementPointerHandler; onPlacementPointerMove?: PlacementPointerHandler; onPlacementPointerUp?: PlacementPointerHandler }) {
   const show3D = mode === "3d";
-  const config = useMemo(() => editorMockupFor(product, variant), [product, variant]);
+  const baseConfig = useMemo(() => editorMockupFor(product, variant), [product, variant]);
+  // The parsed file decides which panel prints and what shape it is; the built-in definition only
+  // knows the T-shirt's front/back. Without this a phone case has no print plane to put artwork on.
+  const config = useEditorMockupConfig(baseConfig);
   // A shelf model is chosen per variant (a cutting, a phone brand + model); with none the product's own
   // model is used, and with neither the surface is extruded from the SVG panels.
   const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);

@@ -353,7 +353,8 @@ test("the product page models a phone cover from its R2 pack", () => {
 });
 
 test("the 3D surface reads its product definition, not the T-shirt's constants", () => {
-  assert.match(mockupSource, /const config = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
+  assert.match(mockupSource, /const baseConfig = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
+  assert.match(mockupSource, /const config = useEditorMockupConfig\(baseConfig\)/, "the file decides the printed panel and its shape");
   assert.match(mockupSource, /const modelUrl = shelfModel\?\.url \?\? config\.modelUrl/);
   assert.match(mockupSource, /const printPanel = liveMockupPanel\(config\)/);
   assert.match(mockupSource, /panel: printPanel,/);

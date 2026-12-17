@@ -313,6 +313,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `liveArtworkSvg`, and `ThreeDPreview` turns it into one `front-body` placement ahead of the placements
   list. Memoize that list (`shirtPlacements`) — a fresh array reloads every decal texture on a rotate drag.
 - The editor card fits the garment with `EDITOR_FIT_MARGIN` **0.80** — the camera sits 20% closer than the exact bounding-sphere fit, so the shirt fills more of the frame. The product page keeps the 1.2 default and **does not** add a zoom scale (`scaleMultiplier={1}`): the old 1.32× scale cropped the garment at the media box's edges, which the owner rejected. The sphere is rotation-invariant, and the shirt's own silhouette stays inside the frame at every yaw and size (`PRODUCT_SIZE_SCALE` tops out at 1.09, inside the 1.2 fit margin).
+- **The 3D card reads the parsed mockup file, and prints on the panel it declares.** `Product3DMockup` wraps
+  `editorMockupFor(...)` in `useEditorMockupConfig`, so `panels` / `printAreas` come from the SVG the same way the 2D
+  card reads them; the built-in definition only knows the T-shirt's front/back. `liveMockupPanel` returns the first
+  panel that **has** a print area (front preferred), so a phone case — whose only print area is on `back-body` — no
+  longer answers `front-body`, which has no print plane and left the case blank.
 - **The product page models a phone cover too.** `ProductMockupPreview` asks `editorProductForProduct(productType, name)`
   which shape the product is (phone/cover/case → `Phone`, else `T-Shirt`) and opens the 3D view when that product has
   an R2 pack (`r2AssetsFor("Phone")`); a tote bag must not borrow the tee. `Product3DMockup` takes `product`/`variant`,

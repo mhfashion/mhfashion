@@ -3385,6 +3385,9 @@ rediscovered one at a time.
   `editorProductForProduct` maps the catalogue type/name to the editor's shape (`Phone` for phone / cover / case),
   and the 3D view opens when that product has an R2 pack. `Product3DMockup` reads the product's own definition
   (model URL/fallback, print panel, print areas, model colour), so the case keeps its authored material.
+- The 3D card parses the product's mockup file (`useEditorMockupConfig`), so the printed panel and its shape come
+  from the SVG the 2D card already reads; `liveMockupPanel` prefers a panel that actually has a print area, which is
+  what puts a phone case's artwork on `back-body` instead of the screen side (it has no print plane).
 - The print plane is cut to the print area's own path (`printAreaAlphaDocument` → `alphaMap`), so a case's rounded
   corners and camera hole are not covered by a rectangle.
 - The amber print-area guide is a hairline sized from the viewBox, and it is not drawn at all on a print-area

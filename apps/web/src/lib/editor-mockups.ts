@@ -152,7 +152,8 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
  */
 export function liveMockupPanel(config: Pick<EditorMockupDefinition, "panels" | "printAreas">): MockupPanelId {
   const panels = Object.keys(config.panels) as MockupPanelId[];
-  return panels.find((panel) => mockupPrintAreaFor(config, panel)?.side === "front") ?? panels[0] ?? "front-body";
+  const printed = panels.filter((panel) => mockupPrintAreaFor(config, panel));
+  return printed.find((panel) => mockupPrintAreaFor(config, panel)?.side === "front") ?? printed[0] ?? panels[0] ?? "front-body";
 }
 
 /** The print area a placement on `panel` belongs to, if the mockup has one. */
