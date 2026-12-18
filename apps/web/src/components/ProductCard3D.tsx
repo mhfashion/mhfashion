@@ -192,6 +192,17 @@ export default function ProductCard3D({ product }: { product: Product }) {
     };
   }, []);
 
+  // A theme toggle changes the key, so the picture on screen belongs to the other theme: drop it and
+  // let the snapshot render again rather than showing the light studio on a dark page.
+  const keyRef = useRef(key);
+  useEffect(() => {
+    if (keyRef.current === key) return;
+    keyRef.current = key;
+    startedRef.current = false;
+    setImage(null);
+    setPhase("idle");
+  }, [key]);
+
   useEffect(() => {
     if (!threeDimensional || startedRef.current) return;
     const cached = snapshots.get(key) ?? storedList().find((item) => item.key === key)?.image;
