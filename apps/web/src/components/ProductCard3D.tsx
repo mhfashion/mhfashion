@@ -118,6 +118,8 @@ function garmentCoverage(context: CanvasRenderingContext2D, width: number, heigh
     let painted = 0;
     let minX = width;
     let maxX = 0;
+    let minY = height;
+    let maxY = 0;
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
         const offset = (y * width + x) * 4;
@@ -126,11 +128,17 @@ function garmentCoverage(context: CanvasRenderingContext2D, width: number, heigh
         painted += 1;
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     }
-    return { share: painted / (width * height), widthShare: maxX >= minX ? (maxX - minX + 1) / width : 0 };
+    return {
+      share: painted / (width * height),
+      widthShare: maxX >= minX ? (maxX - minX + 1) / width : 0,
+      heightShare: maxY >= minY ? (maxY - minY + 1) / height : 0,
+    };
   } catch {
-    return { share: 0, widthShare: 0 };
+    return { share: 0, widthShare: 0, heightShare: 0 };
   }
 }
 
@@ -144,8 +152,9 @@ function cardImage(canvas: HTMLCanvasElement): string {
     if (!context) return "";
     context.drawImage(canvas, 0, 0, small.width, small.height);
     const coverage = garmentCoverage(context, small.width, small.height);
-    // A real card shot is a tee across most of the frame; anything smaller is an early frame, not a picture.
-    if (coverage.share < 0.08 || coverage.widthShare < 0.3) return "";
+    // A real card shot fills one axis: a tee is wide, a phone case is tall. A speck in a bare backdrop is
+    // an early frame, not a picture, and caching it would leave the card empty for good.
+    if (coverage.share < 0.05 || Math.max(coverage.widthShare, coverage.heightShare) < 0.3) return "";
     return small.toDataURL("image/jpeg", 0.86);
   } catch {
     return "";
