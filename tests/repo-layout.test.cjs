@@ -23,11 +23,10 @@ test("SQL holds only numbered .sql files, each number used once and in rising or
   }
 });
 
-test("Worker, once it exists, holds exactly one TypeScript file", () => {
+test("Worker holds the site's asset Worker and the R2 listing Worker", () => {
   const files = entries("Worker");
   if (files === null) return;
-  assert.equal(files.length, 1, "Worker holds exactly one file");
-  assert.match(files[0], /^[a-z0-9-]+\.ts$/);
+  assert.deepEqual(files, ["assets.ts", "r2-list.ts"]);
 });
 
 test("Doc holds only Markdown and every file is listed in Doc/README.md", () => {

@@ -7,7 +7,8 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   gaps, items E1 to E23, decisions, order of work). Never create another plan, TODO or notes file; record finished
   work in `Doc/DOCUMENTATION.md`.
 - `Doc/` holds documents only (index: `Doc/README.md`); `SQL/` holds numbered `NNNN_name.sql` files only, applied by
-  the owner in the Supabase SQL Editor; `Worker/` will hold exactly one file, `assets.ts` (`Plan/PLAN.md` §12.1).
+  the owner in the Supabase SQL Editor; `Worker/` holds `assets.ts` (`Plan/PLAN.md` §12.1) and `r2-list.ts`
+  (the bucket listing Worker, `Doc/R2-LIST-WORKER.md`).
   `tests/repo-layout.test.cjs` fails when any of this drifts. See `Plan/PLAN.md` "Repository layout and file rules".
 - `editor/` is the tracked standalone editor module (`src/`, `Plan/EDITOR_PLAN.md`, `Doc/EDITOR_DOCUMENTATION.md`) and
   is an allowed root entry in `tests/repo-layout.test.cjs`. `apps/web` must reach it only through
@@ -1357,12 +1358,17 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   (React batches one task, so three `.click()`s in one call keep only the last change).
 
 ## R2 listing Worker (`mhfashionwk`)
-- `Doc/R2-LIST-WORKER.md` holds a single-file ES-module Worker the owner pastes into the dashboard Worker
-  `mhfashionwk.mhfashionmm.workers.dev` (binding `R2` → `mh-fashion-assets`). It answers the bucket as JSON:
-  `/`, `?prefix=`, `?tree=1`, `?keys=1`, `?base=`, and `?save=<key>` behind a `MANIFEST_TOKEN` secret.
-- It only lists (names, sizes, content types, optional public URLs); object contents still come from the
-  public bucket origin. CORS is `*` because the bucket is public. `list()` pages at 1000 keys, so the cursor
-  loop is the part that matters.
+- `Worker/r2-list.ts` is a single-file ES-module Worker the owner pastes into the dashboard Worker
+  `mhfashionwk.mhfashionmm.workers.dev` (binding `R2` → `mh-fashion-assets`); `Doc/R2-LIST-WORKER.md` is the
+  setup page. It answers the bucket as JSON, **grouped** into `glb` (GLB models), `mockups` (SVG mockups),
+  `designs` (Design SVG) and `other`, plus `?group=`, `?prefix=`, `?tree=1`, `?keys=1` and `?save=<key>`
+  behind a `MANIFEST_TOKEN` secret.
+- **It never builds a URL.** The owner's rule is that a bucket file is shown as JSON only, never as a
+  clickable link, so do not add a `url` field or a `?base=` parameter back.
+- Grouping is by top folder (`GLB/`|`models/`, `mockups/`, `designs/`) with a `.glb` extension fallback.
+  Object contents still come from the public bucket origin. CORS is `*`; `list()` pages at 1000 keys, so the
+  cursor loop is the part that matters.
+- `Worker/` holds exactly two files (`assets.ts`, `r2-list.ts`); `tests/repo-layout.test.cjs` pins the pair.
 - The site Worker (`mhfashion`) and this listing Worker are different services; do not merge them.
 
 ## The product card picture is the 3D garment (`components/ProductCard3D.tsx`)
