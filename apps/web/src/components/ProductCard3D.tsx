@@ -20,7 +20,7 @@ const MAX_CONCURRENT = 2;
 const RENDER_WIDTH = 680;
 const RENDER_HEIGHT = 400;
 // What the card keeps between visits: a downscaled copy is ~15 KB, so forty of them fit in storage.
-const STORAGE_KEY = "mh-fashion-card-3d-v2";
+const STORAGE_KEY = "mh-fashion-card-3d-v3";
 const STORAGE_LIMIT = 40;
 const STORE_WIDTH = 560;
 const CARD_BACKDROP = "#f7f8fa";
@@ -154,9 +154,11 @@ function cardImage(canvas: HTMLCanvasElement): string {
 
 export default function ProductCard3D({ product }: { product: Product }) {
   const key = `${product.id}|${product.designSvgUrl ?? ""}`;
-  // The 3D model is a T-shirt, so only a T-shirt wears it: a cup or a tote shows its own drawn garment
-  // instead of being dressed in a tee.
-  const threeDimensional = productArtKind(product.productType, product.name) === "tee";
+  // Only a product with a model of its own wears one: a tee gets the T-shirt, a phone cover the case.
+  // A cup or a tote keeps its drawn garment rather than being dressed in another product's model.
+  const kind = productArtKind(product.productType, product.name);
+  const editorProduct = kind === "tee" ? ("T-Shirt" as const) : kind === "phone" ? ("Phone" as const) : null;
+  const threeDimensional = editorProduct !== null;
   const [image, setImage] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "rendering" | "failed">("idle");
   const boxRef = useRef<HTMLSpanElement | null>(null);
@@ -299,8 +301,9 @@ export default function ProductCard3D({ product }: { product: Product }) {
         >
           <Product3DMockup
             capture
+            product={editorProduct ?? "T-Shirt"}
             onReady={handleReady}
-            garmentColor={productArtColor(product.slug, product.name)}
+            garmentColor={editorProduct === "Phone" ? undefined : productArtColor(product.slug, product.name)}
             artworkSvg={productCardDesignSvg(product)}
             showControls={false}
             fitMargin={0.82}

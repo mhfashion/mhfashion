@@ -125,9 +125,11 @@ test("the card renders the 3D garment once, then keeps the picture as a PNG", ()
   assert.match(three, /const key = `\$\{product\.id\}\|\$\{product\.designSvgUrl \?\? ""\}`/);
   assert.match(three, /const SNAPSHOT_LIMIT = 60;/);
   // The picture survives a reload, so a returning visitor sees the 3D on the first paint.
-  assert.match(three, /const STORAGE_KEY = "mh-fashion-card-3d-v2";/, "the key moved, so a blank cached picture is dropped");
-  // The model is a T-shirt: a cup or tote keeps its own drawn garment instead of wearing a tee.
-  assert.match(three, /const threeDimensional = productArtKind\(product\.productType, product\.name\) === "tee";/);
+  assert.match(three, /const STORAGE_KEY = "mh-fashion-card-3d-v3";/, "the key moved, so a blank cached picture is dropped");
+  // A tee wears the T-shirt and a phone cover the case; a cup or tote keeps its own drawn garment.
+  assert.match(three, /const editorProduct = kind === "tee" \? \("T-Shirt" as const\) : kind === "phone" \? \("Phone" as const\) : null;/);
+  assert.match(three, /const threeDimensional = editorProduct !== null;/);
+  assert.match(three, /product=\{editorProduct \?\? "T-Shirt"\}/);
   assert.match(three, /if \(!threeDimensional \|\| startedRef\.current\) return;/);
   assert.match(three, /persistCard\(key, url\)/);
   assert.match(three, /const cached = snapshots\.get\(key\) \?\? storedList\(\)\.find\(\(item\) => item\.key === key\)\?\.image/);

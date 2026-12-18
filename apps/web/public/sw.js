@@ -9,7 +9,7 @@
  *   - a page that is not cached shows the offline page instead of a browser error,
  *   - a new worker version throws the old caches away.
  */
-const VERSION = "mh-fashion-v4";
+const VERSION = "mh-fashion-v5";
 const SHELL = `${VERSION}-shell`;
 const PAGES = `${VERSION}-pages`;
 const OFFLINE_URL = "/offline";
