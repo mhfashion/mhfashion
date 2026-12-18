@@ -150,6 +150,38 @@ export async function readDesignSvg(file: File): Promise<AdminDesignSvg> {
   };
 }
 
+/** The R2 folder a design is filed under: the phone and bag packs live in their own folders. */
+export const DESIGN_FAMILY_BY_CATEGORY: Record<string, string> = {
+  "T-Shirt": "T-Shirts",
+  "Kids T-Shirt": "T-Shirts",
+  Hoodie: "Hoodies",
+  Polo: "Polos",
+  Jersey: "Jerseys",
+  Cap: "Caps",
+  Cup: "Cups",
+  Accessory: "Accessories",
+};
+
+/** `Phone Cover` → `Phones`, `Tote Bag` → `Bags`, else the category's folder (`T-Shirts`). */
+export function designFamilyForTypes(types: { name: string; category: string }[]): string {
+  const first = types[0];
+  if (!first) return "Designs";
+  if (/phone/i.test(first.name)) return "Phones";
+  if (/bag|tote/i.test(first.name)) return "Bags";
+  return DESIGN_FAMILY_BY_CATEGORY[first.category] ?? "Designs";
+}
+
+/** The uploaded artwork as text, from the data URL the picker builds. */
+export function svgTextFromDataUrl(url: string): string {
+  const prefix = "data:image/svg+xml;utf8,";
+  if (!url.startsWith(prefix)) return "";
+  try {
+    return decodeURIComponent(url.slice(prefix.length));
+  } catch {
+    return "";
+  }
+}
+
 export function designTagsFromInput(input: string): string[] {
   const seen = new Set<string>();
   const tags: string[] = [];

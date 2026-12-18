@@ -20,8 +20,8 @@ import {
   type AdminDesign, type AdminDesignStatus,
 } from "@/lib/admin-demo-data";
 import {
-  designDraftFrom, designDraftIssues, designFromDraft, designTagsFromInput, designUsage, deleteDesignById,
-  emptyDesignDraft, readDesignSvg, upsertDesign, type AdminDesignDraft,
+  designDraftFrom, designDraftIssues, designFamilyForTypes, designFromDraft, designTagsFromInput, designUsage,
+  deleteDesignById, emptyDesignDraft, readDesignSvg, svgTextFromDataUrl, upsertDesign, type AdminDesignDraft,
 } from "@/lib/admin-designs";
 
 const STATUS_TONES: Record<AdminDesignStatus, "green" | "amber" | "slate"> = {
@@ -68,6 +68,8 @@ export default function AdminDesigns() {
   const [issues, setIssues] = useState<string[]>([]);
   const [tagText, setTagText] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -118,18 +120,62 @@ export default function AdminDesigns() {
     setDraft({ ...draft, productTypes: chosen });
   }
 
-  function save() {
+  /**
+   * The artwork goes into R2 first, at `designs/<Family>/<Name>.svg`, and the record keeps the public
+   * URL. A deployment without the bucket binding keeps the data URL and says so, so a design is never
+   * lost silently.
+   */
+  async function save() {
     if (!draft) return;
     const found = designDraftIssues(draft, glbModels);
     if (found.length) {
       setIssues(found);
       return;
     }
+    setSaving(true);
+    setIssues([]);
+    setNotice(null);
+    let next = draft;
+    let message: string | null = null;
+    const svgText = draft.svg ? svgTextFromDataUrl(draft.svg.url) : "";
+    if (svgText) {
+      const chosen = types.filter((type) => draft.productTypes.includes(type.id));
+      try {
+        const response = await fetch("/api/admin/designs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            family: designFamilyForTypes(chosen),
+            name: draft.name.trim(),
+            svg: svgText,
+          }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as { url?: string; key?: string; error?: string; issues?: string[]; message?: string };
+        if (response.ok && typeof payload.url === "string") {
+          next = { ...draft, svg: { ...draft.svg!, url: payload.url } };
+          message = `Saved to R2: ${payload.key ?? "designs"}`;
+        } else if (payload.error === "r2_not_configured") {
+          message = "R2 is not bound to this deployment yet, so the design is kept in this browser only.";
+        } else if (payload.error === "unauthorized") {
+          setIssues(["Sign in with an admin account to save the design into R2."]);
+          setSaving(false);
+          return;
+        } else {
+          setIssues(payload.issues ?? [payload.message ?? "The design could not be saved to R2."]);
+          setSaving(false);
+          return;
+        }
+      } catch {
+        message = "The R2 upload could not be reached, so the design is kept in this browser only.";
+      }
+    }
     const now = new Date().toISOString();
-    const design = designFromDraft(draft, data, now);
+    const design = designFromDraft(next, data, now);
     updateAdminData((current) => upsertDesign(current, design));
     setDraft(null);
     setIssues([]);
+    setNotice(message);
+    setSaving(false);
   }
 
   return (
@@ -250,6 +296,12 @@ export default function AdminDesigns() {
         )}
       </AdminCard>
 
+      {notice ? (
+        <p role="status" data-designs-notice className="mb-3 rounded-lg bg-[#f2f8ea] px-3 py-2 text-[11px] font-semibold text-[#3f6b1f]">
+          {notice}
+        </p>
+      ) : null}
+
       <AdminDrawer
         open={Boolean(draft)}
         title={draft?.id ? `Edit ${draft.name || "design"}` : "New design"}
@@ -258,7 +310,9 @@ export default function AdminDesigns() {
         footer={(
           <div className="flex justify-end gap-2">
             <AdminButton variant="secondary" onClick={() => setDraft(null)}>Cancel</AdminButton>
-            <AdminButton data-design-save onClick={save}>{draft?.id ? "Save design" : "Add design"}</AdminButton>
+            <AdminButton data-design-save onClick={save} disabled={saving}>
+              {saving ? "Saving…" : draft?.id ? "Save design" : "Add design"}
+            </AdminButton>
           </div>
         )}
       >

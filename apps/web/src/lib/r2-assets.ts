@@ -32,6 +32,10 @@ export type R2AssetPack = {
   model: string;
   /** The file stem: `iphone-6` → `iphone-6.glb`, `iphone-6.svg`. */
   file: string;
+  /** The mockup folder, when the 2D SVG has not been redrawn for the newer model yet. */
+  mockupModel?: string;
+  /** The mockup file stem, likewise. */
+  mockupFile?: string;
   /** The design SVG stem under `designs/<family>/`: `iphone-6 Design 1`. */
   design?: string;
   /** Explicit URLs for a file that predates the folder layout (the shipped T-shirt pair). */
@@ -70,8 +74,9 @@ function assetUrl(base: string, segments: string[], file: string): string {
 /** The three URLs a pack resolves to, under `base` (the public bucket origin). */
 export function r2PackUrls(pack: R2AssetPack, base: string = R2_ASSET_BASE): R2AssetUrls {
   const folder = [pack.family, pack.series, pack.model];
+  const mockupFolder = [pack.family, pack.series, pack.mockupModel ?? pack.model];
   return {
-    mockupSvgUrl: pack.mockupUrl ?? assetUrl(base, ["mockups", ...folder], `${pack.file}.svg`),
+    mockupSvgUrl: pack.mockupUrl ?? assetUrl(base, ["mockups", ...mockupFolder], `${pack.mockupFile ?? pack.file}.svg`),
     modelUrl: pack.modelUrl ?? assetUrl(base, ["GLB", ...folder], `${pack.file}.glb`),
     designSvgUrl: pack.design
       ? `${base}/designs/${r2EncodeSegment(pack.family)}/${encodeURIComponent(`${pack.design}.svg`)}`
@@ -88,8 +93,12 @@ export const R2_ASSET_PACKS: R2AssetPack[] = [
     product: "Phone",
     family: "Phones",
     series: "iphones",
-    model: "iphone6",
-    file: "iphone-6",
+    model: "iphone17promax",
+    file: "iphone-17-pro-max",
+    // The 17 Pro Max GLB is the newest model; its 2D print-area SVG is not uploaded yet, so the
+    // iphone-6 drawing stays on the flat card until `mockups/.../iphone17promax/` lands.
+    mockupModel: "iphone6",
+    mockupFile: "iphone-6",
     design: "iphone-6 Design 1",
   },
   {

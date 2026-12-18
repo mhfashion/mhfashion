@@ -25,15 +25,17 @@ test("a folder or file name cannot leave its prefix or address another host", ()
 test("a pack resolves to the GLB, mockup and design the owner uploaded", () => {
   const pack = r2.R2_ASSET_PACKS.find((entry) => entry.product === "Phone");
   const urls = r2.r2PackUrls(pack, BASE);
-  assert.equal(urls.modelUrl, `${BASE}/GLB/Phones/iphones/iphone6/iphone-6.glb`);
+  assert.equal(urls.modelUrl, `${BASE}/GLB/Phones/iphones/iphone17promax/iphone-17-pro-max.glb`);
   assert.equal(urls.mockupSvgUrl, `${BASE}/mockups/Phones/iphones/iphone6/iphone-6.svg`);
   assert.equal(urls.designSvgUrl, `${BASE}/designs/Phones/iphone-6%20Design%201.svg`);
 });
 
 test("the phone is dressed from its pack, the T-shirt keeps its shipped files", () => {
-  assert.equal(r2.r2AssetPackFor("Phone").model, "iphone6");
+  assert.equal(r2.r2AssetPackFor("Phone").model, "iphone17promax");
   const phone = r2.r2AssetsFor("Phone", null);
-  assert.match(phone.modelUrl, /\/GLB\/Phones\/iphones\/iphone6\/iphone-6\.glb$/);
+  assert.match(phone.modelUrl, /\/GLB\/Phones\/iphones\/iphone17promax\/iphone-17-pro-max\.glb$/);
+  // The 2D drawing is still the iphone-6 one until its own print-area SVG is uploaded.
+  assert.match(phone.mockupSvgUrl, /\/mockups\/Phones\/iphones\/iphone6\/iphone-6\.svg$/);
   const tee = r2.r2AssetsFor("T-Shirt", null);
   assert.match(tee.mockupUrl ?? tee.mockupSvgUrl, /mockups\/t%20shirt%20patten\.svg$/);
   assert.match(tee.modelUrl, /models\/t-shirt\.glb$/);
@@ -46,7 +48,7 @@ test("an unknown product resolves to no pack, and a variant picks its own when o
   r2.R2_ASSET_PACKS.push(packs[original]);
   try {
     assert.equal(r2.r2AssetPackFor("Phone", "samsung/galaxy-s24").model, "galaxy-s24");
-    assert.equal(r2.r2AssetPackFor("Phone", "other").model, "iphone6");
+    assert.equal(r2.r2AssetPackFor("Phone", "other").model, "iphone17promax");
   } finally {
     r2.R2_ASSET_PACKS.length = original;
   }

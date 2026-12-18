@@ -1371,6 +1371,28 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - `Worker/` holds exactly two files (`assets.ts`, `r2-list.ts`); `tests/repo-layout.test.cjs` pins the pair.
 - The site Worker (`mhfashion`) and this listing Worker are different services; do not merge them.
 
+## Admin design upload writes into R2 (`app/api/admin/designs/route.ts`)
+- **Admin → Designs saves the SVG straight into the bucket** at `designs/<Family>/<Name>.svg`; the record
+  keeps the returned public URL, so the artwork is in R2 the moment the drawer is saved. `Doc/R2-STORAGE.md`
+  §8 is the contract.
+- `designFamilyForTypes` (in `lib/admin-designs.ts`) picks the folder: Phone Cover → `Phones`, Tote Bag →
+  `Bags`, otherwise the category's family (`T-Shirts`, `Hoodies`, `Cups`, …), `Designs` when nothing is
+  chosen. `svgTextFromDataUrl` reads the picker's `data:image/svg+xml;utf8,` back into text.
+- The route runs `authorizeAdmin` **before** `request.json()`, then `RATE_LIMITS.adminWrite`, validates both
+  segments with `isSafeR2Segment`, cleans the SVG with `cleanSvg` and writes through
+  `resolveAssetBuckets().public.putObject`. `503 r2_not_configured` means the Worker has no bucket bindings
+  (local `next start`, a preview): the screen then keeps the data URL and says so.
+- Tests: `tests/admin-design-upload.test.cjs` (family map, data-URL round trip, guard-before-body, key
+  shape, the screen's R2-first save).
+
+## The phone pack is the iPhone 17 Pro Max (`lib/r2-assets.ts`)
+- `GLB/Phones/iphones/iphone17promax/iphone-17-pro-max.glb` is the model the phone pack loads (verified 200
+  on the public bucket). Its 2D print-area SVG is not uploaded yet, so the pack carries
+  `mockupModel: "iphone6"` / `mockupFile: "iphone-6"` and the flat card keeps the iphone-6 drawing. When
+  `mockups/Phones/iphones/iphone17promax/iphone-17-pro-max.svg` lands, delete those two fields.
+- A bag pack is **not** in the table yet: the bag GLB path is unknown (every guessed `GLB/Bags/...` path
+  404s). Add it once the owner supplies the URL or the listing Worker is deployed.
+
 ## The product card picture is the 3D garment (`components/ProductCard3D.tsx`)
 - A card with no photo does **not** draw the flat cartoon any more: it shows the real GLB tee wearing
   the product's design (`designSvgUrl`, else the product name set the way the flat card printed it).

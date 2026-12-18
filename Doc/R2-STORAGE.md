@@ -446,3 +446,22 @@ If the admin uploads straight to R2 with a presigned URL, allow the site origin:
 ```
 
 Apply it in R2 → bucket → Settings → CORS policy (or `npx wrangler r2 bucket cors put`).
+
+## 8. An admin design upload is written into the bucket
+
+`POST /api/admin/designs` (`apps/web/src/app/api/admin/designs/route.ts`) writes the artwork straight into
+the public bucket, so a design uploaded in **Admin → Designs** is in R2 the moment it is saved — no manual
+copy, no data URL left behind:
+
+- Body: `{ family, name, svg }`. The screen fills `family` from the chosen product types
+  (`designFamilyForTypes`: Phone Cover → `Phones`, Tote Bag → `Bags`, T-Shirt → `T-Shirts`, …) and `name`
+  from the design's name.
+- Key: `designs/<Family>/<Name>.svg` — the same folder the product page and the editor read.
+- The SVG is cleaned first (`cleanSvg`: scripts, `on*` attributes and external `href`s removed) and both
+  segments pass `isSafeR2Segment`, so a name can never address another folder or host.
+- `authorizeAdmin` runs before the body is read and the write is rate limited (`RATE_LIMITS.adminWrite`).
+- The answer is `{ key, url, size, removed }`; the screen stores `url` as the design's artwork and shows
+  `Saved to R2: designs/<Family>/<Name>.svg`.
+- Without the `MH_FASHION_ASSETS` / `MH_FASHION_PRIVATE` bindings the route answers
+  `503 r2_not_configured`, and the screen keeps the browser-local data URL and says so — a design is never
+  lost silently.
