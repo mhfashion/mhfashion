@@ -116,7 +116,8 @@ test("the card renders the 3D garment once, then keeps the picture as a PNG", ()
   // A frame taken before the model was framed is a bare backdrop with a speck in it. Caching that is
   // how a card goes empty forever (the owner's live shop showed exactly that), so it is refused.
   assert.match(three, /function garmentCoverage\(/, "the capture has no coverage check");
-  assert.match(three, /coverage\.share < 0\.05 \|\| Math\.max\(coverage\.widthShare, coverage\.heightShare\) < 0\.3/, "a blank frame would still be cached, and a tall case is not a blank frame");
+  assert.match(three, /coverage\.widthShare < 0\.12 \|\| coverage\.heightShare < 0\.12/, "a speck in a bare backdrop is not a picture");
+  assert.match(three, /coverage\.widthShare \* coverage\.heightShare < 0\.04/, "a light, narrow case is a picture; a blank frame is not");
   // A grid of forty cards cannot hold forty WebGL contexts: two render at a time and the rest wait.
   assert.match(three, /const MAX_CONCURRENT = 2;/);
   assert.match(three, /new IntersectionObserver/, "every card would render on load");

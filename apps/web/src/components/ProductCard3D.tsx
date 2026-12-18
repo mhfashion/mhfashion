@@ -152,9 +152,11 @@ function cardImage(canvas: HTMLCanvasElement): string {
     if (!context) return "";
     context.drawImage(canvas, 0, 0, small.width, small.height);
     const coverage = garmentCoverage(context, small.width, small.height);
-    // A real card shot fills one axis: a tee is wide, a phone case is tall. A speck in a bare backdrop is
-    // an early frame, not a picture, and caching it would leave the card empty for good.
-    if (coverage.share < 0.05 || Math.max(coverage.widthShare, coverage.heightShare) < 0.3) return "";
+    // Judge the painted box, not the pixel count: a phone case is a light, narrow shape on a light
+    // backdrop, so most of its own body reads as backdrop and only the outline is "painted". A speck in
+    // an otherwise empty frame is what must never be cached — it would leave the card empty for good.
+    if (coverage.widthShare < 0.12 || coverage.heightShare < 0.12) return "";
+    if (coverage.widthShare * coverage.heightShare < 0.04) return "";
     return small.toDataURL("image/jpeg", 0.86);
   } catch {
     return "";

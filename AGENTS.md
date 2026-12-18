@@ -1301,9 +1301,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   object-contain`) with `onError` dropping it. Never go back to a branch that paints a blank backdrop while
   the first frame renders: a browser without WebGL, or the moment before the snapshot, then shows an empty
   grey box — the owner's live shop looked like that.
-- Only a **T-shirt kind** gets the 3D snapshot (`productArtKind(...) === "tee"`); a cup, tote, cap or phone
-  case keeps its own drawn garment, because the GLB is a tee and dressing a mug in one is a lie.
-- `garmentCoverage` refuses a capture that covers under 8 % of the frame or under 30 % of its width. A frame
+- A **tee** wears the T-shirt model and a **phone cover** wears the case model (`editorProduct` in
+  `ProductCard3D`); a cup, tote or cap keeps its own drawn garment, because the tee GLB is a tee and dressing
+  a mug in one is a lie.
+- `garmentCoverage` judges the **painted box**, not the pixel count: a phone case is light and narrow on a
+  light backdrop, so only its outline counts as "painted" (measured share 2.5 %). A capture is refused when
+  the box is under 12 % on either axis or its area is under 4 %. A pixel-share floor rejected every case.
+- Readiness is three painted frames after the decal exists, and an empty capture is retried twice before the
+  card gives up: a print-area mockup adds its plane when the texture lands, which can be before the camera
+  has framed the model. A frame
   taken before the model was framed is a backdrop with a speck, and caching it made the card empty for good.
 - The snapshot cache key is `mh-fashion-card-3d-v2`, and stored entries shorter than 3 KB are dropped. If a
   card picture is ever wrong again, bump the key (and the service worker `VERSION`) rather than asking the
@@ -1349,6 +1355,15 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Verify pen drawing with real CDP input, not synthetic DOM events: `Input.dispatchMouseEvent` pressed/released
   per anchor and `Input.dispatchKeyEvent` Enter to commit. Pick the tool options in **separate** evaluate ticks
   (React batches one task, so three `.click()`s in one call keep only the last change).
+
+## R2 listing Worker (`mhfashionwk`)
+- `Doc/R2-LIST-WORKER.md` holds a single-file ES-module Worker the owner pastes into the dashboard Worker
+  `mhfashionwk.mhfashionmm.workers.dev` (binding `R2` → `mh-fashion-assets`). It answers the bucket as JSON:
+  `/`, `?prefix=`, `?tree=1`, `?keys=1`, `?base=`, and `?save=<key>` behind a `MANIFEST_TOKEN` secret.
+- It only lists (names, sizes, content types, optional public URLs); object contents still come from the
+  public bucket origin. CORS is `*` because the bucket is public. `list()` pages at 1000 keys, so the cursor
+  loop is the part that matters.
+- The site Worker (`mhfashion`) and this listing Worker are different services; do not merge them.
 
 ## The product card picture is the 3D garment (`components/ProductCard3D.tsx`)
 - A card with no photo does **not** draw the flat cartoon any more: it shows the real GLB tee wearing
