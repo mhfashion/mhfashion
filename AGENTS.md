@@ -1407,6 +1407,11 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   key ends with `|<theme>` so a toggle re-renders instead of showing the other theme's picture.
 - `ProductMockupPreview` passes `stageBackdrop` to both viewers (the card and the lightbox) and its media box
   is `bg-white dark:bg-bg` while a photo shows.
+- **A case is its own print surface.** `GLBGarmentSurface` hides the exporter's `Print_*` mesh for a T-shirt
+  only (`hidePrintSurface`); a phone case or a mug would otherwise be a hole you see the backdrop through —
+  which is what made the case look like an empty white box. `Product3DMockup` passes
+  `hidePrintSurface={product === "T-Shirt"}`. The phone GLB is `Print_Back` + `Case_Body`, the cup is
+  `Print_Wrap` + `Mug_Body`, so the same rule covers both.
 - Tests: `tests/theme-backdrop.test.cjs` (token in both themes, no hard-coded white in the dark block, the
   per-theme cache key, the prop wired through).
 

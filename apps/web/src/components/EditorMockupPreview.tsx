@@ -496,7 +496,11 @@ function modelLoadUrl(url: string): string {
   return /^https?:/i.test(url) ? `/api/image-proxy?type=model&url=${encodeURIComponent(url)}` : url;
 }
 
-function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas, clipArea = null, sampleDesignUrl, backdrop = DEFAULT_MOCKUP_BACKDROP }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[]; /** A print-area mockup's surface, which the artwork is cut to. */ clipArea?: SvgMockupPrintArea | null; sampleDesignUrl?: string; /** The scene colour behind the garment, so a card can follow the light/dark theme. */ backdrop?: string }) {
+function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT_MODEL_URL, modelFallback = EDITOR_TSHIRT_MODEL_FALLBACK, onError, onReady, capture = false, placements, garmentColor = SVG_MOCKUP_COLOR, printAreas, clipArea = null, sampleDesignUrl, backdrop = DEFAULT_MOCKUP_BACKDROP, hidePrintSurface = true }: { rotation: number; fitMargin?: number; modelUrl?: string; modelFallback?: string; onError: () => void; onReady?: (canvas: HTMLCanvasElement) => void; capture?: boolean; placements: MockupArtworkPlacement[]; garmentColor?: string; printAreas?: readonly SvgMockupPrintArea[]; /** A print-area mockup's surface, which the artwork is cut to. */ clipArea?: SvgMockupPrintArea | null; sampleDesignUrl?: string; /** The scene colour behind the garment, so a card can follow the light/dark theme. */ backdrop?: string; /**
+   * Hide the exporter's print mesh. A shirt's placeholder print plane is a separate surface in front
+   * of the body, so it must go; a phone case or a mug *is* its print surface, and hiding it leaves a
+   * hole you can see the backdrop through.
+   */ hidePrintSurface?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef({ rotation });
   const placementsRef = useRef(placements);
@@ -792,13 +796,14 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
         object.castShadow = true;
         object.receiveShadow = true;
         const namedPrint = printPanelForMeshName(object.name) !== null;
-        if (namedPrint) {
+        const hideMesh = namedPrint && hidePrintSurface;
+        if (hideMesh) {
           // The exporter's print surface is a placeholder colour, and the artwork plane covers it.
           object.visible = false;
         }
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach((material) => {
-          if (!namedPrint && material instanceof THREE.MeshStandardMaterial) {
+          if (!hideMesh && material instanceof THREE.MeshStandardMaterial) {
             // Keep the generated fabric texture's folds/normal map, but tint the garment to
             // the same source colour as the SVG cutting panels.
             material.color.set(garmentColor);
@@ -940,7 +945,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       panelBoundsRef.current = null;
       decalGroupRef.current = null;
     };
-  }, [garmentColor, fitMargin, modelFallback, modelUrl, clipArea, backdrop, rebuildArtworkDecals]);
+  }, [garmentColor, fitMargin, modelFallback, modelUrl, clipArea, backdrop, hidePrintSurface, rebuildArtworkDecals]);
 
   useEffect(() => {
     rebuildArtworkDecals(placements);
@@ -1588,7 +1593,7 @@ function ThreeDPreview({ rotation, config, modelUrl, modelFallback, onModelError
       {svgShirt ? (
         <SvgShirtSurface rotation={rotation} config={config} fitMargin={config.fitMargin} onError={() => setSvgFailed(true)} placements={shirtPlacements} garmentColor={config.modelColor} backdrop={backdrop} />
       ) : modelUrl ? (
-        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} sampleDesignUrl={sampleDesignUrl} backdrop={backdrop} />
+        <GLBGarmentSurface rotation={rotation} fitMargin={config.fitMargin} modelUrl={modelUrl} modelFallback={modelFallback} onError={onModelError} placements={shirtPlacements} garmentColor={config.modelColor} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} sampleDesignUrl={sampleDesignUrl} backdrop={backdrop} hidePrintSurface={config.product === "T-Shirt"} />
       ) : (
         <SvgPathGarmentSurface rotation={rotation} config={config} onError={onModelError} placements={shirtPlacements} />
       )}
@@ -1696,7 +1701,7 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
       data-product-garment-size={garmentSize ?? "default"}
     >
       <div className="absolute inset-0 touch-none transition-transform duration-200" style={{ transform: `scale(${zoom * sizeScale * scaleMultiplier})`, transformOrigin: "center center" }}>
-        <GLBGarmentSurface rotation={rotation} onError={handleModelError} onReady={onReady} capture={capture} fitMargin={resolvedFit} modelUrl={modelUrl} modelFallback={modelFallback} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} placements={placements} garmentColor={garmentColor ?? config.modelColor} backdrop={backdrop} />
+        <GLBGarmentSurface rotation={rotation} onError={handleModelError} onReady={onReady} capture={capture} fitMargin={resolvedFit} modelUrl={modelUrl} modelFallback={modelFallback} printAreas={config.printAreas} clipArea={config.hideSourceImage ? config.printAreas?.[0] ?? null : null} placements={placements} garmentColor={garmentColor ?? config.modelColor} backdrop={backdrop} hidePrintSurface={product === "T-Shirt"} />
       </div>
       {showControls ? (
         <div className="absolute inset-x-3 bottom-2 z-10 flex items-center gap-2 rounded-full bg-white/85 px-2 py-1 text-[9px] text-text-secondary shadow-sm backdrop-blur">
