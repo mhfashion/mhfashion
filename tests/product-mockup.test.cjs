@@ -200,7 +200,7 @@ test("the product page renders the mockup from the selection with the design on 
   assert.match(editorPreview, /const placements = useMemo<MockupArtworkPlacement\[\]>\(\(\) => \[/);
   assert.match(editorPreview, /const handleModelError = useCallback\(\(\) => setModelFailed\(true\), \[\]\)/);
   assert.match(editorPreview, /onErrorRef\.current\(\)/);
-  assert.match(editorPreview, /\[garmentColor, fitMargin, modelFallback, modelUrl, clipArea, rebuildArtworkDecals\]/);
+  assert.match(editorPreview, /\[garmentColor, fitMargin, modelFallback, modelUrl, clipArea, backdrop, rebuildArtworkDecals\]/);
   assert.match(editorPreview, /panel: printPanel/);
   assert.match(editorPreview, /panel: "back-body" as const/);
   assert.match(editorPreview, /const PRODUCT_SIZE_SCALE: Record<string, number>/);
