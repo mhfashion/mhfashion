@@ -322,7 +322,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
             capture
             product={editorProduct ?? "T-Shirt"}
             onReady={handleReady}
-            garmentColor={editorProduct === "Phone" ? undefined : productArtColor(product.slug, product.name)}
+            garmentColor={productArtColor(product.slug, product.name)}
             artworkSvg={productCardDesignSvg(product)}
             showControls={false}
             fitMargin={0.82}
