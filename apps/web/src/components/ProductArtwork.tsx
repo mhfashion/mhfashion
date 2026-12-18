@@ -97,11 +97,11 @@ export function productNameArtworkFragment(product: { slug: string; name: string
 }
 
 /** The same name print, wrapped as a standalone document for a caller that needs a whole SVG. */
-export function productCardDesignSvg(product: Product): string {
+export function productCardDesignSvg(product: Product, ink?: string): string {
   if (product.designSvgUrl) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200"><image href="${escapeXmlText(product.designSvgUrl)}" x="0" y="0" width="1000" height="1200" preserveAspectRatio="xMidYMid meet" /></svg>`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200">${productNameArtworkFragment(product)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1200">${productNameArtworkFragment(product, ink)}</svg>`;
 }
 
 /** Splits a product name into at most two short lines so it fits the chest print. */

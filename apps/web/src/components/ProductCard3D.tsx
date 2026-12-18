@@ -20,7 +20,7 @@ const MAX_CONCURRENT = 2;
 const RENDER_WIDTH = 680;
 const RENDER_HEIGHT = 400;
 // What the card keeps between visits: a downscaled copy is ~15 KB, so forty of them fit in storage.
-const STORAGE_KEY = "mh-fashion-card-3d-v3";
+const STORAGE_KEY = "mh-fashion-card-3d-v4";
 const STORAGE_LIMIT = 40;
 const STORE_WIDTH = 560;
 const CARD_BACKDROP = "#f7f8fa";
@@ -322,8 +322,8 @@ export default function ProductCard3D({ product }: { product: Product }) {
             capture
             product={editorProduct ?? "T-Shirt"}
             onReady={handleReady}
-            garmentColor={productArtColor(product.slug, product.name)}
-            artworkSvg={productCardDesignSvg(product)}
+            garmentColor={editorProduct === "Phone" ? undefined : productArtColor(product.slug, product.name)}
+            artworkSvg={productCardDesignSvg(product, editorProduct === "Phone" ? "#161b22" : undefined)}
             showControls={false}
             fitMargin={0.82}
             initialRotation={0}
