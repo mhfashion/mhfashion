@@ -891,6 +891,7 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
     let frame = 0;
     let frames = 0;
     let announced = false;
+    let readyFrames = 0;
     const animate = () => {
       if (disposed) return;
       garment.rotation.y = THREE.MathUtils.degToRad(viewRef.current.rotation);
@@ -900,7 +901,11 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       // "a model is on screen and every placement has its plane", not the first animation frame.
       if (!announced && frames > 2 && modelRef.current) {
         const painted = decalGroupRef.current?.children.length ?? 0;
-        if (painted >= placementsRef.current.length) {
+        // A print-area mockup adds its plane when the texture image arrives, which can be before the
+        // camera has framed the model: announcing on that frame hands out a blank canvas. Three
+        // painted frames later the scene is framed.
+        readyFrames = painted >= placementsRef.current.length ? readyFrames + 1 : 0;
+        if (readyFrames >= 3) {
           announced = true;
           onReadyRef.current?.(renderer.domElement);
         }

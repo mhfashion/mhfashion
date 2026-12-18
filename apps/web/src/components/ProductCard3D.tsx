@@ -264,16 +264,24 @@ export default function ProductCard3D({ product }: { product: Product }) {
     }
   }
 
-  function handleReady(canvas: HTMLCanvasElement) {
+  function handleReady(canvas: HTMLCanvasElement, attempt = 0) {
     const url = cardImage(canvas);
     if (url) {
       remember(key, url);
       persistCard(key, url);
       setImage(url);
-    } else {
-      failed.add(key);
-      setPhase("failed");
+      finish();
+      return;
     }
+    // An empty frame right after the model appears is normal; a blank picture kept in storage is not.
+    if (attempt < 2) {
+      window.setTimeout(() => {
+        if (mountedRef.current) handleReady(canvas, attempt + 1);
+      }, 250);
+      return;
+    }
+    failed.add(key);
+    setPhase("failed");
     finish();
   }
 
