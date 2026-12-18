@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import ProductArtwork, { productArtColor, productArtKind, productCardDesignSvg } from "@/components/ProductArtwork";
+import { useTheme } from "@/lib/theme-context";
 import type { Product } from "@/lib/types";
 
 // The card picture is the 3D garment with the product's design on it, not a flat drawing. Rendering
@@ -23,7 +24,7 @@ const RENDER_HEIGHT = 400;
 const STORAGE_KEY = "mh-fashion-card-3d-v4";
 const STORAGE_LIMIT = 40;
 const STORE_WIDTH = 560;
-const CARD_BACKDROP = "#f7f8fa";
+const CARD_BACKDROP = { light: "#f7f8fa", dark: "#1a1a1a" } as const;
 
 const snapshots = new Map<string, string>();
 const failed = new Set<string>();
@@ -164,7 +165,10 @@ function cardImage(canvas: HTMLCanvasElement): string {
 }
 
 export default function ProductCard3D({ product }: { product: Product }) {
-  const key = `${product.id}|${product.designSvgUrl ?? ""}`;
+  const { theme } = useTheme();
+  const backdrop = CARD_BACKDROP[theme];
+  // The snapshot bakes the scene colour, so each theme keeps its own picture.
+  const key = `${product.id}|${product.designSvgUrl ?? ""}|${theme}`;
   // Only a product with a model of its own wears one: a tee gets the T-shirt, a phone cover the case.
   // A cup or a tote keeps its drawn garment rather than being dressed in another product's model.
   const kind = productArtKind(product.productType, product.name);
@@ -309,7 +313,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
             setImage(null);
           }}
           className="absolute inset-0 h-full w-full object-contain"
-          style={{ background: CARD_BACKDROP }}
+          style={{ background: backdrop }}
         />
       ) : null}
       {threeDimensional && phase === "rendering" ? (
@@ -327,6 +331,7 @@ export default function ProductCard3D({ product }: { product: Product }) {
             showControls={false}
             fitMargin={0.82}
             initialRotation={0}
+            backdrop={backdrop}
           />
         </span>
       ) : null}

@@ -1393,6 +1393,30 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - A bag pack is **not** in the table yet: the bag GLB path is unknown (every guessed `GLB/Bags/...` path
   404s). Add it once the owner supplies the URL or the listing Worker is deployed.
 
+## The product picture follows the theme (`globals.css`, `ProductArtwork.tsx`, `ProductCard3D.tsx`)
+- **The white box the owner circled in dark mode was the picture's own backdrop.** Three places paint it:
+  the flat drawing's studio gradient, the 3D scene's `scene.background`, and the media box's `bg-white`.
+  All three follow the theme now.
+- The studio gradient is the token `--card-art-backdrop` (`:root` light, `.dark` dark), read by
+  `ProductArtwork` as `background: "var(--card-art-backdrop)"` — CSS-only, so the server and the first
+  client render agree.
+- `Product3DMockup` takes a `backdrop` prop (default `DEFAULT_MOCKUP_BACKDROP` `#f7f8fa`), passed down to
+  `GLBGarmentSurface` and `SvgShirtSurface` for `scene.background` and listed in their effect deps. The
+  editor keeps the light studio; the shop passes its theme colour.
+- `ProductCard3D` reads `useTheme()` and bakes `#f7f8fa` (light) or `#1a1a1a` (dark), and the snapshot cache
+  key ends with `|<theme>` so a toggle re-renders instead of showing the other theme's picture.
+- `ProductMockupPreview` passes `stageBackdrop` to both viewers (the card and the lightbox) and its media box
+  is `bg-white dark:bg-bg` while a photo shows.
+- Tests: `tests/theme-backdrop.test.cjs` (token in both themes, no hard-coded white in the dark block, the
+  per-theme cache key, the prop wired through).
+
+## Cup and bag GLB paths (owner, 2026-12-17)
+- The cup model is `GLB/Cups/cup-11oz.glb` (verified 200). No cup product definition exists yet, so a cup
+  card still draws the flat mug on the theme backdrop; adding one means an `EditorProduct` plus a
+  `CUP_MOCKUP` definition with one front print area.
+- The bag GLB path is still unknown (every guessed `GLB/Bags/...` path 404s) — ask, or read it from the
+  listing Worker's `?group=glb` once `mhfashionwk` has its `R2` binding.
+
 ## The product card picture is the 3D garment (`components/ProductCard3D.tsx`)
 - A card with no photo does **not** draw the flat cartoon any more: it shows the real GLB tee wearing
   the product's design (`designSvgUrl`, else the product name set the way the flat card printed it).

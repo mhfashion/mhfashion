@@ -100,7 +100,10 @@ test("the card shows the artwork when the catalogue has no photo", () => {
   assert.match(component, /data-product-artwork=\{kind\}/);
   // The studio backdrop is on the wrapper so a wide card box does not crop the garment.
   assert.match(component, /preserveAspectRatio="xMidYMid meet"/);
-  assert.match(component, /radial-gradient/);
+  // The studio backdrop is a theme token now, so both themes paint their own gradient.
+  assert.match(component, /background: "var\(--card-art-backdrop\)"/);
+  const css = read("apps/web/src/app/globals.css");
+  assert.equal((css.match(/--card-art-backdrop: radial-gradient/g) ?? []).length, 2, "light and dark each declare the backdrop");
 });
 
 test("the wishlist heart stays readable over the light product image", () => {
@@ -123,7 +126,7 @@ test("the card renders the 3D garment once, then keeps the picture as a PNG", ()
   assert.match(three, /new IntersectionObserver/, "every card would render on load");
   assert.match(three, /rootMargin: "240px"/);
   // The cache key carries the design file, so replacing the artwork re-renders that card only.
-  assert.match(three, /const key = `\$\{product\.id\}\|\$\{product\.designSvgUrl \?\? ""\}`/);
+  assert.match(three, /const key = `\$\{product\.id\}\|\$\{product\.designSvgUrl \?\? ""\}\|\$\{theme\}`/, "the snapshot is cached per theme");
   assert.match(three, /const SNAPSHOT_LIMIT = 60;/);
   // The picture survives a reload, so a returning visitor sees the 3D on the first paint.
   assert.match(three, /const STORAGE_KEY = "mh-fashion-card-3d-v4";/, "the key moved, so a blank cached picture is dropped");

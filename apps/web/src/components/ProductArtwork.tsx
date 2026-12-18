@@ -251,11 +251,8 @@ export default function ProductArtwork({ product, className = "" }: { product: P
     <span
       className={`block h-full w-full ${className}`}
       // The studio backdrop lives on the wrapper, so the square artwork can letterbox inside a wide
-      // card photo box without showing a seam.
-      style={{
-        background:
-          "radial-gradient(circle at 50% 28%, #ffffff 0%, rgba(255,255,255,0) 60%), linear-gradient(180deg, #fbfcf9 0%, #e9ece4 100%)",
-      }}
+      // card photo box without showing a seam. It is a token, so the dark theme repaints it too.
+      style={{ background: "var(--card-art-backdrop)" }}
     >
       <svg
         viewBox="22 26 196 198"

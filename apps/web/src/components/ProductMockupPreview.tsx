@@ -9,6 +9,7 @@ import { Product3DMockup, ProductRotation3DIcon } from "@/components/EditorMocku
 import { editorProductForProduct } from "@/lib/editor-product";
 import { r2AssetsFor } from "@/lib/r2-assets";
 import { useModalFocus } from "@/lib/use-modal-focus";
+import { useTheme } from "@/lib/theme-context";
 import { designLayersHaveArtwork, type DesignOverlay } from "@/lib/design-draft";
 import { serializeArtworkSvg } from "@/lib/design-export";
 import {
@@ -167,6 +168,9 @@ export default function ProductMockupPreview({
   // shows the case instead of "Product image unavailable".
   const editorProduct = editorProductForProduct(productType, name);
   const hasPhoneModel = editorProduct === "Phone" && Boolean(r2AssetsFor("Phone"));
+  const { theme } = useTheme();
+  // The 3D canvas paints its own backdrop, so it has to be told which theme the page is in.
+  const stageBackdrop = theme === "dark" ? "#1a1a1a" : "#f7f8fa";
   const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space") || hasPhoneModel;
   const garmentColor = editorProduct === "Phone" ? undefined : PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24";
   // The 3D garment is the default view; picking a colour photo shows that close-up, and the rotate
@@ -292,7 +296,7 @@ export default function ProductMockupPreview({
           data-mockup-status={status}
           // Mockup photos ship on a white background, so the box is white while one is showing and the
           // letterbox bars disappear into the photo.
-          className={`group relative h-[170px] overflow-hidden rounded-2xl border border-border/70 sm:aspect-[16/10] sm:h-auto ${src ? "bg-white" : "bg-bg"} ${rail ? "ml-12 sm:ml-16" : ""}`}
+          className={`group relative h-[170px] overflow-hidden rounded-2xl border border-border/70 sm:aspect-[16/10] sm:h-auto ${src ? "bg-white dark:bg-bg" : "bg-bg"} ${rail ? "ml-12 sm:ml-16" : ""}`}
         >
           {show3dView ? (
             <div data-product-3d-viewer className="h-full w-full">
@@ -305,6 +309,7 @@ export default function ProductMockupPreview({
                 scaleMultiplier={1}
                 artworkSvg={frontArtwork}
                 backArtworkSvg={backArtwork}
+                backdrop={stageBackdrop}
               />
               <button
                 type="button"
@@ -385,6 +390,7 @@ export default function ProductMockupPreview({
                   onRotationChange={setLightboxYaw}
                   artworkSvg={frontArtwork}
                   backArtworkSvg={backArtwork}
+                  backdrop={stageBackdrop}
                 />
                 <div
                   data-product-lightbox-rotator
