@@ -6238,3 +6238,92 @@ show the print in the right place at desktop and phone widths, with a fallback w
 `PRODUCT-ENGINE.md`; the repository-layout table above predates them. `App/` (Flutter, iOS and Android) is a
 top-level folder in `main` and `tests/repo-layout.test.cjs` already allows it, but the repository-layout table above does
 not list it; add it to that table the next time the layout rules are edited.
+
+## 2026-12-20 — GLB and design SVG: one pack contract, checked, precise
+
+**Owner request (Burmese):** make the GLB and the design SVG work correctly and exactly, then record it in the Plan.
+
+**Goal.** For every product that has a pack, the 2D print-area SVG, the GLB's named print surface and the design SVG
+describe the **same area in the same proportion**, so a design lands where the print area is, at the right size, never
+stretched, on the 2D card and on the 3D card alike. When they disagree the shop must say so, not paint a wrong picture.
+
+**What the code does today (read 2026-12-20, `main` at `7d4b4ef`).** A pack is a row in `R2_ASSET_PACKS`
+(`lib/r2-assets.ts`): `GLB/<Family>/<series>/<model>/<file>.glb`, `mockups/<same>/<file>.svg`,
+`designs/<Family>/<design>.svg`. `lib/svg-mockup.ts` reads the print area; `lib/glb-panel-mapping.ts`
+(`printPlaneFromGeometry`, `projectPlacementToPrintPlane`) reads a mesh named `Print_Back` / `Print_Front` /
+`Print_Left_Sleeve`; `/api/design-svg` strips guides and sets an intrinsic size (`lib/design-svg.ts`).
+
+**Gaps this section closes.**
+
+1. **Nothing checks that the three files agree.** The only structured pack today pairs the **iPhone 17 Pro Max GLB**
+   with the **iPhone 6 print-area SVG and the iPhone 6 design** (`mockupModel: "iphone6"`). The artwork is mapped by
+   fractions of the SVG print area onto the GLB plane, so a different aspect ratio silently stretches it.
+2. **The pack list is code.** A new product or phone model needs a code change, against the shelf rule ("a folder and
+   a row, no code change").
+3. **Two sources for one model.** `public/glb/` (lowercase `brand/product/variant`) and the R2 pack
+   (`Family/series/model`, owner's own case) both choose a GLB, and `EditorMockupPreview` takes the shelf entry before
+   the pack's `modelUrl`. The documented rule is "R2 primary, shelf fallback". The order must be stated and tested.
+4. **Orientation is garment-specific.** `modelOrientationYaw` finds the neckline dip. A phone case has none, so its
+   resting yaw is a guess; the named print mesh's normal is the real signal.
+5. **The T-shirt pack has no cutting or size.** It is two legacy files (`models/t-shirt.glb`, `t shirt patten.svg`), so
+   the MH Cuttings choice cannot reach a pack yet (the shelf carries `crew-neck` only).
+6. **The design route trusts the file.** `/api/design-svg` removes `Layer_1` by id with string matching and serves the
+   result as `image/svg+xml` on the site's own origin without removing `<script>`, event attributes, `foreignObject`
+   or external references.
+7. **A failure looks like success.** A missing or mismatched file falls back quietly; the owner cannot see which of
+   the three files is wrong.
+
+### The pack contract
+
+- **One pack = one product (+ variant) = three files with one shared identity.** Identity is the folder names as
+  the owner typed them (case and spaces kept, percent-encoded, never slugified; `isSafeR2Segment`).
+- **The print area is the reference rectangle.** The SVG's print-area path bounds define the aspect ratio. The GLB's
+  `Print_*` plane and the design SVG's `viewBox` must match that aspect within **2 %**; the design's `viewBox` is the
+  print-area box in the same coordinates, so a design maps 1:1 onto the area. A pack outside tolerance is **flagged**,
+  and the card uses the next fallback instead of stretching.
+- **Real size (phone covers, owner 2026-12-11).** A phone model's print plane is its real-world size. The GLB is in
+  metres; the plane's width and height are compared with the size the owner declares for that model (to be given per
+  model; until then the check reports the measured size and does not fail).
+- **The named print mesh decides orientation** whenever a `Print_*` mesh exists: the model rests so that mesh faces
+  the viewer at 0° (front prints) or away (back prints). The neckline heuristic remains only for a garment with no
+  named print mesh.
+- **Guides in the design SVG are named, not guessed.** A guide group is any group whose id is `Layer_1`, `guides`,
+  `print-area` or `guide-*`, or that carries `data-guide="true"`; the artwork is everything else. The existing
+  Illustrator export (`Layer_1` guides, `Layer_2` artwork) keeps working.
+- **Design SVG is untrusted input.** `/api/design-svg` removes `<script>`, `on*=` attributes, `foreignObject`,
+  `<use>`/`href` to anything but a same-document `#id` or a `data:image/*` URI, and CSS `@import`/`url(http…)`; it
+  answers with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and
+  `X-Content-Type-Options: nosniff`. A file that cannot be made safe answers 422, not a stripped guess.
+- **Resolution order, one place, tested:** R2 pack GLB (exact variant, then its parents) → shelf `public/glb`
+  (`glbModelCandidates`) → the SVG-extruded surface. The same order for the mockup SVG: pack → built-in. The 2D and
+  3D cards, the product page and the admin picker all call this one resolver.
+- **Variants reach the pack.** A T-shirt pack is chosen by Cutting (and later size, see the 3D direction above), a
+  phone pack by Brand and Model, through the same `variant` string the shelf already uses.
+- **Packs come from the bucket, not from code.** The pack list is read from the bucket by the `mhfashionwk` listing
+  Worker (`Doc/R2-LIST-WORKER.md`) by the folder convention above; `R2_ASSET_PACKS` stays only as the built-in
+  fallback so the shop works before the bucket answers. A new product is a folder upload.
+- **A pack states its own health.** The check returns, per pack: files found, GLB valid (`glTF`, size under 5 MB,
+  has a `Print_*` mesh, plane is flat), print-area aspect, design aspect, aspect error against the GLB, measured real
+  size. The admin sees it (Admin → Designs picker and a read-only "Pack check" list); the customer never sees an
+  error, only the fallback.
+
+### Acceptance (Web/Desktop and Phone/Mobile, both required)
+
+- A unit test per rule above, including **fixtures built in the test** (a small GLB written by code with a `Print_Back`
+  quad, an Illustrator-style design SVG with `Layer_1` guides, hostile SVGs): the repository must not need R2 to run.
+- Numeric proof, not a screenshot: the placement's width/height ratio on the 3D plane equals the 2D print-area ratio
+  within 1 %, and the artwork's centre is within 0.5 % of the area's size from the 2D card, for a front print and a
+  back print, at rotation 0° and 180°.
+- Browser check at 1440×900 and 390×844 against a production build: the sample design shows on the case at the
+  right proportion on the 2D and 3D cards; no horizontal overflow; no console error; a deliberately mismatched
+  pack shows the fallback and the admin check names the file.
+- `Doc/GLB-MODELS.md` (resolution order, health check), `Doc/R2-STORAGE.md` (pack folders, guide naming, size
+  rules) and `Doc/DOCUMENTATION.md` (work log) are updated in the same change; `AGENTS.md` lines about "shelf is
+  fallback" are corrected to match the tested order.
+
+### Needs the owner (not code)
+
+1. Upload the **iPhone 17 Pro Max** print-area SVG and design SVG (`mockups/Phones/iphones/iphone17promax/`,
+   `designs/Phones/`). Until then that pack is marked **provisional: borrowed print area** in the check.
+2. Give each phone model's real print size (mm) so the real-size check can fail instead of only report.
+3. Optional: set a CORS rule on the bucket. It would remove the need for the two proxy routes; it is not required.
