@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, RotateCcw, RotateCw, X } from "lucide-react";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import EditorDesignExport from "@/components/EditorDesignExport";
 import { productNameArtworkFragment } from "@/components/ProductArtwork";
 import { Product3DMockup, ProductRotation3DIcon } from "@/components/EditorMockupPreview";
 import { editorProductForProduct } from "@/lib/editor-product";
-import { r2AssetsFor } from "@/lib/r2-assets";
+import { resolveAssetPack } from "@/lib/asset-pack";
 import { useModalFocus } from "@/lib/use-modal-focus";
 import { useTheme } from "@/lib/theme-context";
 import { designLayersHaveArtwork, type DesignOverlay } from "@/lib/design-draft";
@@ -167,7 +167,8 @@ export default function ProductMockupPreview({
   // A phone cover is modelled too: its R2 pack supplies the GLB and the print surface, so the page
   // shows the case instead of "Product image unavailable".
   const editorProduct = editorProductForProduct(productType, name);
-  const hasPhoneModel = editorProduct === "Phone" && Boolean(r2AssetsFor("Phone"));
+  // The resolver, not the pack list: a phone whose model is only on the shipped shelf still gets 3D.
+  const hasPhoneModel = editorProduct === "Phone" && Boolean(resolveAssetPack({ product: "Phone", variant: selection.variant }).glb.url);
   const { theme } = useTheme();
   // The 3D canvas paints its own backdrop, so it has to be told which theme the page is in.
   const stageBackdrop = theme === "dark" ? "#1a1a1a" : "#f7f8fa";
@@ -302,6 +303,7 @@ export default function ProductMockupPreview({
             <div data-product-3d-viewer className="h-full w-full">
               <Product3DMockup
                 product={editorProduct}
+                variant={selection.variant ?? null}
                 garmentColor={garmentColor}
                 garmentSize={size ?? undefined}
                 showControls={false}
@@ -382,6 +384,7 @@ export default function ProductMockupPreview({
               <>
                 <Product3DMockup
                   product={editorProduct}
+                  variant={selection.variant ?? null}
                   garmentColor={garmentColor}
                   garmentSize={size ?? undefined}
                   showControls={false}

@@ -219,6 +219,13 @@ export default function AdminDesigns() {
             <option value="Hidden">Hidden</option>
           </AdminSelect>
           <AdminButton data-design-new onClick={openNew}><Plus size={14} /> New design</AdminButton>
+          <a
+            href="/admin/pack-check"
+            data-design-pack-check
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e6e9ed] px-3 text-[11px] font-bold text-[#5c6673] hover:bg-[#f8f9fb]"
+          >
+            Pack check
+          </a>
         </div>
 
         {designs.length === 0 ? (

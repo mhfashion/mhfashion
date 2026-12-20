@@ -101,6 +101,7 @@ test("route manifest is served as JSON and matches implemented pages", async () 
     "/admin/login",
     "/admin/loyalty",
     "/admin/orders",
+    "/admin/pack-check",
     "/admin/patterns",
     "/admin/posts",
     "/admin/pricing",

@@ -128,6 +128,9 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
     [optionGroups, optionRules, selection],
   );
   const narrowedCount = visibleGroups.filter((group, index) => group.options.length < (optionGroups[index]?.options.length ?? 0)).length;
+  // A phone cover's model is chosen by Brand + Model; the pack and the GLB shelf read that pair as
+  // their variant, so the same selection that prices the line also picks the 3D model.
+  const modelVariant = [selection.brand, selection.model].map((value) => (value ?? "").trim()).filter(Boolean).join("/") || null;
   const selectedSize = selection.size ?? null;
   const selectedColor = selection.color ?? null;
   const selectedMaterial = selection.material ?? null;
@@ -255,7 +258,7 @@ export default function ProductDetailClient({ product, related, optionGroups: ca
               name={product.name}
               productType={product.productType}
               imageUrl={product.imageUrl}
-              selection={{ color: selectedColor, fit: selectedFit, sleeve: selectedSleeve, size: selectedSize }}
+              selection={{ color: selectedColor, fit: selectedFit, sleeve: selectedSleeve, size: selectedSize, variant: modelVariant }}
               design={design}
               colours={colourChoices}
               onSelectColour={setSelectedColor}

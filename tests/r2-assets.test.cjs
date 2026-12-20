@@ -38,7 +38,8 @@ test("the phone is dressed from its pack, the T-shirt keeps its shipped files", 
   assert.match(phone.mockupSvgUrl, /\/mockups\/Phones\/iphones\/iphone6\/iphone-6\.svg$/);
   const tee = r2.r2AssetsFor("T-Shirt", null);
   assert.match(tee.mockupUrl ?? tee.mockupSvgUrl, /mockups\/t%20shirt%20patten\.svg$/);
-  assert.match(tee.modelUrl, /models\/t-shirt\.glb$/);
+  // `models/t-shirt.glb` is a 404 in the bucket, so the shipped shelf copy is the model.
+  assert.equal(tee.modelUrl, "/glb/mh-fashion/t-shirt/crew-neck/model.glb");
 });
 
 test("an unknown product resolves to no pack, and a variant picks its own when one exists", () => {

@@ -214,9 +214,59 @@ export function modelOrientationYaw(mesh: MeshGeometryData): number {
   return front === 1 ? 0 : Math.PI;
 }
 
+export type PrintMeshSelection = { geometry: MeshGeometryData; panel: GlbPanelId };
+
+/**
+ * A purpose-built GLB names the surface that prints (`Print_Back`), and that name is a better
+ * orientation cue than a garment silhouette: the neckline heuristic reads a phone case as a shirt
+ * and happens to return 0 because both sides tie.
+ *
+ * The model is turned so the named plane's outward normal lands on +Z (a front print faces the
+ * viewer) or -Z (a back print faces away), with the plane's long axis upright. Four quarter turns
+ * are scored rather than solved, so a plane authored on any axis lands the same way.
+ */
+export function printMeshOrientation({ geometry, panel }: PrintMeshSelection): number {
+  const bounds = boundsOf(geometry.positions);
+  const size = {
+    x: bounds.maxX - bounds.minX,
+    y: bounds.maxY - bounds.minY,
+    z: bounds.maxZ - bounds.minZ,
+  };
+  const axes: { axis: Vec3; size: number }[] = [
+    { axis: { x: 1, y: 0, z: 0 }, size: size.x },
+    { axis: { x: 0, y: 1, z: 0 }, size: size.y },
+    { axis: { x: 0, y: 0, z: 1 }, size: size.z },
+  ];
+  const longAxis = axes.reduce((left, right) => (right.size > left.size ? right : left)).axis;
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  for (let at = 0; at + 2 < geometry.normals.length; at += 3) {
+    nx += geometry.normals[at];
+    ny += geometry.normals[at + 1];
+    nz += geometry.normals[at + 2];
+  }
+  const length = Math.hypot(nx, ny, nz);
+  // A plane whose normals cancel (a closed slab) falls back to its thinnest axis.
+  const normal = length > 1e-6
+    ? { x: nx / length, y: ny / length, z: nz / length }
+    : axes.reduce((left, right) => (right.size < left.size ? right : left)).axis;
+  const want = panel === "back-body" ? -1 : 1;
+  let best = { score: -Infinity, yaw: 0 };
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const turned = rotateY(normal.x, normal.y, normal.z, yaw);
+    const up = rotateY(longAxis.x, longAxis.y, longAxis.z, yaw);
+    // The plane must look along ±Z and stand upright; a tie is broken by the smaller yaw.
+    const score = turned.z * want + Math.abs(up.y) - (Math.abs(turned.x) + Math.abs(turned.y)) - Math.abs(yaw) * 1e-6;
+    if (score > best.score) best = { score, yaw };
+  }
+  return best.yaw;
+}
+
 /** Rotate, scale and centre the mesh, and measure the torso width. */
-export function canonicalizeModel(mesh: MeshGeometryData, targetSize = 1.35): CanonicalModel {
-  const yaw = modelOrientationYaw(mesh);
+export function canonicalizeModel(mesh: MeshGeometryData, targetSize = 1.35, printMesh?: PrintMeshSelection | null): CanonicalModel {
+  // A named print plane decides the facing; the neckline heuristic is for a garment without one.
+  const yaw = printMesh ? printMeshOrientation(printMesh) : modelOrientationYaw(mesh);
   const positions: number[] = [];
   const normals: number[] = [];
   for (let i = 0; i + 2 < mesh.positions.length; i += 3) {

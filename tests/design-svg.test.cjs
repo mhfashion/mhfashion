@@ -59,3 +59,75 @@ test("the design carries an intrinsic size so an image decodes it sharply", () =
   const unknown = '<svg><path d="M0 0" /></svg>';
   assert.equal(design.withIntrinsicSize(unknown), unknown);
 });
+
+const { flatGuideDesignSvg, hostileSvgs } = require("./helpers/pack-fixtures.cjs");
+
+test("guide groups are named, not just the Illustrator Layer_1", () => {
+  const cleaned = design.stripDesignGuides(flatGuideDesignSvg());
+  assert.doesNotMatch(cleaned, /print-area/);
+  assert.doesNotMatch(cleaned, /id="guides"/);
+  assert.doesNotMatch(cleaned, /data-guide/);
+  assert.match(cleaned, /id="artwork"/, "the artwork survives");
+  assert.equal(design.isGuideGroupId("Layer_1"), true);
+  assert.equal(design.isGuideGroupId("guide-safe-area"), true);
+  assert.equal(design.isGuideGroupId("print-area-back"), true);
+  assert.equal(design.isGuideGroupId("Layer_2"), false);
+});
+
+test("a Layer_1 that holds artwork is not blanked", () => {
+  const artworkOnly = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id="Layer_1"><path id="ink" d="M0,0 H10 V10 Z"/></g></svg>';
+  const cleaned = design.stripDesignGuides(artworkOnly);
+  assert.match(cleaned, /id="Layer_1"/);
+  assert.match(cleaned, /id="ink"/);
+});
+
+test("Layer_1 without a print area is still guides when artwork sits outside it", () => {
+  const exportSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+    + '<g id="Layer_1"><rect id="guide-red" x="0" y="0" width="10" height="1" fill="#f00"/></g>'
+    + '<g id="Layer_2"><path id="ink" d="M0,0 H10 V10 Z"/></g></svg>';
+  const cleaned = design.stripDesignGuides(exportSvg);
+  assert.doesNotMatch(cleaned, /guide-red/, "the Illustrator guide layer goes");
+  assert.match(cleaned, /id="ink"/, "the artwork layer stays");
+});
+
+test("a design SVG is cleaned of scripts, handlers, foreignObject and external references", () => {
+  const script = design.sanitizeDesignSvg(hostileSvgs.script);
+  assert.ok(script.svg);
+  assert.doesNotMatch(script.svg, /<script/i);
+  assert.match(script.svg, /<path/);
+  assert.ok(script.removed.includes("script"));
+
+  const handler = design.sanitizeDesignSvg(hostileSvgs.handler);
+  assert.doesNotMatch(handler.svg, /onclick|onload/i);
+
+  const foreign = design.sanitizeDesignSvg(hostileSvgs.foreignObject);
+  assert.doesNotMatch(foreign.svg, /foreignObject/i);
+
+  const href = design.sanitizeDesignSvg(hostileSvgs.externalHref);
+  assert.doesNotMatch(href.svg, /evil\.example/);
+  assert.match(href.svg, /<path/);
+
+  const css = design.sanitizeDesignSvg(hostileSvgs.cssImport);
+  assert.doesNotMatch(css.svg, /@import/);
+  assert.doesNotMatch(css.svg, /evil\.example/);
+
+  const safe = design.sanitizeDesignSvg(hostileSvgs.safeHrefs);
+  assert.match(safe.svg, /href="#p"/);
+  assert.match(safe.svg, /href="data:image\/png;base64,AAAA"/);
+  assert.deepEqual(safe.removed, []);
+});
+
+test("a file that cannot be made safe is refused rather than served", () => {
+  const refused = design.sanitizeDesignSvg('<svg xmlns="http://www.w3.org/2000/svg"><animate attributeName="href" values="javascript:alert(1)"/></svg>');
+  assert.equal(refused.svg, null);
+  assert.equal(refused.reason, "unremovable_script");
+
+  const notSvg = design.sanitizeDesignSvg("<html><body>hello</body></html>");
+  assert.equal(notSvg.svg, null);
+  assert.equal(notSvg.reason, "not_an_svg");
+
+  assert.equal(design.isSafeSvgReference("#layer"), true);
+  assert.equal(design.isSafeSvgReference("data:image/svg+xml;base64,AA"), true);
+  assert.equal(design.isSafeSvgReference("https://evil.example/a.svg"), false);
+  assert.equal(design.isSafeSvgReference("javascript:alert(1)"), false);
+});

@@ -121,7 +121,7 @@ test("the product page renders the mockup from the selection with the design on 
   const client = readFileSync(path.join(__dirname, "..", "apps/web/src/components/ProductDetailClient.tsx"), "utf8");
   assert.match(client, /<ProductMockupPreview/);
   assert.match(client, /productType=\{product\.productType\}/);
-  assert.match(client, /selection=\{\{ color: selectedColor, fit: selectedFit, sleeve: selectedSleeve, size: selectedSize \}\}/);
+  assert.match(client, /selection=\{\{ color: selectedColor, fit: selectedFit, sleeve: selectedSleeve, size: selectedSize, variant: modelVariant \}\}/);
   assert.match(client, /design=\{design\}/);
   // A ready-made product (is_customizable = "none") must not paint the editor draft.
   assert.match(client, /resolveDesignOverlay\(\{\s*svgUrl: shared \?\? product\.designSvgUrl,\s*draft: designEditable \? readDesignDraft\(\) : null,\s*\}\)/);
@@ -344,8 +344,9 @@ test("a phone cover wears the phone mockup, and everything else the tee", () => 
 });
 
 test("the product page models a phone cover from its R2 pack", () => {
-  assert.match(previewSource, /const hasPhoneModel = editorProduct === "Phone" && Boolean\(r2AssetsFor\("Phone"\)\)/,
-    "only the phone pack extends the 3D view; a bag must not borrow the tee");
+  // The resolver, not the pack list: a phone whose model is only on the shipped shelf still gets 3D.
+  assert.match(previewSource, /const hasPhoneModel = editorProduct === "Phone" && Boolean\(resolveAssetPack\(\{ product: "Phone", variant: selection\.variant \}\)\.glb\.url\)/,
+    "only the phone's own model extends the 3D view; a bag must not borrow the tee");
   assert.match(previewSource, /\|\| hasPhoneModel;/, "the phone cover gets the modelled view");
   assert.match(previewSource, /product=\{editorProduct\}/, "the surface is told which product it dresses");
   assert.match(previewSource, /const garmentColor = editorProduct === "Phone" \? undefined : PRODUCT_GARMENT_COLORS/,
@@ -355,7 +356,7 @@ test("the product page models a phone cover from its R2 pack", () => {
 test("the 3D surface reads its product definition, not the T-shirt's constants", () => {
   assert.match(mockupSource, /const baseConfig = useMemo\(\(\) => editorMockupFor\(product, variant\), \[product, variant\]\)/);
   assert.match(mockupSource, /const config = useEditorMockupConfig\(baseConfig\)/, "the file decides the printed panel and its shape");
-  assert.match(mockupSource, /const modelUrl = shelfModel\?\.url \?\? config\.modelUrl/);
+  assert.match(mockupSource, /const modelUrl = config\.modelUrl/, "the resolver already chose the file");
   assert.match(mockupSource, /const printPanel = liveMockupPanel\(config\)/);
   assert.match(mockupSource, /panel: printPanel,/);
   assert.match(mockupSource, /garmentColor=\{garmentColor \?\? config\.modelColor\}/);

@@ -152,7 +152,7 @@ test("GLB artwork projection uses the measured SVG-to-garment mapping", () => {
 
 test("the GLB is turned so the front faces the camera and the decal follows the surface normal", () => {
   assert.match(component, /const authored = collectMeshGeometry\(meshes, model\)/);
-  assert.match(component, /const canonical = canonicalizeModel\(authored\)/);
+  assert.match(component, /const canonical = canonicalizeModel\(authored, 1\.35, printMesh\)/);
   assert.match(component, /model\.rotation\.y = canonical\.yaw/);
   assert.match(component, /regionsRef\.current = buildGlbPanelRegions\(canonical\)/);
   assert.match(component, /panelBoundsRef\.current = measurePanelBounds\(\)/);

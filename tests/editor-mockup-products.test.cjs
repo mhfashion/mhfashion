@@ -129,10 +129,12 @@ test("the T-shirt keeps its authored GLB and four SVG panels", () => {
   assert.match(component, /svgUrl: EDITOR_TSHIRT_MOCKUP_SVG_URL/);
   assert.match(component, /modelUrl: EDITOR_TSHIRT_MODEL_URL/);
   assert.match(component, /modelFallback: EDITOR_TSHIRT_MODEL_FALLBACK/);
-  assert.match(component, /Phone: withGlbModel\(PHONE_MOCKUP\)/, "the shelf dresses the phone when its model arrives");
   // The product's R2 pack overrides the built-in file URLs; the built-in definition is the fallback.
+  // The order (pack → shipped shelf → SVG surface) lives in one resolver, not in the component.
   assert.match(component, /const base = EDITOR_MOCKUPS\[product\] \?\? TSHIRT_MOCKUP/);
-  assert.match(component, /r2AssetsFor\(product, variant\)/);
+  assert.match(component, /resolveAssetPack\(\{/);
+  assert.match(component, /builtin: \{ mockupUrl: base\.svgUrl, modelUrl: base\.modelUrl \?\? null, modelFallback: base\.modelFallback \?\? null \}/);
+  assert.doesNotMatch(component, /r2AssetsFor\(/);
 });
 
 test("the editor selects the mockup by product and drops panels the product does not have", () => {

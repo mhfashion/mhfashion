@@ -38,6 +38,11 @@ export type R2AssetPack = {
   mockupFile?: string;
   /** The design SVG stem under `designs/<family>/`: `iphone-6 Design 1`. */
   design?: string;
+  /**
+   * Why the pack is not final yet (owner, 2026-12-20): the iPhone 17 Pro Max GLB is paired with the
+   * iPhone 6 print-area SVG and design until its own pair is uploaded. The pack check prints it.
+   */
+  provisional?: string;
   /** Explicit URLs for a file that predates the folder layout (the shipped T-shirt pair). */
   mockupUrl?: string;
   modelUrl?: string;
@@ -91,10 +96,12 @@ export function r2PackUrls(pack: R2AssetPack, base: string = R2_ASSET_BASE): R2A
 export const R2_ASSET_PACKS: R2AssetPack[] = [
   {
     product: "Phone",
+    variant: "apple/iphone-17-pro-max",
     family: "Phones",
     series: "iphones",
     model: "iphone17promax",
     file: "iphone-17-pro-max",
+    provisional: "borrowed print area: the iPhone 6 SVG and design stand in until the 17 Pro Max pair is uploaded",
     // The 17 Pro Max GLB is the newest model; its 2D print-area SVG is not uploaded yet, so the
     // iphone-6 drawing stays on the flat card until `mockups/.../iphone17promax/` lands.
     mockupModel: "iphone6",
@@ -108,11 +115,17 @@ export const R2_ASSET_PACKS: R2AssetPack[] = [
     model: "tshirt",
     file: "t-shirt",
     mockupUrl: `${R2_ASSET_BASE}/mockups/t%20shirt%20patten.svg`,
-    modelUrl: `${R2_ASSET_BASE}/models/t-shirt.glb`,
+    // `models/t-shirt.glb` answers 404 in the bucket (checked 2026-12-20), so the primary model is the
+    // copy the site ships (`public/glb/...`). Point this back at the bucket once that file is uploaded.
+    modelUrl: "/glb/mh-fashion/t-shirt/crew-neck/model.glb",
   },
 ];
 
-/** The pack that dresses a product, the exact variant first. */
+/**
+ * The pack that dresses a product: the exact variant first, then a pack that declares none, then the
+ * product's first pack. `lib/asset-pack.ts` is the resolver every surface asks; this is its older
+ * two-argument form, kept for callers that only need the URLs.
+ */
 export function r2AssetPackFor(product: EditorProduct, variant?: string | null): R2AssetPack | null {
   const packs = R2_ASSET_PACKS.filter((pack) => pack.product === product);
   if (!packs.length) return null;
@@ -120,7 +133,7 @@ export function r2AssetPackFor(product: EditorProduct, variant?: string | null):
     const exact = packs.find((pack) => pack.variant === variant);
     if (exact) return exact;
   }
-  return packs.find((pack) => !pack.variant) ?? null;
+  return packs.find((pack) => !pack.variant) ?? packs[0] ?? null;
 }
 
 /** The URLs a product's mockup loads, or null when the shop has uploaded nothing for it. */

@@ -161,6 +161,37 @@ authoring pass adds explicit regions and a `print-area` node.
 `mockupCandidates(slug, selection, { set: "3d" })` already builds the render URLs; nothing else in
 the app reads them yet.
 
+### 3.1e Packs — `GLB/<Family>/<series>/<model>/` + `mockups/…` + `designs/…`
+
+A **pack** is the three files that dress one product (or one of its variants), and they must describe the
+same rectangle (owner, 2026-12-20; the contract is in `Doc/GLB-MODELS.md`):
+
+```
+GLB/Phones/iphones/iphone17promax/iphone-17-pro-max.glb
+mockups/Phones/iphones/iphone6/iphone-6.svg
+designs/Phones/iphone-6 Design 1.svg
+```
+
+- **The folder names are the owner's own**: `Phones`, `iphones`, `iphone17promax`, `iphone-6 Design 1` —
+  case and spaces kept, only the URL is percent-encoded (`isSafeR2Segment` refuses `/`, `..`, a leading dot
+  and a trailing dot or space). Never slugify a folder the owner named.
+- **The GLB names its print surface**: a mesh whose name starts with `Print_` (`Print_Back`, `Print_Front`,
+  `Print_Left_Sleeve`). Its plane is the printed rectangle: flat (thinnest axis ≤ 2 % of the longest) and
+  its **real size** in metres is the size the print will have on the product (the iPhone pack measures
+  78.0 × 163.4 mm). A model with no `Print_*` mesh — the T-shirt — is measured by the panel mapping instead.
+- **The print-area SVG** is the drawing whose `print-area*` group defines the printable rectangle. Its
+  width ÷ height must match the GLB plane within **2 %**; the design's `viewBox` must match it too.
+- **The design SVG** is the sample artwork. It is served through `/api/design-svg`, which removes scripts,
+  handlers, `foreignObject`, external references and CSS imports, then strips the DTD, `<metadata>` and the
+  guide groups (`guides`, `guide-*`, `print-area*`, `data-guide="true"`, and `Layer_1` when it is a guide
+  layer), then writes the file's intrinsic size.
+- **A pack states its health**: `npm run pack:check` measures the files offline; Admin → Designs → **Pack
+  check** reads the live bucket. A pack that works but borrows another model's print area is
+  **provisional** (the iPhone 17 Pro Max wears the iPhone 6 drawing today).
+- `models/t-shirt.glb` **answers 404** in the bucket (checked 2026-12-20), so the T-shirt pack points at the
+  copy the site ships (`/glb/mh-fashion/t-shirt/crew-neck/model.glb`). Upload the bucket file, then point
+  the pack back at it.
+
 ### 3.1c Older flat layout
 
 Photos uploaded before the split live at `mockups/<product-slug>/<look>.webp`. The catalogue

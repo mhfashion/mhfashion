@@ -48,6 +48,11 @@
       "title": "Admin Orders"
     },
     {
+      "path": "/admin/pack-check",
+      "title": "Admin Pack Check",
+      "description": "Read-only: the GLB, print-area SVG and design of every product pack, measured."
+    },
+    {
       "path": "/admin/patterns",
       "title": "Admin Pattern",
       "description": "The pattern shelf: the built-in tiles and the hosted pattern SVGs."

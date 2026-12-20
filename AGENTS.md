@@ -273,9 +273,10 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
   `/create` page state → `EditorCanvas cutting` → `EditorMockupPreview variant`), so dropping a
   `v-neck/model.glb` folder is all a new cutting needs. Nothing else is keyed by brand yet; the shelf resolver
   takes one.
-- The T-shirt's primary URL stays the R2 copy (`models/t-shirt.glb`); the shelf copy
-  (`/glb/mh-fashion/t-shirt/crew-neck/model.glb`) is the fallback. The old `public/editor/mockups/3d/` folder is
-  gone — do not put a model back under the 2D mockup tree.
+- The T-shirt's model is the **shipped** copy (`/glb/mh-fashion/t-shirt/crew-neck/model.glb`): the bucket's
+  `models/t-shirt.glb` answers 404 (checked 2026-12-20), so the pack names the shipped file until that object
+  is uploaded. The old `public/editor/mockups/3d/` folder is gone — do not put a model back under the 2D
+  mockup tree.
 - Folder segments are lowercase-dashed (`isSafeModelSegment`, `isSafeModelVariant` refuses `../etc`, `Samsung`,
   `a//b`); the file is always `model.glb`; a GLB starts with the four bytes `glTF` (`isGlbBytes`).
   `parseGlbModelManifest` drops a bad brand / variant / repeat / url and reports it instead of throwing.
@@ -2686,6 +2687,31 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - The token path is server-only and never appears in a bundle: it is read as `env?.ADMIN_API_TOKEN` in a
   `use server`-free module used only by route handlers, and it is not `NEXT_PUBLIC_`.
 - P0-2 (real Supabase staff sessions) replaces the token path; keep both accepted until then.
+
+## One pack: GLB + print-area SVG + design (`lib/asset-pack.ts`, `lib/pack-health.ts`)
+- **One resolver decides every product's files**: `resolveAssetPack` walks the R2 pack (exact variant → its
+  parents → the folder name → the product's own pack) → the shipped `public/glb` shelf → the SVG-extruded
+  surface. The 2D card, the 3D card and the product page all read its answer; do not add a second lookup.
+  The variant is the header's MH Cuttings in the editor and the phone's **Brand/Model** on the product page.
+- Bucket folders are the owner's own, with case and spaces (`GLB/Phones/iphones/iphone17promax/`,
+  `mockups/Phones/iphones/iphone6/`, `designs/Phones/iphone-6 Design 1.svg`); only the URL is encoded.
+  `lib/r2-pack-listing.ts` (`packsFromListing`) turns the `mhfashionwk` listing into packs and marks a
+  borrowed print area **provisional**; the listing Worker answers `500 no_bucket` until its R2 binding is set,
+  so the built-in `R2_ASSET_PACKS` is the runtime source today.
+- **A print-surface model names its face**: a `Print_*` mesh (`Print_Back`, `Print_Front`, `Print_Wrap`).
+  `printMeshFor`/`printMeshOrientation` turn the model so that face looks at the viewer (front) or away
+  (back); no `Print_*` mesh keeps the neckline heuristic, which is why the shipped T-shirt is unchanged.
+  A phone case opens on its printed face (`EditorMockupPreview` adds 180° for a `back-body` print-area mockup).
+- `lib/pack-health.ts` measures the SVG print area, the GLB print plane (aspect **and** real size) and the
+  design `viewBox`; **2 %** aspect tolerance. Outside it the pack is flagged, naming both numbers and the
+  file. A pack without a print area guide is only a note when the model has no print surface (the panel
+  mapping measures it), and an issue when it has one.
+- Checks: `npm run pack:check` (offline fixtures + the shipped shelf) and Admin → Designs → **Pack check**
+  (`/admin/pack-check` → public `/api/pack-check`). `tests/asset-packs.test.cjs` pins the resolver, the
+  variant chain, the health rules and the placement numbers; `tests/pack-browser-check.cjs` is the browser
+  probe (T-shirt red, phone light with a dark print, the check lists both packs).
+- **`models/t-shirt.glb` is a 404 in the bucket** (2026-12-20): the T-shirt pack names the shipped
+  `/glb/mh-fashion/t-shirt/crew-neck/model.glb` instead. Point it back at the bucket once that file exists.
 
 ## Configuration drift (`apps/web/.env.example`)
 - `tests/env-example.test.cjs` fails when the example and the code disagree in either direction. It finds a

@@ -76,8 +76,11 @@ test("the shipped manifest names files that exist and are real GLBs", () => {
 
 test("the editor reads the shelf instead of hard-coding a model path", () => {
   const preview = read("src/components/EditorMockupPreview.tsx");
-  assert.match(preview, /glbModelFor\(\{ product: definition\.product \}\)/, "a shelf row dresses its product");
-  assert.match(preview, /glbModelFor\(\{ product, variant: variant \? glbSegment\(variant\) : null \}\)/, "the cutting picks the model");
+  const resolver = read("src/lib/asset-pack.ts");
+  // One resolver walks R2 pack → shipped shelf → SVG surface; the card reads its answer.
+  assert.match(preview, /resolveAssetPack\(\{/);
+  assert.match(resolver, /glbModelFor\(\{ product, variant: shelfVariant \}, shelf\)/, "a shelf row dresses its product");
+  assert.match(resolver, /const shelfVariant = asked && isSafeModelVariant\(asked\) \? asked : null/);
   assert.match(preview, /EDITOR_TSHIRT_MODEL_FALLBACK = glbModelPath\("mh-fashion\/t-shirt\/crew-neck"\)/);
   assert.doesNotMatch(preview, /\/editor\/mockups\/3d\//, "the old 3d folder is gone");
   assert.equal(existsSync(path.join(root, "public/editor/mockups/3d")), false);

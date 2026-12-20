@@ -129,9 +129,10 @@ export function glbShelf(models: Record<string, GlbModelEntry> = GLB_MODELS): Gl
   return shelf;
 }
 
-export function glbModelFor(selection: GlbModelSelection): GlbModelEntry | null {
+/** The first shelf row the chain names; `models` lets a caller pass the manifest's merged list. */
+export function glbModelFor(selection: GlbModelSelection, models: Record<string, GlbModelEntry> = GLB_MODELS): GlbModelEntry | null {
   for (const key of glbModelCandidates(selection)) {
-    const entry = GLB_MODELS[key];
+    const entry = models[key];
     if (entry) return entry;
   }
   return null;

@@ -4088,3 +4088,49 @@ Three changes:
 Verified locally on `/wishlist` (which renders real cards without a catalogue): two cards showed the 3D tee
 with the design names once the snapshot landed, and with the GLB blocked they showed the drawn tee with the
 same names. Suite: 1,242 tests, 1,241 pass, 0 fail, 1 skipped.
+
+## 2026-12-20 — GLB and design SVG: one pack contract, checked, precise
+
+**One pack, three files, one resolver.** `lib/asset-pack.ts` (`resolveAssetPack`) decides a product's files in
+one place — the R2 pack (exact variant → parents → folder name → the product's pack) → the shipped
+`public/glb` shelf → the SVG-extruded surface — and the 2D card, the 3D card and the product page all read its
+answer. The variant is the header's MH Cuttings in the editor and the phone's Brand/Model on the product page,
+so the model follows the customer's choice. `lib/r2-assets.ts` holds the packs in the owner's own folders
+(`GLB/Phones/iphones/iphone17promax/`, `mockups/Phones/iphones/iphone6/`, `designs/Phones/iphone-6 Design 1.svg`)
+and marks the iPhone 17 Pro Max **provisional** until its own print-area SVG and design are uploaded.
+
+**The model names its print surface.** `printMeshFor`/`printMeshOrientation` (`lib/glb-panel-mapping.ts`) turn
+the model so its `Print_*` mesh faces the viewer (front) or away (back); the panel's own normal decides the
+plane's width and height. A model with no `Print_*` mesh — the shipped T-shirt — keeps the neckline heuristic
+unchanged. A back-printing product (a phone case) opens on its printed face: the editor and the product card
+add 180° when the live panel is `back-body` and the mockup is a print-area drawing.
+
+**Measured, with a tolerance.** `lib/pack-health.ts` reads the files themselves: the SVG's print-area aspect,
+the GLB's print plane aspect and real size, and the design's `viewBox` aspect. A pair outside **2 %** is
+flagged with both numbers and the file name; a pack that works but is not final is provisional. Two places run
+it: `npm run pack:check` (offline, on fixtures it builds — a matching pack, a wrong aspect, a mesh-less GLB,
+four random bytes — plus the shipped shelf) and Admin → Designs → **Pack check** (`/admin/pack-check`), which
+reads the live bucket through the public `/api/pack-check`. The listing Worker `mhfashionwk` answers
+`500 no_bucket` (its R2 binding is not set), so the check reports that and falls back to the built-in packs.
+
+**Found on the live bucket:** the iPhone pack's print plane is 78.0 × 163.4 mm against a 0.4852 drawing
+(1.6 %), its design 0.4851 (0.02 %) — inside tolerance. `models/t-shirt.glb` answers **404**, so the T-shirt's
+pack names the model the site ships (`/glb/mh-fashion/t-shirt/crew-neck/model.glb`); the dead bucket key is
+not requested any more.
+
+**The design SVG is cleaned before it is served.** `/api/design-svg` now runs `sanitizeDesignSvg` first
+(scripts, `on*` handlers, `foreignObject`, external `href`, `@import`, `url(http…)`; a file that cannot be made
+safe is refused with 422), then `stripDesignGuides` (DTD, `<metadata>`, entity namespaces, and every guide
+group — `guides`, `print-area*`, `data-guide="true"`, and `Layer_1` only when it holds a print area or guide),
+then `withIntrinsicSize`. The response carries a locked-down CSP and `nosniff`.
+
+**Verified.** Suite: 1,319 tests, 1,318 pass, 0 fail, 1 skipped. Browser (headless Chromium, software
+WebGL) at **1440x900 and 390x844**: the editor's T-shirt card renders the red authored tee (34 % red pixels);
+switching the header's Product box to Phone paints the light case with its dark print on the opening view
+(0 % red, 79 % light, 16.5 % ink); the Pack check lists both packs — the phone as **Provisional** (1.6 %
+aspect error, 78.0 × 163.4 mm) and the T-shirt as **OK** with the panel-mapping note; `scrollWidth` equals
+`innerWidth` on both screens at both widths and no console error is logged.
+
+Tests: `tests/asset-packs.test.cjs` (12), `tests/design-svg.test.cjs` (8, four new), the updated pins in
+`glb-models`, `glb-mockup`, `editor-mockup-products`, `product-mockup` and `r2-assets`, and
+`tests/pack-browser-check.cjs` as the browser probe.

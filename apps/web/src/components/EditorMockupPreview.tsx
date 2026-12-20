@@ -12,7 +12,7 @@ import type { EditorProduct } from "@/lib/editor-product";
 import { PHONE_MOCKUP, liveMockupPanel, mockupPrintAreaFor, printAreaFromArtwork, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId, type MockupPanelTransform } from "@/lib/editor-mockups";
 import type { SvgMockupPrintArea } from "@/lib/svg-mockup";
 import { useEditorMockupConfig } from "@/lib/use-editor-mockup";
-import { r2AssetsFor } from "@/lib/r2-assets";
+import { resolveAssetPack } from "@/lib/asset-pack";
 import { designLayersHaveArtwork } from "@/lib/design-draft";
 import { SVG_GARMENT_TARGET_HEIGHT, bodyPlacement, buildSvgGarment, sleevePlacement, type SvgGarmentAssembly } from "@/lib/svg-garment";
 import { createFabricNormalMap } from "@/lib/fabric-normal-map";
@@ -20,7 +20,7 @@ import GarmentRealisticLayer from "@/components/GarmentRealisticLayer";
 import EditorArtworkLayers from "@/components/EditorArtworkLayers";
 import type { EditorArtworkLayer } from "@/lib/editor-layers";
 import type { GarmentComponent } from "@/lib/garment-appearance";
-import { glbModelFor, glbModelPath, glbSegment } from "@/lib/glb-models";
+import { glbModelPath } from "@/lib/glb-models";
 import {
   artworkTextureDocument,
   buildGlbPanelRegions,
@@ -112,23 +112,9 @@ const TSHIRT_MOCKUP: EditorMockupDefinition = {
   fitMargin: EDITOR_FIT_MARGIN,
 };
 
-/**
- * A model on the GLB shelf dresses its product without the definition naming it: the definition keeps the
- * authored look it was verified with, and a product with no shelf row keeps the SVG-extruded surface.
- */
-function withGlbModel(definition: EditorMockupDefinition): EditorMockupDefinition {
-  const model = glbModelFor({ product: definition.product });
-  if (!model) return definition;
-  return {
-    ...definition,
-    modelUrl: definition.modelUrl ?? model.url,
-    modelFallback: definition.modelFallback ?? model.fallback,
-  };
-}
-
 export const EDITOR_MOCKUPS: Record<EditorProduct, EditorMockupDefinition> = {
-  "T-Shirt": withGlbModel(TSHIRT_MOCKUP),
-  Phone: withGlbModel(PHONE_MOCKUP),
+  "T-Shirt": TSHIRT_MOCKUP,
+  Phone: PHONE_MOCKUP,
 };
 
 const PACKED_MOCKUPS = new Map<string, EditorMockupDefinition>();
@@ -138,12 +124,20 @@ export function editorMockupFor(product: EditorProduct, variant?: string | null)
   const cached = PACKED_MOCKUPS.get(key);
   if (cached) return cached;
   const base = EDITOR_MOCKUPS[product] ?? TSHIRT_MOCKUP;
-  // The R2 pack names the three files that make the mockup (print-area SVG, GLB, sample design);
-  // the built-in definition stays the fallback for a product whose files are not uploaded yet.
-  const assets = r2AssetsFor(product, variant);
-  const next: EditorMockupDefinition = assets
-    ? { ...base, svgUrl: assets.mockupSvgUrl, modelUrl: assets.modelUrl, sampleDesignUrl: assets.designSvgUrl }
-    : base;
+  // One resolver decides the three files (R2 pack → shipped shelf → SVG-extruded), so the 2D card,
+  // the 3D card and the product page cannot disagree about which GLB or print-area SVG a product wears.
+  const resolved = resolveAssetPack({
+    product,
+    variant,
+    builtin: { mockupUrl: base.svgUrl, modelUrl: base.modelUrl ?? null, modelFallback: base.modelFallback ?? null },
+  });
+  const next: EditorMockupDefinition = {
+    ...base,
+    svgUrl: resolved.mockup.url ?? base.svgUrl,
+    modelUrl: resolved.glb.url ?? undefined,
+    modelFallback: resolved.glb.fallback ?? base.modelFallback,
+    sampleDesignUrl: resolved.designSvgUrl ?? base.sampleDesignUrl,
+  };
   PACKED_MOCKUPS.set(key, next);
   return next;
 }
@@ -828,7 +822,14 @@ function GLBGarmentSurface({ rotation, fitMargin = 1.2, modelUrl = EDITOR_TSHIRT
       // first, then turn it so the arms run along X and the front faces +Z; the
       // SVG panels and the decal projector both use that frame.
       const authored = collectMeshGeometry(meshes, model);
-      const canonical = canonicalizeModel(authored);
+      // A named Print_* surface is the model's own "this is the front of the product" marker; the
+      // neckline heuristic is only for a garment that names no print surface.
+      let printMesh: { geometry: MeshGeometryData; panel: MockupPanelId } | null = null;
+      for (const mesh of meshes) {
+        const panel = printPanelForMeshName(mesh.name);
+        if (panel && !printMesh) printMesh = { geometry: collectMeshGeometry([mesh], model), panel };
+      }
+      const canonical = canonicalizeModel(authored, 1.35, printMesh);
       const printPlanes: Partial<Record<MockupPanelId, GlbPrintPlaneGeometry>> = {};
       for (const mesh of meshes) {
         const panel = printPanelForMeshName(mesh.name);
@@ -1626,15 +1627,19 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
   // The parsed file decides which panel prints and what shape it is; the built-in definition only
   // knows the T-shirt's front/back. Without this a phone case has no print plane to put artwork on.
   const config = useEditorMockupConfig(baseConfig);
-  const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);
-  const modelUrl = shelfModel?.url ?? config.modelUrl;
-  const modelFallback = shelfModel?.fallback ?? config.modelFallback;
+  // `editorMockupFor` already applied the resolution order (R2 pack → shelf → SVG-extruded).
+  const modelUrl = config.modelUrl;
+  const modelFallback = config.modelFallback;
   // The panel the mockup prints on: the T-shirt's front, a phone cover's back.
   const printPanel = liveMockupPanel(config);
   // A T-shirt keeps the product page's 1.2 fit (the editor's 0.80 crops the media box); a flat case
   // takes its own definition's margin.
   const resolvedFit = fitMargin ?? (product === "T-Shirt" ? 1.2 : config.fitMargin ?? 1.2);
-  const [ownRotation, setOwnRotation] = useState(initialRotation);
+  // A product whose printed surface is its back (a phone case) opens showing that face: the model is
+  // canonicalised so a back print faces away at 0°, so the shop's opening view is 180° further round.
+  const opensOnBack = printPanel === "back-body" && Boolean(config.hideSourceImage);
+  const openingRotation = (initialRotation + (opensOnBack ? 180 : 0)) % 360;
+  const [ownRotation, setOwnRotation] = useState(openingRotation);
   const rotation = controlledRotation ?? ownRotation;
   const setRotation = (degrees: number) => {
     if (controlledRotation === undefined) setOwnRotation(degrees);
@@ -1745,12 +1750,10 @@ export default function EditorMockupPreview({ mode = "2d", product = "T-Shirt", 
   // The parsed file decides which panel prints and what shape it is; the built-in definition only
   // knows the T-shirt's front/back. Without this a phone case has no print plane to put artwork on.
   const config = useEditorMockupConfig(baseConfig);
-  // A shelf model is chosen per variant (a cutting, a phone brand + model); with none the product's own
-  // model is used, and with neither the surface is extruded from the SVG panels.
-  const shelfModel = useMemo(() => glbModelFor({ product, variant: variant ? glbSegment(variant) : null }), [product, variant]);
-  const modelUrl = shelfModel?.url ?? config.modelUrl;
-  const modelFallback = shelfModel?.fallback ?? config.modelFallback;
+  // `editorMockupFor` applied the resolution order for this variant (a cutting, a phone brand + model).
   const effectiveConfig = useEditorMockupConfig(config);
+  const modelUrl = effectiveConfig.modelUrl;
+  const modelFallback = effectiveConfig.modelFallback;
   // The shop's sample design fills the card until the canvas has artwork of its own. An empty canvas
   // still serializes a wrapper <g> per layer, so the markup has to be read for painted elements.
   const liveHasArtwork = live ? designLayersHaveArtwork(live.layers) : ARTWORK_ELEMENT.test(liveArtworkSvg ?? "");

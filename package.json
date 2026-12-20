@@ -21,6 +21,7 @@
     "test:guide:http": "node --test tests/guide-http.test.cjs",
     "test:admin-data": "node --test tests/admin-demo-data.test.cjs",
     "glb:check": "node scripts/check-glb-models.cjs",
+    "pack:check": "node scripts/check-asset-packs.cjs",
     "test:admin-posts": "node --test tests/admin-posts.test.cjs",
     "fonts:check": "node scripts/check-font-manifest.cjs",
     "assets:check": "node scripts/check-assets.cjs",

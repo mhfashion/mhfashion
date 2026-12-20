@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { isAllowedAssetHost } from "@/lib/asset-host";
-import { stripDesignGuides, withIntrinsicSize } from "@/lib/design-svg";
+import { sanitizeDesignSvg, stripDesignGuides, withIntrinsicSize } from "@/lib/design-svg";
 import { RATE_LIMITS, enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -45,12 +45,17 @@ export async function GET(request: Request) {
     if (declared > MAX_BYTES) return fail("too_large", 413);
     const text = await response.text();
     if (text.length > MAX_BYTES) return fail("too_large", 413);
-    const cleaned = stripDesignGuides(text);
-    if (!/<svg[\s>]/i.test(cleaned)) return fail("not_an_svg", 415);
+    // A design file is untrusted: it is uploaded by an admin, but the route still serves it to every
+    // visitor, so scripts, handlers and external references are removed before anything is returned.
+    const safe = sanitizeDesignSvg(text);
+    if (!safe.svg) return fail(safe.reason ?? "unsafe_svg", 422);
+    const cleaned = stripDesignGuides(safe.svg);
+    if (!/<svg[\s>]/i.test(cleaned)) return fail("not_an_svg", 422);
     return new Response(withIntrinsicSize(cleaned), {
       headers: {
         "content-type": "image/svg+xml; charset=utf-8",
         "cache-control": "public, max-age=86400",
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         "x-content-type-options": "nosniff",
       },
     });

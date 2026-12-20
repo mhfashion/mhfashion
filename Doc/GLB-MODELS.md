@@ -85,3 +85,89 @@ printed without being fetched.
 reported, not fatal), the "no model → SVG surface" fallback, that every shipped row names a real GLB, and that
 the editor reads the shelf instead of hard-coding a path. `tests/glb-mockup.test.cjs` and
 `tests/glb-panel-mapping.test.cjs` read the same file for the model-geometry checks.
+
+## The pack contract (owner, 2026-12-20)
+
+**One pack is three files that must agree.** The GLB (the model), the print-area SVG (the drawing that says
+where artwork may go) and the design SVG (the sample artwork) describe the same rectangle; if they disagree,
+the artwork is stretched onto the product and nothing else can fix it.
+
+```
+GLB/<Family>/<series>/<model>/<file>.glb        the authored model
+mockups/<Family>/<series>/<model>/<file>.svg    its print-area drawing
+designs/<Family>/<design name>.svg              a sample design
+```
+
+The folder names are the owner's own (`Phones`, `iphones`, `iphone17promax`, `iphone-6 Design 1`), including
+their case and spaces; only the URL is percent-encoded. The T-shirt keeps its two flat bucket files and the
+copy the site ships, because `models/t-shirt.glb` answers **404** in the bucket (checked 2026-12-20) — the
+pack names `/glb/mh-fashion/t-shirt/crew-neck/model.glb` instead.
+
+### One resolver
+
+`lib/asset-pack.ts` (`resolveAssetPack`) is the only place the order is decided:
+
+1. the **R2 pack** for the product (the exact variant, then its parents, then the folder name, then the
+   product's own pack) — `lib/r2-assets.ts`;
+2. the **shipped shelf** (`glbModelFor` over `GLB_MODELS`) — `lib/glb-models.ts`;
+3. the **SVG-extruded surface** (no authored model at all).
+
+The 2D card, the 3D card and the product page all read this answer, so they cannot disagree about which GLB
+or drawing a product wears. The editor passes the header's **MH Cuttings** and the product page passes the
+phone's **Brand/Model** as the variant.
+
+### The model names its print surface
+
+A print-surface model names the printed face: a mesh whose name starts with `Print_` (`Print_Back`,
+`Print_Front`, `Print_Wrap`). `printMeshFor` / `printMeshOrientation` in `lib/glb-panel-mapping.ts` turn the
+model so that face looks at the viewer (a front print) or away (a back print), and the panel's own normal
+decides width/height. A model with **no** `Print_*` mesh keeps the older neckline heuristic — the shipped
+T-shirt is measured that way, so it is unchanged.
+
+A back-printing product (a phone case) therefore opens showing its printed face: `EditorMockupPreview` adds
+180° when the live panel is `back-body` and the mockup is a print-area drawing.
+
+### The numbers
+
+`lib/pack-health.ts` measures the files themselves (no network, no three.js):
+
+- the print area's aspect (width ÷ height) from the SVG's `print-area*` group, or — for a panel drawing like
+  the T-shirt's — the note that the panel's artwork transform is the area;
+- the print plane's aspect and **real size** from the GLB's `Print_*` mesh (metres);
+- the design's `viewBox` aspect.
+
+**Tolerance 2 %** of aspect ratio. Outside it the pack is flagged, names both numbers and the file, and the
+cards take the next fallback. A pack that works but is not final (the iPhone 17 Pro Max wearing the iPhone 6
+drawing and design) is **provisional**: it renders, and every surface says so.
+
+### Where it is checked
+
+- `npm run pack:check` (`scripts/check-asset-packs.cjs`) runs the measurement offline on fixtures it builds
+  itself — a matching pack, a wrong aspect, a GLB with no print plane, four random bytes — plus the shipped
+  shelf's header and size. Exit 1 means the checker disagrees with its own fixtures.
+- Admin → Designs → **Pack check** (`/admin/pack-check`) reads the real bucket through `/api/pack-check`
+  (public: every file it reads is public; rate-limited, `no-store`) and lists each pack with its numbers.
+  It asks the `mhfashionwk` listing Worker for the folder list and falls back to the built-in packs when the
+  Worker is down — it answers `500 no_bucket` today because its R2 binding is not set (see
+  `Doc/R2-LIST-WORKER.md`).
+- Verified 2026-12-20 against the live bucket: the iPhone pack's print plane is 78.0 × 163.4 mm against a
+  0.4852 drawing (1.6 % — inside tolerance), its design viewBox 0.4851 (0.02 %), and the T-shirt's shipped
+  3.13 MB model reads with the panel-mapping note.
+
+## The design SVG is cleaned before it is served
+
+A design export from Illustrator is not a file an `<image>` can load: it declares a DTD with `ns_ai`/`ns_graphs`
+entities, carries a C2PA `<metadata>` block, and its `Layer_1` is the print area with red and blue guides.
+`lib/design-svg.ts` now runs in this order in `/api/design-svg`:
+
+1. `sanitizeDesignSvg` — removes scripts, `on*` handlers, `foreignObject`, external `href`/`xlink:href` (a
+   `#id` or a `data:` image is kept), `@import` and `url(http…)`; a file that still contains `javascript:` or
+   a `<script` afterwards is **refused with 422** rather than served.
+2. `stripDesignGuides` — removes the DTD, the XML declaration, `<metadata>`, the entity-declaring namespace
+   attributes, and every guide group: `guides`, `guide`, `print-area`, `guide-*`, `print-area-*`,
+   `data-guide="true"`, and `Layer_1` **only when it holds a print area or a guide** (an export whose first
+   layer is the artwork is left alone).
+3. `withIntrinsicSize` — writes the file's own pixel size, so an image decodes it sharply.
+
+The route answers with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and
+`X-Content-Type-Options: nosniff`, so even the artwork cannot reach the network from the browser.

@@ -46,6 +46,8 @@ export type ProductSelection = {
   fit?: string | null;
   sleeve?: string | null;
   size?: string | null;
+  /** The shelf/pack variant the model is chosen by: a T-shirt cutting, a phone's Brand/Model. */
+  variant?: string | null;
 };
 
 export function mockupSegment(value?: string | null): string | null {
