@@ -3,6 +3,7 @@
 **Canonical planning file:** `Plan/PLAN.md`
 **Consolidated from:** the former project, editor vision, editor implementation, legacy architecture, deployment notes, and TODO sources. Their full planning/specification/history content is preserved below. Operational guidance and audit records are consolidated in [`Doc/DOCUMENTATION.md`](../Doc/DOCUMENTATION.md).
 **Repository baseline at consolidation:** `mhfashion/mhfashion`, branch `main`, commit `90dc398` (2026-11-13). Re-check code and deployment before treating dated status statements as current.
+**Plan sync 2026-12-20:** this file was brought level with `main` at commit `7d4b4ef` (work through 2026-12-13); see the last section, "2026-12-20 — Plan sync".
 **Contents:** Part I is the project plan (sections 1 to 19 and the dated updates below; §19 holds the system architecture and operations); Part II is the editor plan, at the end of this file ([Part II — Editor plan](#part-ii--editor-plan)). `Plan/` holds this one file only.
 
 ## Owner directives and maintenance rules
@@ -6157,3 +6158,83 @@ The product-page 3D fallback now receives the selected product SVG as a transpar
 ## 2026-12-06 — Four-panel T-shirt pattern sample asset
 
 Added `apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg` as a visual sample matching the supplied reference: separate front body, back body, left sleeve and right sleeve pieces with a patterned fabric fill. Each path carries the semantic IDs and `data-print-area="true"` metadata used by the SVG-to-GLB mapping contract. This is a sample/template asset and does not replace the currently supplied production R2 SVG until the owner approves it.
+
+## 2026-12-20 — Plan sync: what `main` holds that this file had not recorded
+
+Reconciled against `main` at `7d4b4ef` and `Doc/DOCUMENTATION.md` (work log to 2026-12-13). This section adds
+records; it does not rewrite the dated history above. Where an older entry says the GLB is "one mesh, no authored
+UV" (2026-12-05 and 2026-12-06), the sections below supersede it for the product-pack path.
+
+### A. Product Configuration Engine (SQL `0015`–`0017`)
+
+One engine for every product type: a T-shirt, phone cover, jersey, bag or cup is a `product_types` row with a
+capability profile, never a separate table or component. The architecture and the staged plan are in
+[`Doc/PRODUCT-ENGINE.md`](../Doc/PRODUCT-ENGINE.md); this file keeps the requirement, that document keeps the detail.
+
+- `SQL/0015_product_configuration_engine.sql` adds product types (eleven capability keys), attribute
+  compatibility rules (AND/OR, restrict/require/hide), pricing rules, variant generation, publishing snapshots and
+  an audit trail. `0016_reconcile_attribute_schema.sql` migrates the legacy `0001` attribute tables into the
+  canonical `attributes` model and adds `product_option_groups()`. `0017_variant_stock.sql` puts stock on the variant
+  with an append-only `inventory_movements` ledger.
+- Shipped: admin screens for Product Types, Attribute Library and Product Config (assignment, compatibility,
+  variant generation, publish, stock); the storefront reads option boxes from the engine and narrows them by the
+  compatibility rules; checkout re-checks each line through `POST /api/catalog/variant`.
+- Open (owner decision needed before they are built): the remaining admin write paths for the demo-store modules, the
+  engine's customer API route as the only storefront source, and the backfill of the demo store.
+- Rule that stands: a single-currency price is a draft and is not sellable; MMK and USD are both required.
+
+### B. GLB shelf: brand → product → variant
+
+3D garment models live on a shelf, one folder per variant, so a new cutting or a new phone model is a folder and a
+manifest row with no code change. Detail: [`Doc/GLB-MODELS.md`](../Doc/GLB-MODELS.md).
+
+- Path: `apps/web/public/glb/<brand>/<product>/<variant>/model.glb`, indexed by `public/glb/manifest.json` and
+  `GLB_MODELS` in `lib/glb-models.ts`; `npm run glb:check` guards it. Resolution falls back from the exact variant to
+  its parents, then the product default, then the SVG-extruded surface, so a missing model is never an empty card.
+- A design names its model in three steps (product, then Cutting for a T-shirt or Phone model for a phone cover);
+  Admin → Designs refuses a missing product, a missing variant or a key not on the shelf.
+- The cutting chosen in the editor's Header Bar 2 (MH Cuttings) selects the model.
+- The shelf can also be read from R2 (`<NEXT_PUBLIC_R2_PUBLIC_URL>/glb/manifest.json`); the shipped shelf stays the
+  fallback. Pointing the editor's 3D card at the R2 manifest is still to do.
+
+### C. A product's mockup is its own files in R2 (2026-12-13)
+
+A product's mockup is a pack of three files in the bucket: `GLB/<Family>/<series>/<model>/<file>.glb`,
+`mockups/<Family>/<series>/<model>/<file>.svg` and `designs/<Family>/<design>.svg`. `lib/r2-assets.ts` names one pack
+per product and `editorMockupFor` overlays it on the built-in definition; the built-in phone cover stays the fallback
+until a product's files are uploaded. The sample pack is the iPhone 6.
+
+- The exporter's mockup SVG carries the **print area** (`print-area-back` with red and blue guides), not the garment;
+  `lib/svg-mockup.ts` reads it as `printOnly` and fills it with the case gradient. The exporter's GLB names the printed
+  surface (`Print_Back`); `lib/glb-panel-mapping.ts` measures that mesh and the 3D card puts the artwork on a plane
+  there. This is the `PRINT_AREA`-style metadata contract that the 2026-12-06 entries said was missing.
+- The bucket sends no CORS header, so the GLB goes through `/api/image-proxy?type=model` and the design through
+  `/api/design-svg`. The live canvas mirrors onto the panel the mockup actually prints (`liveMockupPanel(config)`).
+- Home page: two five-card shelves (Popular, New Arrivals), every card the same square, no empty slots.
+
+### D. Owner direction on 3D (2026-12-09 to 2026-12-11): proposed, not built
+
+Problems the owner named with the current 3D preview: converting SVG artwork or pattern into 3D gives a look he
+dislikes; artwork placement on the 3D product is imprecise; every 3D product has the same single shape.
+
+Direction (owner):
+
+1. **T-shirt 3D follows each Cutting.** Each Cutting gets its own model built from the pattern pieces the owner cut
+   (CLO3D or Marvelous Designer is available to him), not an extrusion of the SVG paths. T-shirt first.
+2. **Models for every size, S to XXL**, not one preview size.
+3. **Phone Cover 3D per Brand and Model**, with identical real-world dimensions for the model.
+4. Artwork placement on these models must be precise (the print area is authored in the model, as in section C).
+
+Not decided (do not build until the owner answers): whether a GLB is needed per colour or one GLB is tinted; whether
+size is a fourth shelf level or a scale of one model; the file-size budget for 6 sizes of every cutting against the
+5 MB per-file limit.
+
+Web and Phone acceptance (owner directive 1) applies when this is planned in detail: the 3D card must load, rotate and
+show the print in the right place at desktop and phone widths, with a fallback when a model is missing.
+
+### E. Repository index updates
+
+`Doc/README.md` now also lists `GLB-MODELS.md`, `APP.md` (the Flutter app in `App/`), `ASSETS-WORKER-DEPLOY.md` and
+`PRODUCT-ENGINE.md`; the repository-layout table above predates them. `App/` (Flutter, iOS and Android) is a
+top-level folder in `main` and `tests/repo-layout.test.cjs` already allows it, but the repository-layout table above does
+not list it; add it to that table the next time the layout rules are edited.
