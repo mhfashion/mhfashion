@@ -40,7 +40,7 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - Build: `npm run build --workspace=apps/web`
 - Type-check: `npx tsc -p apps/web/tsconfig.json --noEmit`
 - Lint (run from the workspace, not the repo root): `cd apps/web && npx eslint <file>`
-- Unit + spec tests: `node --test tests/*.test.cjs` — 1017 tests, 1 skipped, when a server is running
+- Unit + spec tests: `node --test tests/*.test.cjs` — 1319 tests, 1 skipped, when a server is running
 - Integration tests (`tests/guide-http.test.cjs`, `tests/search-suggest-http.test.cjs`,
   `tests/admin-api-guard.test.cjs`, `tests/security-headers.test.cjs`, `tests/editor-touch.cjs`) need a server
   first: `npm run start --workspace=apps/web -- --port 3000` then run the file. `GUIDE_TEST_ORIGIN` and
@@ -125,18 +125,21 @@ Repository memory for AI agents working on **mhfashion/mhfashion**.
 - There is no Android SDK, JDK or Xcode in this workspace, so `flutter build apk/ipa` cannot run here.
 
 ## Testing notes
-- `node --test tests/*.test.cjs` reports **1001 tests, 1000 pass, 0 fail** (one is skipped on purpose) when a server is running on port 3000. Without a server the `guide-http` and route tests fail with `ECONNREFUSED 127.0.0.1:3000` — that is environmental, not a code failure. When many files fail at once, check the port before reading it as a regression: `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/`.
+- `node --test tests/*.test.cjs` reports **1319 tests, 1318 pass, 0 fail** (one is skipped on purpose) when a server is running on port 3000. Without a server the `guide-http` and route tests fail with `ECONNREFUSED 127.0.0.1:3000` — that is environmental, not a code failure. When many files fail at once, check the port before reading it as a regression: `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/`.
 - The upload section feeds a `DataTransfer` file straight into the hidden
   `input[aria-label="Upload an image to the canvas"]`: a renamed non-image must name itself in the
   notice (`compressImageUpload` catches the decode `DOMException`, which otherwise only reads "The
   source image could not be decoded."), and a real PNG must add an image layer.
 - The last section types a 130-code-point Burmese word and reads the painted `tspan`s (one `<text>` per
   renderer, one `tspan` per painted line), so it fails if a line ever starts with a combining mark.
-- `tests/editor-touch.cjs` is a developer tool, not part of CI (`node --test tests/*.test.cjs`). Its
-  Edit-sidebar and Layers-toggle assertions now match the shipped 42 px rounded-square surface chips, but its
-  **mockup section is stale**: it taps `Add Front Mockup` / `Add Back Mockup` and reads `section[aria-label="Front
-  Mockup"]`, which the single-mockup UI replaced (`Add Mockup`, `section[aria-label="SVG mockup preview"]`). The
-  run stops there; everything before it passes.
+- `tests/editor-touch.cjs` is a developer tool, not part of CI (`node --test tests/*.test.cjs`), and it now runs
+  **all 22 sections** to the end (`EXIT:0`, no console error): phone 390x844 and 320x740, tiny artwork, draft
+  restore, 25 layers, Burmese wrapping, upload errors, landscapes, resize, theme toggle, desktop mouse/keyboard,
+  hover, caret, short phone bar, Burmese effects, tablets and storage refusal. Its mockup section follows the
+  single-mockup UI (`Add Mockup`, `section[aria-label="SVG mockup preview"]`, `[data-editor-mockup-live-artwork]`)
+  and the 3D card's own menu item. Two traps: the tools bar stops taking tool presses after a width change, so
+  the 320px pass is layout-only and the ink is proved at 390 (pick pencil with the `N` shortcut, never a tap);
+  and at 320 a finger drag can be read as a pan, so `strokeCanvas` falls back to mouse events.
 - Production-UI checks can be driven headlessly with Chromium + CDP:
   `chromium --headless=new --no-sandbox --remote-debugging-port=9222 about:blank`,
   then connect to `http://127.0.0.1:9222/json` over the Node 22 `WebSocket`.

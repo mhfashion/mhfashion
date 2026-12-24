@@ -4134,3 +4134,71 @@ aspect error, 78.0 × 163.4 mm) and the T-shirt as **OK** with the panel-mapping
 Tests: `tests/asset-packs.test.cjs` (12), `tests/design-svg.test.cjs` (8, four new), the updated pins in
 `glb-models`, `glb-mockup`, `editor-mockup-products`, `product-mockup` and `r2-assets`, and
 `tests/pack-browser-check.cjs` as the browser probe.
+
+## 2026-12-24 — Nine old branches audited against `main`, and the editor sweep runs to the end
+
+**The branches hold nothing `main` does not have.** All nine remote branches left over from the editor and
+guide work (`admin-pricing-attributes-settlements`, `editor-header-bar2-compact-dropdown`,
+`editor-header-bar2-uniform-boxes-live-price`, `editor-tool-options`, `feat/guide-page`,
+`feat/remove-editor-products-panel`, `fix/text-write-downward-and-glyph-box`,
+`manus/editor-mobile-parity-20261114`, `manus/editor-transferable-artwork-tier-20261114`) answer
+`git rev-list --count origin/main..origin/<branch>` = **0** and sit 362-715 commits behind `main`. Four of them
+were merged through pull requests #1, #2, #3 and #5; the other five were pushed straight to `main`. Their tips
+are `e1ecc45`, `79987d1`, `4c22bec`, `4461bba`, `d5d33ce`, `f0cf717`, `d958a44`, `6ff90ce`, `7c8078c`.
+
+**Each branch's behaviour was checked on `main`, not assumed.** Suite: **1,319 tests, 1,318 pass, 0 fail, 1
+skipped**. Browser (headless Chromium, the production build on port 3000):
+
+- `admin-pricing-attributes-settlements` — `/admin/pricing` shows both lines (MH Fashion 10 types, Nyein 0),
+  the ten-product icon strip, the `One size` table and its three rows; `/admin/settlements` renders 26 delivery
+  rows and its "Export the settlement sheet as CSV" button.
+- `editor-header-bar2-compact-dropdown` / `editor-header-bar2-uniform-boxes-live-price` — the ten Header Bar 2
+  boxes measure **92 x 24** with radius 9999 and an identical chevron inset; choosing GSM 240 moves the price
+  from 28,000 to 31,500 Ks at once.
+- `editor-tool-options` — the Adjustments panel offers `Tool Options · Pen` (and one box per tool).
+- `feat/guide-page` — `/guide` renders 12 post cards, two `Other Guide` rows, both editor links and one `<h1>`.
+- `feat/remove-editor-products-panel` — no products panel; the Edit sidebar rail lists exactly Designs, Elements,
+  Photos, Patterns, Text, Uploads, Image Create.
+- `fix/text-write-downward-and-glyph-box`, `manus/editor-mobile-parity-20261114` and
+  `manus/editor-transferable-artwork-tier-20261114` — covered by the 22-section sweep below (caret, Burmese
+  wrapping, phone 390/320 and tablet layouts, the mockup mirroring a canvas move).
+
+**`tests/editor-touch.cjs` now matches the shipped editor and finishes.** It ran to `EXIT:0` with all 22
+sections passing and no console error. What was stale: the Front/Back mockup pair (now one `Add Mockup` card,
+`section[aria-label="SVG mockup preview"]`, `[data-editor-mockup-live-artwork]`), the 28 px desktop box height
+(shipped 24), a 40 x 18 Color swatch (shipped 32 x 14, radius 6), a 28 px circular Layers toggle (shipped a
+42 px rounded square with its own dark chip, `rgba(26, 26, 26, 0.95)`), 16 tools in the bar (17), and a resize
+handle bound of 12 px (handles paint 10-14 px, so the check is "at least 10 px" plus a working bottom-right
+grip). Two real traps are documented in the file: the tools bar stops taking tool presses after a width change
+(the 320px pass is layout-only; the ink is proved at 390), and a finger drag at 320 can be claimed as a pan, so
+`strokeCanvas` falls back to mouse events.
+
+**One product fix came out of it.** The canvas options menu was positioned `right-0 translate-x-full`, i.e.
+outside the workspace, so on a 390px phone `Add Mockup` landed at x = 383-499 and could not be tapped — the 3D
+mockup was unreachable on a phone. It now opens below the button on phones and to its right from `md` up
+(`right-1.5 top-9 md:left-full md:right-auto md:top-1/2`); measured at 390 (item 226-332 inside the viewport,
+topmost at its centre) and at 1440 (menu left 890 against a button right edge of 886, both items reachable).
+
+**`tests/pricing-management.test.cjs` "Table View sorts by MMK, USD and Updated At"** was failing on `main`
+before any branch work: the seed stamped its price rows with `Date.now()` (December 2026), which is newer than
+the test's frozen save clock of `2026-11-21T11:00:00Z`, so "last edit first" picked a seeded row. The test now
+seeds with `createAdminDemoData(Date.parse("2026-11-20T09:00:00.000Z"))` and the seed dates its price rows
+`now - 30 days`, so the row the test saves is the newest. File: 17/17.
+
+**Not done: the branch deletion.** This workspace has no write credential — `git push --dry-run origin HEAD:main`
+returns `403 denied to mhfashion`, and the second credential is rejected as an invalid token. Deleting the nine
+branches needs a fine-grained PAT with `Contents: Read and write` on `mhfashion/mhfashion`:
+
+```bash
+for b in admin-pricing-attributes-settlements editor-header-bar2-compact-dropdown \
+         editor-header-bar2-uniform-boxes-live-price editor-tool-options feat/guide-page \
+         feat/remove-editor-products-panel fix/text-write-downward-and-glyph-box \
+         manus/editor-mobile-parity-20261114 manus/editor-transferable-artwork-tier-20261114; do
+  curl -s -o /dev/null -w "%{http_code} $b\n" -X DELETE \
+    -H "Authorization: Bearer $PAT" \
+    "https://api.github.com/repos/mhfashion/mhfashion/git/refs/heads/$b"
+done
+```
+
+Each delete answers `204`; the nine SHAs above restore a branch with `POST /git/refs`
+(`{"ref":"refs/heads/<name>","sha":"<sha>"}`) if one is ever needed again.

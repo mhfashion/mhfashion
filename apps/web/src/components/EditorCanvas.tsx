@@ -3778,7 +3778,7 @@ export default function EditorCanvas({ product, cutting = null }: { product: Edi
                     aria-label="Mockup options"
                     data-editor-mockup-interactive="true"
                     onPointerDown={(event) => event.stopPropagation()}
-                    className="absolute right-0 top-1/2 z-40 mt-1 min-w-28 translate-x-full -translate-y-1/2 rounded border border-border bg-bg-surface p-0.5 shadow-lg"
+                    className="absolute right-1.5 top-9 z-40 min-w-28 rounded border border-border bg-bg-surface p-0.5 shadow-lg md:left-full md:right-auto md:top-1/2 md:ml-1 md:-translate-y-1/2"
                   >
                     {selectedMockupPlacementId && (
                       <button

@@ -256,7 +256,9 @@ test("the Table View filters combine availability, status, missing price and ran
 });
 
 test("the Table View sorts by MMK, USD and Updated At", () => {
-  const data = admin.createAdminDemoData(Date.now());
+  // A fixed seed clock, earlier than the save below: "last edit first" must mean the save, not a row
+  // the seed stamped with the current time.
+  const data = admin.createAdminDemoData(Date.parse("2026-11-20T09:00:00.000Z"));
   const row = variants.variantRows(data, tee(data)).find((entry) => entry.size === "XL");
   const saved = variants.saveVariantChanges(
     data, tee(data).id, [{ options: row.options, size: "XL", priceKs: 9_000, priceUsd: 2.5, expectedVersion: row.version }], "Owner", "2026-11-21T11:00:00.000Z",

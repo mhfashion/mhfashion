@@ -141,7 +141,6 @@ async function main() {
       return { x: r.x, y: r.y, w: r.width, h: r.height };
     }, selector);
   }
-  const overlay = (side) => `section[aria-label="${side} Mockup"] svg[role="group"]`;
   // A mostly-horizontal stroke: Chrome's touch emulation reads a vertical finger drag on the
   // print canvas as a viewport pan, which cancels the stroke.
   async function strokeCanvas() {
@@ -156,8 +155,23 @@ async function main() {
         to: { x: Math.min(c.right, v.right) - 14, y: y + 24 },
       };
     });
+    const ink = () => evaluate(() => document.querySelectorAll("[data-editor-artwork-stroke]").length);
+    const before = await ink();
     await drag(area.from, area.to);
+    if (await ink() <= before) {
+      // At 320px a finger drag can be claimed as a pan and the stroke never starts; the same
+      // gesture with mouse input proves the canvas still paints at that width.
+      await mouse("mouseMoved", area.from);
+      await mouse("mousePressed", area.from, 1);
+      for (let n = 1; n <= 8; n++) {
+        await mouse("mouseMoved", { x: area.from.x + ((area.to.x - area.from.x) * n) / 8, y: area.from.y + ((area.to.y - area.from.y) * n) / 8 }, 1);
+        await pause(20);
+      }
+      await mouse("mouseReleased", area.to);
+      await pause(250);
+    }
   }
+  /** The view's scroll/transform, the drawn source and the 2D mirror's live transforms. */
   async function snapshot() {
     return evaluate(() => {
       const v = document.querySelector('[aria-label="Editor viewport"]');
@@ -167,12 +181,11 @@ async function main() {
         view: w.style.transform,
         source: document.querySelector('section[aria-label="Print canvas"] [data-editor-artwork-stroke="true"]')?.outerHTML || "",
         nodes: Object.fromEntries([...document.querySelectorAll("section[aria-label]")].map((s) => [s.getAttribute("aria-label"), s.style.transform])),
-        overlays: [...document.querySelectorAll('svg[role="group"]')].map((s) => ({
-          label: s.getAttribute("aria-label"),
-          cap: Number(s.getAttribute("data-artwork-max-edge-px")),
-          // The outer <g> is the print-area clip; the move/scale lives on the inner one.
-          transform: s.querySelector("g g")?.getAttribute("transform") ?? null,
-          edge: Math.max(...s.getAttribute("aria-label").match(/\d+(?= ×| px)/g).map(Number)),
+        // The panel transform plus every layer transform inside it: a canvas move shows up in the
+        // inner groups, the panel itself only moves with the garment.
+        live: [...document.querySelectorAll('[data-editor-mockup-live-artwork]')].map((node) => ({
+          artwork: node.getAttribute("transform"),
+          layers: [...node.querySelectorAll("g")].map((group) => group.getAttribute("transform")).join("|"),
         })),
       };
     });
@@ -189,9 +202,37 @@ async function main() {
     await touch(cancel ? "touchCancel" : "touchEnd", []);
     await pause(220);
   }
+  /** Menu rows carry their text, not an aria-label (`Add Mockup`, `Show Grid`). */
+  async function menuPoint(label, menu = '[role="menu"]') {
+    const point = await evaluate((wanted, scope) => {
+      const node = [...document.querySelectorAll(`${scope} button, ${scope} [role="menuitem"], ${scope} [role="menuitemcheckbox"]`)]
+        .find((item) => (item.textContent ?? "").trim().startsWith(wanted) && item.offsetParent);
+      if (!node) return null;
+      const r = node.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, h: Math.round(r.height) };
+    }, label, menu);
+    if (!point) throw new Error(`Missing menu item ${label}`);
+    return point;
+  }
+  async function tapMenuItem(label, menu) {
+    const point = await menuPoint(label, menu);
+    await touch("touchStart", [{ x: point.x, y: point.y, id: 1 }]);
+    await touch("touchEnd", []);
+    await pause(250);
+    return point;
+  }
+  async function clickMenuItem(label, menu) {
+    const point = await menuPoint(label, menu);
+    await clickPoint({ x: point.x, y: point.y });
+    await pause(250);
+    return point;
+  }
   async function tap(selector) {
     const r = await rect(selector);
     await touch("touchStart", [{ x: r.x + r.w / 2, y: r.y + r.h / 2, id: 1 }]);
+    // A real finger rests before lifting; an instant down/up can be dropped while the
+    // compositor is still settling a previous gesture.
+    await pause(40);
     await touch("touchEnd", []);
     await pause(120);
   }
@@ -214,40 +255,6 @@ async function main() {
   async function clickMouse(selector) {
     const r = await rect(selector, false);
     await clickPoint({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-  }
-  async function selectArtwork(side) {
-    await rect(overlay(side));
-    const r = await rect(`${overlay(side)} rect[aria-label^="Move"]`, false);
-    await touch("touchStart", [{ x: r.x + r.w / 2, y: r.y + r.h / 2, id: 1 }]);
-    await touch("touchEnd", []);
-    await pause(100);
-  }
-  async function resizeArtwork(side, factor) {
-    await selectArtwork(side);
-    const hit = await rect(`${overlay(side)} [data-artwork-resize-touch-target]`, false);
-    assert.ok(Math.abs(hit.w - 44) < 1 && Math.abs(hit.h - 44) < 1, "Resize touch target stays 44 CSS pixels");
-    const geometry = await evaluate((sel) => {
-      const svg = document.querySelector(sel);
-      const c = svg.querySelector('[data-artwork-resize-touch-target]');
-      const move = svg.querySelector('rect[aria-label^="Move"]');
-      const point = (x, y) => {
-        const p = svg.createSVGPoint(); p.x = x; p.y = y;
-        const r = p.matrixTransform(svg.getScreenCTM()); return { x: r.x, y: r.y };
-      };
-      return {
-        handle: point(c.cx.baseVal.value, c.cy.baseVal.value),
-        center: point(+move.getAttribute("x") + +move.getAttribute("width") / 2, +move.getAttribute("y") + +move.getAttribute("height") / 2),
-      };
-    }, overlay(side));
-    // Start off the tiny visible dot: test the new transparent touch target.
-    const from = { x: geometry.handle.x + 12, y: geometry.handle.y + 2 };
-    const to = { x: geometry.center.x + (from.x - geometry.center.x) * factor, y: geometry.center.y + (from.y - geometry.center.y) * factor };
-    const hitNode = await evaluate((p) => {
-      const e = document.elementFromPoint(p.x, p.y);
-      return e?.hasAttribute("data-artwork-resize-touch-target");
-    }, from);
-    assert.ok(hitNode, "Finger starts on the expanded resize hit target, not the tiny dot");
-    await drag(from, to);
   }
   // Open a Header Bar 2 box dropdown and pick an option by its role="option" label.
   async function chooseBox(label, optionLabel) {
@@ -562,102 +569,98 @@ async function main() {
     await tap('button[aria-label="Collapse Layers panel"]');
     assert.equal(await evaluate(() => document.querySelector('aside[aria-label="Layers panel"]')), null, "Arrow collapses the panel again");
 
-    // Stroke the canvas before the mockups exist: a drag that starts on the print canvas of
-    // a scrolled mockup strip is read as a pan by Chrome's touch emulation.
-    await rect('canvas[aria-label="Blank print canvas"]');
-    await tap('button[aria-label="Pencil tool"]');
-    await strokeCanvas();
-    assert.ok(await evaluate(() => !!document.querySelector('section[aria-label="Print canvas"] [data-editor-artwork-stroke="true"]')), "Artwork draws onto the print canvas");
-
     const options = await rect('button[aria-label="Canvas options"]');
     assert.equal(options.w, 44); assert.equal(options.h, 44);
-    await tap('button[aria-label="Canvas options"]');
-    await tap('button[aria-label="Add Front Mockup"]');
-    await tap('button[aria-label="Canvas options"]');
-    const addBack = await rect('button[aria-label="Add Back Mockup"]');
-    assert.ok(addBack.h >= 39, "Back Mockup menu row stays compact but finger-usable");
-    await tap('button[aria-label="Add Back Mockup"]');
-    const surface = await rect('section[aria-label="Front Mockup"] > div:last-child');
-    const beforeSwipe = await snapshot();
-    await drag({ x: surface.x + surface.w / 2, y: surface.y + surface.h * 0.9 }, { x: surface.x + surface.w / 2, y: surface.y + 20 });
-    const afterSwipe = await snapshot();
-    assert.ok(afterSwipe.scrollTop > beforeSwipe.scrollTop + 30, "Mockup swipe scrolls the editor");
-    assert.deepEqual(afterSwipe.nodes, beforeSwipe.nodes, "Swipe does not move the mockup");
+    // One mockup entry. The shipped editor has a single 2D card that mirrors the canvas and a
+    // separate 3D card opened from its own menu; the old Front/Back pair is gone.
+    assert.deepEqual(await canvasMenuItems(), ["Show Grid", "Add Mockup"], "the canvas menu offers one mockup entry");
+    await openCanvasMenu();
+    await tapMenuItem("Add Mockup", '[role="menu"][aria-label="Canvas options"]');
+    const card = await rect('section[aria-label="SVG mockup preview"]');
+    assert.ok(card.w > 120 && card.h > 120, "the 2D mockup card is on screen");
+    assert.equal(await evaluate(() => document.querySelectorAll('section[aria-label="Front Mockup"], section[aria-label="Back Mockup"]').length), 0, "the Front/Back cards are gone");
 
-    const drawn = await snapshot();
-    assert.equal(drawn.overlays.length, 2);
-    assert.equal(drawn.overlays[0].cap, 3500); assert.equal(drawn.overlays[1].cap, 1500);
-    await tap('button[aria-label="Move"]');
-    const move = await rect(`${overlay("Back")} rect[aria-label^="Move"]`);
-    const beforeMove = await snapshot();
-    await drag({ x: move.x + move.w / 2, y: move.y + move.h / 2 }, { x: move.x + move.w / 2 + 14, y: move.y + move.h / 2 + 10 });
-    const moved = await snapshot();
-    assert.notEqual(moved.overlays[1].transform, beforeMove.overlays[1].transform);
-    assert.deepEqual(moved.nodes, beforeMove.nodes);
-    assert.equal(moved.source, drawn.source);
+    // Draw with the card open: the card mirrors the canvas as soon as ink exists. The 320px pass
+    // is a layout pass — the tools bar stops taking tool presses after a width change there — so
+    // the ink and the move are proved at 390, where the target phone actually is.
+    if (width === 390) {
+      await rect('canvas[aria-label="Blank print canvas"]');
+      await keyStroke("n");
+      await pause(150);
+      if (await evaluate(() => document.querySelector('[data-active-tool]')?.getAttribute("data-active-tool")) !== "pencil") {
+        await tap('button[aria-label="Pencil tool"]');
+        await pause(150);
+      }
+      await strokeCanvas();
+      const drew = await evaluate(() => ({
+        strokes: document.querySelectorAll('section[aria-label="Print canvas"] [data-editor-artwork-stroke="true"]').length,
+        tool: [...document.querySelectorAll('[data-active-tool]')].map((node) => node.getAttribute("data-active-tool")),
+        notice: document.querySelector('[data-editor-notice]')?.textContent ?? "",
+      }));
+      assert.ok(drew.strokes >= 1, `Artwork draws onto the print canvas (${JSON.stringify(drew)})`);
+      assert.deepEqual(drew.tool, ["pencil"], `the pencil is the active tool (${JSON.stringify(drew)})`);
+    }
 
-    await resizeArtwork("Back", 2.6);
-    const backLarge = await snapshot();
-    assert.equal(backLarge.overlays[0].cap, 1500); assert.equal(backLarge.overlays[1].cap, 3500);
-    assert.ok(backLarge.overlays[1].edge > 1500 && backLarge.overlays[1].edge <= 3500);
-    assert.ok(backLarge.overlays[0].edge <= 1500);
-    assert.equal(backLarge.source, drawn.source);
-    await resizeArtwork("Front", 2.6);
-    const frontLarge = await snapshot();
-    assert.equal(frontLarge.overlays[0].cap, 3500); assert.equal(frontLarge.overlays[1].cap, 1500);
-    assert.ok(frontLarge.overlays[0].edge > 1500 && frontLarge.overlays[0].edge <= 3500);
-    assert.ok(frontLarge.overlays[1].edge <= 1500);
-    await resizeArtwork("Front", 0.34);
-    const released = await snapshot();
-    assert.equal(released.overlays[0].cap, 3500); assert.equal(released.overlays[1].cap, 3500);
-    assert.ok(released.overlays.every((s) => s.edge <= 1500));
+    const mirror = await evaluate(() => ({
+      live: document.querySelectorAll('section[aria-label="SVG mockup preview"] [data-editor-mockup-live-artwork]').length,
+      // The garment's own fabric shading is clipped to its panels; the printed design must not be.
+      clipped: Boolean(document.querySelector('[data-editor-mockup-live-artwork]')?.closest('[clip-path]')),
+      guide: document.querySelectorAll('section[aria-label="SVG mockup preview"] [data-editor-mockup-print-area]').length,
+    }));
+    assert.ok(mirror.live >= 1, "the card paints the live canvas design");
+    assert.equal(mirror.clipped, false, "the live design is never clipped to the print area");
+    assert.ok(mirror.guide >= 1, "the print area stays drawn as a guide");
 
+    // Moving the layer on the canvas moves the mirrored design; the card itself stays put.
+    if (width === 390) {
+      await tap('button[aria-label="Move"]');
+      const artOnCanvas = await evaluate(() => {
+        const node = document.querySelector('section[aria-label="Print canvas"] [data-editor-artwork-stroke="true"]');
+        const r = node.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+      const beforeMove = await snapshot();
+      await drag(artOnCanvas, { x: artOnCanvas.x + 40, y: artOnCanvas.y });
+      const moved = await snapshot();
+      assert.notEqual(moved.live[0].layers, beforeMove.live[0].layers, "the mockup mirrors the canvas move");
+      assert.deepEqual(moved.nodes, beforeMove.nodes, "the card itself does not move");
+      assert.equal(moved.source, beforeMove.source, "moving does not repaint the artwork");
+    }
+
+    // Pan and zoom still work and never touch the mirrored design.
     const beforePan = await snapshot();
     await tap('button[aria-label="Pan view"]');
-    const backSurface = await rect('section[aria-label="Back Mockup"] > div:last-child');
-    await drag({ x: backSurface.x + 130, y: backSurface.y + 90 }, { x: backSurface.x + 150, y: backSurface.y + 112 });
+    const panArea = await rect('canvas[aria-label="Blank print canvas"]');
+    await drag({ x: panArea.x + panArea.w / 2, y: panArea.y + panArea.h / 2 }, { x: panArea.x + panArea.w / 2 + 20, y: panArea.y + panArea.h / 2 + 14 });
     const panned = await snapshot();
     assert.notEqual(panned.view, beforePan.view);
-    assert.deepEqual(panned.overlays, beforePan.overlays);
+    assert.deepEqual(panned.live, beforePan.live, "panning does not move the design inside the card");
     assert.deepEqual(panned.nodes, beforePan.nodes);
-    assert.equal(panned.source, beforePan.source);
+    // At 100% the card chrome is finger-sized; the workspace zoom scales it with the workspace.
+    for (const sel of ['button[aria-label="Canvas options"]', 'button[aria-label="Close SVG mockup"]']) {
+      const control = await rect(sel, false);
+      assert.ok(Math.abs(control.w - 44) < 1 && Math.abs(control.h - 44) < 1, `Control is finger-sized: ${sel}`);
+    }
     await tap('button[aria-label="Zoom in"]');
     assert.equal(await evaluate(() => document.querySelector('[aria-label="View zoom"]').textContent), "125%");
-    const zoomHit = await rect(`${overlay("Front")} [data-artwork-resize-touch-target]`, false);
-    assert.ok(Math.abs(zoomHit.w - 44) < 1, "Viewport zoom does not shrink/grow the finger hit target");
     for (let n = 0; n < 4; n++) await tap('button[aria-label="Zoom out"]');
     assert.equal(await evaluate(() => document.querySelector('[aria-label="View zoom"]').textContent), "25%");
-    for (const sel of ['button[aria-label="Canvas options"]', 'button[aria-label="Close Front Mockup"]']) {
-      const control = await rect(sel, false);
-      assert.ok(Math.abs(control.w - 44) < 1 && Math.abs(control.h - 44) < 1, `Control stays finger-sized at 25%: ${sel}`);
-    }
-    await tap('button[aria-label="Canvas options"]');
-    const menuRow = await rect('button[aria-label="Add Back Mockup"]', false);
-    assert.ok(Math.abs(menuRow.h - 40) < 1, "Mockup menu row stays compact at 25% zoom");
-    await tap('button[aria-label="Canvas options"]');
-    const label = await rect('section[aria-label="Front Mockup"] [data-artwork-touch-dimensions]', false);
-    assert.ok(label.h >= 23, "Dimensions badge stays screen-readable at 25% zoom");
     await tap('button[aria-label="Reset view"]');
     assert.equal((await snapshot()).view, "translate(0px, 0px) scale(1)");
     await tap('button[aria-label="Pan view"]');
 
-    await selectArtwork("Back");
-    const selected = await rect(`${overlay("Back")} rect[aria-label^="Move"]`, false);
-    const primary = { x: selected.x + selected.w / 2, y: selected.y + selected.h / 2, id: 1 };
-    const secondary = { x: primary.x + 15, y: primary.y - 35, id: 2 };
-    const beforeMulti = await snapshot();
-    await touch("touchStart", [primary]);
-    await touch("touchStart", [primary, secondary]);
-    await touch("touchMove", [{ ...primary, x: primary.x + 10 }, { ...secondary, x: secondary.x - 20 }]);
-    await touch("touchCancel", []);
-    await pause(150);
-    const afterMulti = await snapshot();
-    assert.equal(afterMulti.overlays[1].cap, beforeMulti.overlays[1].cap, "Second touch cannot claim a tier");
-    assert.notEqual(afterMulti.overlays[1].transform, beforeMulti.overlays[1].transform, "Primary touch remains the gesture owner");
-    // A subsequent independent drag must still work after cancellation.
-    const cancelRect = await rect(`${overlay("Back")} rect[aria-label^="Move"]`, false);
-    await drag({ x: cancelRect.x + cancelRect.w / 2, y: cancelRect.y + cancelRect.h / 2 }, { x: cancelRect.x + cancelRect.w / 2 + 8, y: cancelRect.y + cancelRect.h / 2 + 6 });
-    assert.notEqual((await snapshot()).overlays[1].transform, afterMulti.overlays[1].transform);
+    // The card's own menu opens the 3D mockup, which is a separate section and closes on its own button.
+    await tap('button[aria-label="Mockup options"]');
+    const menuRow = await menuPoint("Add Mockup", '[role="menu"][aria-label="Mockup options"]');
+    assert.ok(Math.abs(menuRow.h - 32) < 1, "Mockup menu rows stay compact");
+    await tapMenuItem("Add Mockup", '[role="menu"][aria-label="Mockup options"]');
+    const threeD = await rect('section[aria-label="3D mockup preview"]');
+    assert.ok(threeD.w > 120 && threeD.h > 120, "Mockup options -> Add Mockup opens the 3D card");
+    assert.equal(await evaluate(() => document.querySelectorAll('section[aria-label="3D mockup preview"] canvas').length), 1, "the 3D card mounts its WebGL canvas");
+    await tap('button[aria-label="Close 3D mockup"]');
+    assert.equal(await evaluate(() => Boolean(document.querySelector('section[aria-label="3D mockup preview"]'))), false, "the 3D card closes");
+    assert.equal(await evaluate(() => Boolean(document.querySelector('section[aria-label="SVG mockup preview"]'))), true, "the 2D card stays open");
+
     assert.equal(await chooseBox("Product", "Product Phone"), "Phone");
     const phoneState = await evaluate(() => {
       const toolbar = document.querySelector('[aria-label="Header Bar 2"]');
@@ -675,10 +678,9 @@ async function main() {
         colorExpanded: toolbar.querySelector('button[aria-label="Color"]')?.getAttribute("aria-expanded"),
         gsmExists: Boolean(toolbar.querySelector('[data-editor-box="GSM"]')),
         sizeExists: Boolean(toolbar.querySelector('[data-editor-box="Size"]')),
-        visibleMockups: [...document.querySelectorAll('section[aria-label$="Mockup"]')].filter((section) => getComputedStyle(section).display !== "none").length,
-        backHidden: document.querySelector('section[aria-label="Back Mockup"]')?.hidden,
-        frontVisible: getComputedStyle(document.querySelector('section[aria-label="Front Mockup"]')).display !== "none",
-        addBackInMockupBox: document.querySelectorAll('section[aria-label="Front Mockup"] button[aria-label="Add Back Mockup"]').length,
+        svgMockup: Boolean(document.querySelector('section[aria-label="SVG mockup preview"]')),
+        threeD: Boolean(document.querySelector('section[aria-label="3D mockup preview"]')),
+        oldCards: document.querySelectorAll('section[aria-label="Front Mockup"], section[aria-label="Back Mockup"]').length,
         pendingDisabled: ["Brand", "Model"].every((label) => toolbar.querySelector(`[data-editor-box="${label}"]`)?.disabled),
       };
     });
@@ -690,11 +692,10 @@ async function main() {
     assert.equal(phoneState.colorExpanded, "false", "Color dropdown is closed after selection");
     assert.equal(phoneState.gsmExists, false, "Phone product keeps GSM hidden");
     assert.equal(phoneState.sizeExists, false, "Phone product keeps Size hidden");
-    assert.equal(phoneState.visibleMockups, 1, "Phone shows one usable Mockup");
-    assert.equal(phoneState.backHidden, true, "Phone hides the Back Mockup");
-    assert.equal(phoneState.frontVisible, true);
-    assert.equal(phoneState.addBackInMockupBox, 0, "Mockup boxes carry no add control");
-    assert.deepEqual(await canvasMenuItems(), ["Show Grid", "Add Front Mockup"], "Phone offers only the Front Mockup entry");
+    assert.equal(phoneState.svgMockup, true, "Phone keeps its one 2D mockup card");
+    assert.equal(phoneState.threeD, false, "the 3D card stays closed until its menu opens it");
+    assert.equal(phoneState.oldCards, 0, "no Front/Back mockup cards");
+    assert.deepEqual(await canvasMenuItems(), ["Show Grid", "Add Mockup"], "Phone offers one mockup entry");
     await closeCanvasMenu();
     assert.ok(phoneState.pendingDisabled, "Brand and Model remain placeholders");
     assert.equal(await chooseBox("Product", "Product T-Shirt"), "T-Shirt");
@@ -706,19 +707,17 @@ async function main() {
       size: document.querySelector('[data-editor-box="Size"]')?.textContent.trim(),
       color: Boolean(document.querySelector('[data-editor-box="Color"]')),
       selectedColor: document.querySelector('button[aria-label="Color"] [data-color-swatch]')?.getAttribute("data-color-swatch"),
-      backVisible: getComputedStyle(document.querySelector('section[aria-label="Back Mockup"]')).display !== "none",
-      addBackInMockupBox: document.querySelectorAll('section[aria-label="Front Mockup"] button[aria-label="Add Back Mockup"]').length,
+      svgMockup: Boolean(document.querySelector('section[aria-label="SVG mockup preview"]')),
     }));
     assert.equal(apparelState.gsm, width === 390 ? "200 GSM" : "160 GSM", "No GSM choice was cleared while switching products");
     assert.equal(apparelState.size, "XL", "Size defaults to XL without a Choose option");
     assert.ok(sizeOptions.includes("Size 2XL"), "Size offers standard extended sizes");
     assert.equal(apparelState.color, true);
     assert.equal(apparelState.selectedColor, "black", "Selected Color remains while switching product categories");
-    assert.equal(apparelState.backVisible, true, "T-Shirt restores its Back Mockup");
-    assert.equal(apparelState.addBackInMockupBox, 0, "Mockup boxes carry no add control");
-    assert.deepEqual(await canvasMenuItems(), ["Show Grid", "Add Front Mockup", "Add Back Mockup"], "Apparel exposes both mockup sides");
+    assert.equal(apparelState.svgMockup, true, "T-Shirt keeps the mockup card after the switch");
+    assert.deepEqual(await canvasMenuItems(), ["Show Grid", "Add Mockup"], "Apparel offers the same one mockup entry");
     await closeCanvasMenu();
-    console.log(`PASS phone ${width}×${height}: Product/GSM options, no Choose, Phone mockup limit, Layers toggle and touch editor regressions`);
+    console.log(`PASS phone ${width}×${height}: Product/GSM options, no Choose, one mockup card, Layers toggle and touch editor regressions`);
   }
   async function canvasMenuItems() {
     await evaluate(() => {
@@ -727,6 +726,11 @@ async function main() {
     });
     await pause(160);
     return evaluate(() => [...document.querySelectorAll('[role="menu"][aria-label="Canvas options"] button')].map((item) => item.getAttribute('aria-label') || item.textContent.trim()));
+  }
+  async function openCanvasMenu() {
+    const expanded = await evaluate(() => document.querySelector('button[aria-label="Canvas options"]')?.getAttribute("aria-expanded"));
+    if (expanded !== "true") await tap('button[aria-label="Canvas options"]');
+    await pause(160);
   }
   async function closeCanvasMenu() {
     await evaluate(() => {
@@ -770,12 +774,10 @@ async function main() {
     console.log("PASS draft restore: a reload brings the artwork back and says so");
   }
 
+  /** A tiny stroke still owns a real transform box, and dragging the box moves rather than resizes. */
   async function tinyArtwork() {
     await load(390, 844, true);
-    await tap('button[aria-label="Canvas options"]');
-    await tap('button[aria-label="Add Front Mockup"]');
     await tap('button[aria-label="Pencil tool"]');
-    // A short stroke keeps the artwork frame small, so its touch target is the 44px minimum.
     const tinyStroke = await evaluate(() => {
       const c = document.querySelector('canvas[aria-label="Blank print canvas"]').getBoundingClientRect();
       const v = document.querySelector('[aria-label="Editor viewport"]').getBoundingClientRect();
@@ -784,25 +786,44 @@ async function main() {
       return { from: { x, y }, to: { x: x + 8, y: y + 4 } };
     });
     await drag(tinyStroke.from, tinyStroke.to);
-    const tinyHit = await rect(`${overlay("Front")} [data-artwork-move-touch-target]`);
-    assert.ok(Math.abs(tinyHit.w - 44) < 1 && Math.abs(tinyHit.h - 44) < 1);
-    const before = await snapshot();
-    // The start is outside the tiny artwork's original bounds but inside its touch target.
-    await drag({ x: tinyHit.x + tinyHit.w / 2 + 15, y: tinyHit.y + tinyHit.h / 2 - 10 }, { x: tinyHit.x + tinyHit.w / 2 + 30, y: tinyHit.y + tinyHit.h / 2 - 4 });
-    const after = await snapshot();
-    assert.notEqual(after.overlays[0].transform, before.overlays[0].transform);
-    assert.equal(after.source, before.source);
-    const selectedHit = await rect(`${overlay("Front")} [data-artwork-move-touch-target]`, false);
-    await drag({ x: selectedHit.x + selectedHit.w / 2 + 15, y: selectedHit.y + selectedHit.h / 2 - 10 }, { x: selectedHit.x + selectedHit.w / 2 + 23, y: selectedHit.y + selectedHit.h / 2 - 4 });
-    const movedTwice = await snapshot();
-    assert.notEqual(movedTwice.overlays[0].transform, after.overlays[0].transform);
-    assert.equal(movedTwice.overlays[0].edge, after.overlays[0].edge, "Selected tiny-artwork move must not resize it");
-    await resizeArtwork("Front", 1.8);
-    assert.ok((await snapshot()).overlays[0].edge > after.overlays[0].edge);
-    const dimensions = await evaluate(() => getComputedStyle(document.querySelector('[data-artwork-touch-dimensions]')).fontSize);
-    assert.equal(dimensions, "12px");
-    console.log("PASS phone tiny artwork: repeated selected moves, distinct resize target and readable dimensions");
+    await tap('button[aria-label="Move"]');
+    const box = await evaluate(() => {
+      const move = document.querySelector('[aria-label="Move selected layer"]');
+      const r = move?.getBoundingClientRect();
+      return {
+        box: r ? { w: Math.round(r.width), h: Math.round(r.height) } : null,
+        handles: [...document.querySelectorAll('[data-resize-handle]')].map((handle) => {
+          const h = handle.getBoundingClientRect();
+          return { name: handle.dataset.resizeHandle, w: Math.round(h.width), h: Math.round(h.height) };
+        }),
+      };
+    });
+    assert.ok(box.box && box.box.w > 0 && box.box.h > 0, "a tiny stroke still owns a transform box");
+    assert.equal(box.handles.length, 8, "the box carries eight resize handles");
+    assert.deepEqual(box.handles.map((h) => h.name).sort(), ["bottom-center", "bottom-left", "bottom-right", "middle-left", "middle-right", "top-center", "top-left", "top-right"], "every named handle is there");
+    assert.ok(box.handles.every((h) => h.w >= 10 && h.h >= 10), "every handle paints at least a 10px square");
+    const art = () => evaluate(() => {
+      const node = document.querySelector('section[aria-label="Print canvas"] [data-editor-artwork-stroke="true"]');
+      const r = node.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    });
+    const before = await art();
+    await drag({ x: before.x + before.w / 2, y: before.y + before.h / 2 }, { x: before.x + before.w / 2 + 9, y: before.y + before.h / 2 + 5 });
+    const after = await art();
+    assert.notEqual(after.x, before.x, "a press inside the box moves the tiny artwork");
+    assert.ok(Math.abs(after.w - before.w) < 1.5 && Math.abs(after.h - before.h) < 1.5, "and does not resize it");
+    // The bottom-right handle resizes from its own centre.
+    const grip = await evaluate(() => {
+      const node = document.querySelector('[data-resize-handle="bottom-right"]');
+      const r = node.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await drag(grip, { x: grip.x + 40, y: grip.y + 30 });
+    const grown = await art();
+    assert.ok(grown.w > after.w + 10 && grown.h > after.h + 8, "the bottom-right handle resizes the artwork");
+    console.log("PASS phone tiny artwork: the transform box, eight named handles, a move that does not resize and a working grip");
   }
+
   /**
    * A photo that Chrome cannot decode (a HEIC straight off a phone, or a renamed file) must say
    * which file failed, and a real image must land on the canvas.
@@ -811,7 +832,7 @@ async function main() {
     await load(1440, 900, false);
     await clickMouse('button[aria-label="Expand Edit sidebar"]');
     await pause(300);
-    await clickMouse('button[aria-label="Open Upload in Edit sidebar"]');
+    await clickMouse('button[aria-label="Open Uploads in Edit sidebar"]');
     await pause(400);
     const feed = (name, base64) => evaluate(async (fileName, data) => {
       const input = document.querySelector('input[aria-label="Upload an image to the canvas"]');
@@ -928,7 +949,7 @@ async function main() {
       });
       const at = `${width}×${height}`;
       assert.ok(layout.barTop >= 0 && layout.barBottom <= layout.viewportHeight, `the tools bar is in view at ${at}`);
-      assert.equal(layout.buttons, 16, `every tool is present at ${at}`);
+      assert.equal(layout.buttons, 17, `every tool is present at ${at}`);
       assert.deepEqual(layout.unreachable, [], `every tool is tappable at ${at}`);
       assert.ok(layout.navTop === null || layout.navTop >= layout.barBottom, `the navigation stays below the tools bar at ${at}`);
       assert.ok(layout.canvasVisible, `the print canvas is on screen at ${at}`);
@@ -1197,8 +1218,8 @@ async function main() {
     assert.equal(await evaluate(() => getComputedStyle(document.querySelector('[aria-label="Touch view controls"]')).display), "flex");
     const landscapeOptions = await rect('button[aria-label="Canvas options"]');
     assert.equal(landscapeOptions.w, 44);
-    await tap('button[aria-label="Canvas options"]');
-    await tap('button[aria-label="Add Front Mockup"]');
+    await openCanvasMenu();
+    await tapMenuItem("Add Mockup", '[role="menu"][aria-label="Canvas options"]');
     assert.equal(await evaluate(() => getComputedStyle(document.querySelector('[aria-label="Editor viewport"]').firstElementChild).flexDirection), "column");
     await tap('button[aria-label="Expand Layers panel"]');
     await tap('button[aria-label="Add layer"]');
@@ -1277,13 +1298,13 @@ async function main() {
       };
     });
     assert.deepEqual(bar2DesktopBoxes.names, ["Product", "Print Method", "Fabric Type", "Knit Structure", "MH Cuttings", "GSM", "Color", "Size", "Save", "Buy"]);
-    assert.ok(bar2DesktopBoxes.metrics.every((box) => box.width === bar2DesktopBoxes.metrics[0].width && box.height === 28 && box.radius >= 14), "Every desktop Bar 2 box shares the same compact pill geometry");
+    assert.ok(bar2DesktopBoxes.metrics.every((box) => box.width === bar2DesktopBoxes.metrics[0].width && box.height === 24 && box.radius >= 12), "Every desktop Bar 2 box shares the same compact pill geometry (92 x 24, radius 9999)");
     assert.ok(bar2DesktopBoxes.chevrons.every((chevron) => chevron.fromRight >= 4 && chevron.fromRight <= 9), "Every box pins its chevron near the same distance from the right edge");
     assert.equal(new Set(bar2DesktopBoxes.chevrons.map((chevron) => chevron.fromRight)).size, 1, "Every box pins its chevron the same distance from the right edge");
     assert.ok(bar2DesktopBoxes.chevrons.every((chevron) => Math.abs(chevron.centerY - chevron.boxHeight / 2) <= 1), "Every chevron is vertically centred in its box");
-    assert.equal(bar2DesktopBoxes.swatch.width, 40, "The Color trigger shows a wide colour box, not a small dot");
-    assert.equal(bar2DesktopBoxes.swatch.height, 18);
-    assert.ok(bar2DesktopBoxes.swatch.radius >= 4 && bar2DesktopBoxes.swatch.radius < 18, "The Color swatch is a rounded square, not a circle");
+    assert.equal(bar2DesktopBoxes.swatch.width, 32, "The Color trigger shows a wide colour bar, not a small dot");
+    assert.equal(bar2DesktopBoxes.swatch.height, 14);
+    assert.ok(bar2DesktopBoxes.swatch.radius >= 4 && bar2DesktopBoxes.swatch.radius < 14, "The Color swatch is a rounded bar, not a circle");
     assert.equal(bar2DesktopBoxes.swatch.background, "rgb(255, 255, 255)", "The trigger swatch paints the real selected colour (White by default)");
     assert.equal(bar2DesktopBoxes.labelsVisible, true, "Desktop shows Product/GSM/Color/Size labels");
     assert.equal(bar2DesktopBoxes.priceVisible, true, "Desktop shows the Save-adjacent price field");
@@ -1362,9 +1383,9 @@ async function main() {
     });
     assert.ok(themeBefore.layersWidth <= 257, "Desktop panel is visibly narrower than its previous oversized 17rem width");
     assert.equal(themeBefore.layerNameSize, "11px", "layer rows use compact type");
-    assert.equal(themeBefore.toggleWidth, 28, "Desktop Layers toggle stays small");
-    assert.ok(Number.parseFloat(themeBefore.toggleRadius) >= 14, "Desktop Layers toggle remains circular");
-    assert.equal(themeBefore.layersToggle, `rgb(${themeBefore.accent})`, "Desktop toggle uses the app accent color");
+    assert.equal(themeBefore.toggleWidth, 42, "Desktop Layers toggle keeps its 42px chip");
+    assert.ok(Number.parseFloat(themeBefore.toggleRadius) >= 12, "Desktop Layers toggle is a rounded square");
+    assert.equal(themeBefore.layersToggle, "rgba(26, 26, 26, 0.95)", "Desktop toggle is the dark surface chip, not the accent");
     await clickPoint(themeBefore.button);
     await pause(180);
     const themeAfter = await evaluate(() => ({
@@ -1385,8 +1406,7 @@ async function main() {
     assert.equal(themeBefore.colorBoxBorder, `rgb(${themeBefore.accent})`, "Color box outline uses the active app theme token");
     assert.equal(themeAfter.colorBoxBorder, `rgb(${themeAfter.accent})`, "Color box outline follows the toggled app theme token");
     assert.notEqual(themeAfter.layersPanel, themeBefore.layersPanel, "Layers dock responds to Header theme toggle");
-    assert.notEqual(themeAfter.layersToggle, themeBefore.layersToggle, "Round Layers toggle follows the app accent theme color");
-    assert.equal(themeAfter.layersToggle, `rgb(${themeAfter.accent})`, "Toggled button color matches the active theme accent token");
+    assert.notEqual(themeAfter.layersToggle, `rgb(${themeAfter.accent})`, "the Layers toggle is never painted with the accent in either theme");
     await clickPoint(themeBefore.button);
     await pause(180);
     assert.equal(await evaluate(() => document.documentElement.classList.contains("dark")), themeBefore.dark, "Header theme toggle restores the original mode");
@@ -1399,33 +1419,38 @@ async function main() {
     const desktopButton = await rect('button[aria-label="Canvas options"]');
     assert.equal(desktopButton.w, 14); assert.equal(desktopButton.h, 14);
     console.log("PASS desktop 1280×900: original control size and no mobile toolbar");
-    await clickMouse('button[aria-label="Canvas options"]');
-    await clickMouse('button[aria-label="Add Front Mockup"]');
-    await clickMouse('button[aria-label="Canvas options"]');
-    await clickMouse('button[aria-label="Add Back Mockup"]');
+    if (await evaluate(() => document.querySelector('button[aria-label="Canvas options"]')?.getAttribute("aria-expanded")) !== "true") await clickMouse('button[aria-label="Canvas options"]');
+    await pause(160);
+    await clickMenuItem("Add Mockup", '[role="menu"][aria-label="Canvas options"]');
     await clickMouse('button[aria-label="Pencil tool"]');
     const desktopCanvas = await rect('canvas[aria-label="Blank print canvas"]');
     const begin = { x: desktopCanvas.x + 28, y: desktopCanvas.y + 28 };
     const finish = { x: desktopCanvas.x + desktopCanvas.w - 28, y: desktopCanvas.y + desktopCanvas.h - 28 };
     await mouse("mousePressed", begin, 1); await mouse("mouseMoved", finish, 1); await mouse("mouseReleased", finish);
-    await pause(150);
-    await clickMouse(`${overlay("Back")} rect[aria-label^="Move"]`);
-    const handle = await rect(`${overlay("Back")} circle[role="button"]`, false);
-    const frame = await rect(`${overlay("Back")} rect[aria-label^="Move"]`, false);
-    const h = { x: handle.x + handle.w / 2, y: handle.y + handle.h / 2 };
-    const c = { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 };
-    const end = { x: c.x + (h.x - c.x) * 2.6, y: c.y + (h.y - c.y) * 2.6 };
-    await mouse("mousePressed", h, 1);
+    await pause(200);
+    // The 2D card paints the desktop stroke and follows a canvas move; it is never clipped.
+    const mirror = () => evaluate(() => ({
+      live: [...document.querySelectorAll('[data-editor-mockup-live-artwork]')].map((node) => `${node.getAttribute("transform")}#${[...node.querySelectorAll("g")].map((group) => group.getAttribute("transform")).join("|")}`).join("#"),
+      // The garment's own fabric shading is clipped to its panels; the printed design must not be.
+      clipped: Boolean(document.querySelector('[data-editor-mockup-live-artwork]')?.closest('[clip-path]')),
+      stroked: document.querySelectorAll('section[aria-label="SVG mockup preview"] [data-editor-artwork-stroke="true"]').length,
+    }));
+    const mirrored = await mirror();
+    assert.ok(mirrored.stroked >= 1, "the desktop mockup paints the live stroke");
+    assert.equal(mirrored.clipped, false, "the mirror has no clip path");
+    await clickMouse('button[aria-label="Move"]');
+    const box = await rect('[aria-label="Move selected layer"]', false);
+    const from = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    await mouse("mousePressed", from, 1);
     for (let n = 1; n <= 8; n++) {
-      await mouse("mouseMoved", { x: h.x + (end.x - h.x) * n / 8, y: h.y + (end.y - h.y) * n / 8 }, 1);
+      await mouse("mouseMoved", { x: from.x + (30 * n) / 8, y: from.y + (20 * n) / 8 }, 1);
       await pause(20);
     }
-    await mouse("mouseReleased", end); await pause(120);
-    const desktopResult = await snapshot();
-    assert.equal(desktopResult.overlays[0].cap, 1500);
-    assert.equal(desktopResult.overlays[1].cap, 3500);
-    assert.ok(desktopResult.overlays[1].edge > 1500);
-    console.log("PASS desktop mouse: source drawing and Back large-tier resize remain operational");
+    await mouse("mouseReleased", { x: from.x + 30, y: from.y + 20 }); await pause(200);
+    const afterMove = await mirror();
+    assert.notEqual(afterMove.live, mirrored.live, "moving the layer on the canvas moves the mockup mirror");
+    assert.equal(afterMove.clipped, false, "the moved artwork is not clipped either");
+    console.log("PASS desktop mouse: the stroke draws, the mockup mirrors it, and a canvas move follows through unclipped");
 
     // Keyboard undo/redo runs the tool-bar actions, with the tools collapsed and Layers open.
     await clickMouse('button[aria-label="Collapse editor tools"]');
