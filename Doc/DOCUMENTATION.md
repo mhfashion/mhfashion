@@ -4185,20 +4185,9 @@ the test's frozen save clock of `2026-11-21T11:00:00Z`, so "last edit first" pic
 seeds with `createAdminDemoData(Date.parse("2026-11-20T09:00:00.000Z"))` and the seed dates its price rows
 `now - 30 days`, so the row the test saves is the newest. File: 17/17.
 
-**Not done: the branch deletion.** This workspace has no write credential — `git push --dry-run origin HEAD:main`
-returns `403 denied to mhfashion`, and the second credential is rejected as an invalid token. Deleting the nine
-branches needs a fine-grained PAT with `Contents: Read and write` on `mhfashion/mhfashion`:
-
-```bash
-for b in admin-pricing-attributes-settlements editor-header-bar2-compact-dropdown \
-         editor-header-bar2-uniform-boxes-live-price editor-tool-options feat/guide-page \
-         feat/remove-editor-products-panel fix/text-write-downward-and-glyph-box \
-         manus/editor-mobile-parity-20261114 manus/editor-transferable-artwork-tier-20261114; do
-  curl -s -o /dev/null -w "%{http_code} $b\n" -X DELETE \
-    -H "Authorization: Bearer $PAT" \
-    "https://api.github.com/repos/mhfashion/mhfashion/git/refs/heads/$b"
-done
-```
-
-Each delete answers `204`; the nine SHAs above restore a branch with `POST /git/refs`
-(`{"ref":"refs/heads/<name>","sha":"<sha>"}`) if one is ever needed again.
+**The deletion ran.** The owner supplied a fine-grained PAT with `Contents: Read and write` (the ambient token
+stays read-only: `POST /git/refs` answers `403 Resource not accessible by integration`). `7eccbd7` was pushed to
+`main` with the token inline, and the nine refs were deleted through
+`DELETE /repos/mhfashion/mhfashion/git/refs/heads/<branch>` — nine `204`s. `GET /branches` now lists **one**
+branch, `main`. A deleted ref is restorable from its recorded tip:
+`POST /git/refs` with `{"ref":"refs/heads/<name>","sha":"<sha>"}` and one of the nine SHAs above.
