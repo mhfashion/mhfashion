@@ -6327,3 +6327,10 @@ stretched, on the 2D card and on the 3D card alike. When they disagree the shop 
    `designs/Phones/`). Until then that pack is marked **provisional: borrowed print area** in the check.
 2. Give each phone model's real print size (mm) so the real-size check can fail instead of only report.
 3. Optional: set a CORS rule on the bucket. It would remove the need for the two proxy routes; it is not required.
+
+
+### 2026-12-29 — Versioned R2 mockup bundle and manifest contract
+
+The live `mh-fashion-assets` bucket was checked before implementation. It has the public managed domain enabled and the legacy `mockups/t shirt patten.svg`, catalogue JSON files, and photo/pattern prefixes. The new canonical T-shirt bundle is defined under `mockups/tshirt/oversized/v1/`: `2d/pattern.svg`, `3d/garment.glb`, and `manifest.json`, with `catalog/mockups.json` as the discoverable index. The manifest carries the SVG viewBox, four panel IDs (`front-body`, `back-body`, `left-sleeve`, `right-sleeve`), print-area flags, and GLB region names so later GLB additions do not require hard-coded editor URL changes.
+
+The editor and R2 asset-pack resolver now prefer the versioned bundle and retain the local authored GLB fallback. The legacy SVG key is retained for compatibility. R2 CORS is configured for production and local development reads. The authored repository GLB is a valid glTF 2 binary under 5 MB. The binary GLB copy still requires a follow-up R2 write through an authorized binary-capable upload path; the R2 text manifest/catalog and SVG contract are prepared without replacing the legacy asset.

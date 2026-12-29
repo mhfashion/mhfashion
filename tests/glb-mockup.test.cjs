@@ -19,7 +19,7 @@ test("the T-shirt GLB fallback is a valid under-5 MB glTF binary", () => {
 });
 
 test("the live mockup keeps the R2 model URL and local fallback", () => {
-  assert.match(component, /models\/t-shirt\.glb/);
+  assert.match(component, /mockups\/tshirt\/oversized\/v1\/3d\/garment\.glb/);
   assert.match(component, /glbModelPath\("mh-fashion\/t-shirt\/crew-neck"\)/, "the fallback comes from the GLB shelf");
   assert.match(component, /GLTFLoader/);
 });
@@ -29,7 +29,7 @@ test("the supplied SVG remains the four-panel source of truth", () => {
     assert.match(svg, new RegExp(`id=["']${id}["']`));
     assert.match(component, new RegExp(id));
   }
-  assert.match(component, /mockups\/t%20shirt%20patten\.svg/);
+  assert.match(component, /mockups\/tshirt\/oversized\/v1\/2d\/pattern\.svg/);
   assert.match(component, /editor\/mockups\/2d\/tshirtpatten\.svg/);
 });
 

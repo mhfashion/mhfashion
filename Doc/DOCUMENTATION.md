@@ -4191,3 +4191,12 @@ stays read-only: `POST /git/refs` answers `403 Resource not accessible by integr
 `DELETE /repos/mhfashion/mhfashion/git/refs/heads/<branch>` — nine `204`s. `GET /branches` now lists **one**
 branch, `main`. A deleted ref is restorable from its recorded tip:
 `POST /git/refs` with `{"ref":"refs/heads/<name>","sha":"<sha>"}` and one of the nine SHAs above.
+
+
+## 2026-12-29 — Versioned R2 GLB mockup bundle preparation
+
+Inspected the live `mh-fashion-assets` R2 bucket before changing the repository. The bucket has the managed public domain enabled, the legacy T-shirt SVG, photo and pattern catalogue objects, but no remote `models/t-shirt.glb`, no mockup manifest, and no mockup catalogue. The repository's authored `apps/web/public/glb/mh-fashion/t-shirt/crew-neck/model.glb` was validated as glTF 2 (`glTF` magic, matching declared length, 3.2 MB, under the 5 MB limit).
+
+The T-shirt resolver and editor constants now prefer the versioned bundle contract: `mockups/tshirt/oversized/v1/2d/pattern.svg`, `mockups/tshirt/oversized/v1/3d/garment.glb`, and `mockups/tshirt/oversized/v1/manifest.json`, while preserving local fallback and the legacy SVG key. `catalog/mockups.json` and the four-panel manifest contract were written to R2, and R2 CORS was configured for production and local development GET/HEAD reads. The source-controlled sample SVG remains available at `apps/web/public/editor/mockups/2d/tshirt-pattern-sample.svg`.
+
+Limitation: Cloudflare's R2 object API can write text through the connected session, but the sandbox's temporary file/CDN URLs are not readable by the Cloudflare execution runtime, so the 3.2 MB binary GLB copy was not silently replaced with a placeholder. The local authored GLB remains the verified runtime fallback until an authorized binary-capable R2 upload path is available. Tests were updated to require the canonical remote path and retain the valid local GLB contract.

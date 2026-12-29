@@ -55,9 +55,9 @@ export type MockupLiveArtwork = {
   selection: { x: number; y: number; width: number; height: number } | null;
 };
 
-export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/t%20shirt%20patten.svg";
+export const EDITOR_TSHIRT_MOCKUP_SVG_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/tshirt/oversized/v1/2d/pattern.svg";
 export const EDITOR_TSHIRT_MOCKUP_SVG_FALLBACK = "/editor/mockups/2d/tshirtpatten.svg";
-export const EDITOR_TSHIRT_MODEL_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/models/t-shirt.glb";
+export const EDITOR_TSHIRT_MODEL_URL = "https://pub-0ad8fb6584684739bddd9da2801df422.r2.dev/mockups/tshirt/oversized/v1/3d/garment.glb";
 export const EDITOR_TSHIRT_MODEL_FALLBACK = glbModelPath("mh-fashion/t-shirt/crew-neck");
 
 const SOURCE_PANEL_IDS = ["front-body", "back-body", "left-sleeve", "right-sleeve"] as const;

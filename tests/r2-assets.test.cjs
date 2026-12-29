@@ -30,16 +30,15 @@ test("a pack resolves to the GLB, mockup and design the owner uploaded", () => {
   assert.equal(urls.designSvgUrl, `${BASE}/designs/Phones/iphone-6%20Design%201.svg`);
 });
 
-test("the phone is dressed from its pack, the T-shirt keeps its shipped files", () => {
+test("the phone is dressed from its pack, and the T-shirt resolves its versioned 2D/3D bundle", () => {
   assert.equal(r2.r2AssetPackFor("Phone").model, "iphone17promax");
   const phone = r2.r2AssetsFor("Phone", null);
   assert.match(phone.modelUrl, /\/GLB\/Phones\/iphones\/iphone17promax\/iphone-17-pro-max\.glb$/);
   // The 2D drawing is still the iphone-6 one until its own print-area SVG is uploaded.
   assert.match(phone.mockupSvgUrl, /\/mockups\/Phones\/iphones\/iphone6\/iphone-6\.svg$/);
   const tee = r2.r2AssetsFor("T-Shirt", null);
-  assert.match(tee.mockupUrl ?? tee.mockupSvgUrl, /mockups\/t%20shirt%20patten\.svg$/);
-  // `models/t-shirt.glb` is a 404 in the bucket, so the shipped shelf copy is the model.
-  assert.equal(tee.modelUrl, "/glb/mh-fashion/t-shirt/crew-neck/model.glb");
+  assert.match(tee.mockupUrl ?? tee.mockupSvgUrl, /mockups\/tshirt\/oversized\/v1\/2d\/pattern\.svg$/);
+  assert.equal(tee.modelUrl, `${BASE}/mockups/tshirt/oversized/v1/3d/garment.glb`);
 });
 
 test("an unknown product resolves to no pack, and a variant picks its own when one exists", () => {

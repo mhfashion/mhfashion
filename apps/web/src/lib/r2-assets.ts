@@ -90,8 +90,8 @@ export function r2PackUrls(pack: R2AssetPack, base: string = R2_ASSET_BASE): R2A
 }
 
 /**
- * The packs the shop has uploaded. The phone sample is the first structured one; the T-shirt keeps
- * the two files already in the bucket until its folder layout is uploaded, so nothing moves today.
+ * The packs the shop has uploaded. Every completed pack points at a versioned 2D/3D bundle so a
+ * future cutting can be added without changing an older product's URLs.
  */
 export const R2_ASSET_PACKS: R2AssetPack[] = [
   {
@@ -110,14 +110,13 @@ export const R2_ASSET_PACKS: R2AssetPack[] = [
   },
   {
     product: "T-Shirt",
-    family: "T-Shirts",
-    series: "tees",
-    model: "tshirt",
+    variant: "oversized-crew-neck",
+    family: "tshirt",
+    series: "oversized",
+    model: "v1",
     file: "t-shirt",
-    mockupUrl: `${R2_ASSET_BASE}/mockups/t%20shirt%20patten.svg`,
-    // `models/t-shirt.glb` answers 404 in the bucket (checked 2026-12-20), so the primary model is the
-    // copy the site ships (`public/glb/...`). Point this back at the bucket once that file is uploaded.
-    modelUrl: "/glb/mh-fashion/t-shirt/crew-neck/model.glb",
+    mockupUrl: `${R2_ASSET_BASE}/mockups/tshirt/oversized/v1/2d/pattern.svg`,
+    modelUrl: `${R2_ASSET_BASE}/mockups/tshirt/oversized/v1/3d/garment.glb`,
   },
 ];
 
