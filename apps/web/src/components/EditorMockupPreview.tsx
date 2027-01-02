@@ -1648,9 +1648,19 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
   };
   const [zoom, setZoom] = useState(1);
   const [modelFailed, setModelFailed] = useState(false);
+  const [bagDecalPanel, setBagDecalPanel] = useState<"front-body" | "back-body">("front-body");
+  const [bagDecalX, setBagDecalX] = useState(0);
+  const [bagDecalY, setBagDecalY] = useState(0);
+  const [bagDecalScale, setBagDecalScale] = useState(1);
+  const [bagDecalRotation, setBagDecalRotation] = useState(0);
   const rotationDragRef = useRef<RotationDrag | null>(null);
   const handleModelError = useCallback(() => setModelFailed(true), []);
   const sizeScale = PRODUCT_SIZE_SCALE[(garmentSize ?? "").toUpperCase()] ?? 1;
+
+  useEffect(() => {
+    if (product !== "Bag") return;
+    setBagDecalPanel(printPanel === "back-body" ? "back-body" : "front-body");
+  }, [product, printPanel]);
 
   function startRotationDrag(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !event.isPrimary) return;
@@ -1676,11 +1686,11 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
     ...(artworkSvg ? [{
       id: "product-design-front",
       layerId: "product-design-front",
-      panel: printPanel,
-      offsetX: 0,
-      offsetY: 0,
-      scale: { x: 1, y: 1 },
-      rotation: 0,
+      panel: product === "Bag" ? bagDecalPanel : printPanel,
+      offsetX: product === "Bag" ? bagDecalX : 0,
+      offsetY: product === "Bag" ? bagDecalY : 0,
+      scale: { x: product === "Bag" ? bagDecalScale : 1, y: product === "Bag" ? bagDecalScale : 1 },
+      rotation: product === "Bag" ? bagDecalRotation : 0,
       bounds: { x: 0, y: 0, width: 1000, height: 1200 },
       artworkSvg,
     }] : []),
@@ -1695,7 +1705,7 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
       bounds: { x: 0, y: 0, width: 1000, height: 1200 },
       artworkSvg: backArtworkSvg,
     }] : []),
-  ], [artworkSvg, backArtworkSvg, printPanel]);
+  ], [artworkSvg, backArtworkSvg, bagDecalPanel, bagDecalRotation, bagDecalScale, bagDecalX, bagDecalY, printPanel, product]);
   if (modelFailed) return <div data-product-3d-fallback className="flex h-full items-center justify-center text-[10px] text-text-muted">3D mockup unavailable</div>;
   return (
     <div
@@ -1719,6 +1729,38 @@ export function Product3DMockup({ product = "T-Shirt", variant = null, garmentCo
             <span>+</span>
             <input aria-label="Product 3D mockup zoom" type="range" min={1} max={1.8} step={0.05} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="w-14 accent-emerald-500" />
           </label>
+        </div>
+      ) : null}
+      {product === "Bag" && artworkSvg ? (
+        <div data-bag-decal-controls="true" className="absolute inset-x-3 top-3 z-10 grid gap-2 rounded-xl bg-white/90 p-3 text-[10px] text-text-secondary shadow-md backdrop-blur">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-text-primary">Bag artwork</span>
+            <select aria-label="Bag artwork surface" value={bagDecalPanel} onChange={(event) => setBagDecalPanel(event.target.value as "front-body" | "back-body")} className="rounded-md border border-border/70 bg-white px-1.5 py-1 text-[10px] text-text-primary">
+              <option value="front-body">Front</option>
+              <option value="back-body">Back</option>
+            </select>
+          </div>
+          <label className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2">
+            <span>X offset</span>
+            <input aria-label="Bag artwork X offset" type="range" min={-0.45} max={0.45} step={0.01} value={bagDecalX} onChange={(event) => setBagDecalX(Number(event.target.value))} className="accent-emerald-500" />
+            <output className="text-right tabular-nums">{bagDecalX.toFixed(2)}</output>
+          </label>
+          <label className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2">
+            <span>Y offset</span>
+            <input aria-label="Bag artwork Y offset" type="range" min={-0.45} max={0.45} step={0.01} value={bagDecalY} onChange={(event) => setBagDecalY(Number(event.target.value))} className="accent-emerald-500" />
+            <output className="text-right tabular-nums">{bagDecalY.toFixed(2)}</output>
+          </label>
+          <label className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2">
+            <span>Scale</span>
+            <input aria-label="Bag artwork scale" type="range" min={0.25} max={2} step={0.01} value={bagDecalScale} onChange={(event) => setBagDecalScale(Number(event.target.value))} className="accent-emerald-500" />
+            <output className="text-right tabular-nums">{bagDecalScale.toFixed(2)}</output>
+          </label>
+          <label className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2">
+            <span>Angle</span>
+            <input aria-label="Bag artwork rotation" type="range" min={-180} max={180} step={1} value={bagDecalRotation} onChange={(event) => setBagDecalRotation(Number(event.target.value))} className="accent-emerald-500" />
+            <output className="text-right tabular-nums">{Math.round(bagDecalRotation)}°</output>
+          </label>
+          <button type="button" onClick={() => { setBagDecalX(0); setBagDecalY(0); setBagDecalScale(1); setBagDecalRotation(0); }} className="justify-self-end rounded-md border border-border/70 px-2 py-1 text-[10px] text-text-primary hover:bg-surface-muted">Reset</button>
         </div>
       ) : null}
       {showRotationControl ? (
