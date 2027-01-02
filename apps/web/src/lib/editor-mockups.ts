@@ -146,6 +146,31 @@ export const PHONE_MOCKUP: EditorMockupDefinition = {
   fitMargin: 0.95,
 };
 
+const BAG_FRONT_PATH = "M280 720 Q280 620 380 620 H1220 Q1320 620 1320 720 V2820 Q1320 2920 1220 2920 H380 Q280 2920 280 2820 Z";
+const BAG_BACK_PATH = "M1680 720 Q1680 620 1780 620 H2620 Q2720 620 2720 720 V2820 Q2720 2920 2620 2920 H1780 Q1680 2920 1680 2820 Z";
+const BAG_FRONT_BOUNDS = { x: 280, y: 620, width: 1040, height: 2300 } as const;
+const BAG_BACK_BOUNDS = { x: 1680, y: 620, width: 1040, height: 2300 } as const;
+const BAG_FRONT_ARTWORK = { x: 420, y: 1050, scaleX: 0.76, scaleY: 0.9833333333 } as const;
+const BAG_BACK_ARTWORK = { x: 1820, y: 1050, scaleX: 0.76, scaleY: 0.9833333333 } as const;
+
+export const BAG_MOCKUP: EditorMockupDefinition = {
+  product: "Bag",
+  label: "Tote bag SVG mockup",
+  svgUrl: "/editor/mockups/2d/tote-bag.svg",
+  svgFallback: "/editor/mockups/2d/tote-bag.svg",
+  panels: {
+    "front-body": { path: BAG_FRONT_PATH, artwork: BAG_FRONT_ARTWORK, bounds: BAG_FRONT_BOUNDS },
+    "back-body": { path: BAG_BACK_PATH, artwork: BAG_BACK_ARTWORK, bounds: BAG_BACK_BOUNDS },
+  },
+  viewBox: { x: 0, y: 0, width: 3000, height: 3500 },
+  printAreas: [
+    printAreaFromArtwork("front", BAG_FRONT_ARTWORK, "print-area-front"),
+    printAreaFromArtwork("back", BAG_BACK_ARTWORK, "print-area-back"),
+  ],
+  modelColor: "#eadfbd",
+  fitMargin: 1.1,
+};
+
 /**
  * The panel the canvas mirrors: the printed front when the mockup has one, else the surface the
  * file declares (a phone case's back).

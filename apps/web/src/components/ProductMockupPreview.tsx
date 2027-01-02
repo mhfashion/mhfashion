@@ -168,11 +168,12 @@ export default function ProductMockupPreview({
   // shows the case instead of "Product image unavailable".
   const editorProduct = editorProductForProduct(productType, name);
   // The resolver, not the pack list: a phone whose model is only on the shipped shelf still gets 3D.
-  const hasPhoneModel = editorProduct === "Phone" && Boolean(resolveAssetPack({ product: "Phone", variant: selection.variant }).glb.url);
+  const has3DModel = (editorProduct === "Phone" || editorProduct === "Bag")
+    && Boolean(resolveAssetPack({ product: editorProduct, variant: selection.variant }).glb.url);
   const { theme } = useTheme();
   // The 3D canvas paints its own backdrop, so it has to be told which theme the page is in.
   const stageBackdrop = theme === "dark" ? "#1a1a1a" : "#f7f8fa";
-  const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space") || hasPhoneModel;
+  const useProduct3DMockup = isTshirtProductType(productType) || (!productType?.trim() && normalizedSlug === "lost-in-space") || has3DModel;
   const garmentColor = editorProduct === "Phone" ? undefined : PRODUCT_GARMENT_COLORS[color ?? ""] ?? "#ed1e24";
   // The 3D garment is the default view; picking a colour photo shows that close-up, and the rotate
   // button brings the garment back. A look with no photo keeps the 3D view, and a T-shirt asks the

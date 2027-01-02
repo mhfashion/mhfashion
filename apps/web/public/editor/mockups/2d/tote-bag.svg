@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3000 3500" data-product="tote-bag" data-unit="mm">
+  <g id="mockup-body" fill="#eadfbd" stroke="#a9966b" stroke-width="18">
+    <path id="front-body" d="M280 720 Q280 620 380 620 H1220 Q1320 620 1320 720 V2820 Q1320 2920 1220 2920 H380 Q280 2920 280 2820 Z"/>
+    <path id="back-body" d="M1680 720 Q1680 620 1780 620 H2620 Q2720 620 2720 720 V2820 Q2720 2920 2620 2920 H1780 Q1680 2920 1680 2820 Z"/>
+    <path d="M500 650 C500 240 1100 240 1100 650" fill="none"/>
+    <path d="M1900 650 C1900 240 2500 240 2500 650" fill="none"/>
+  </g>
+  <g id="print-area" fill="none" stroke="#6f654f" stroke-width="10" stroke-dasharray="28 22">
+    <rect id="print-area-front" x="420" y="1050" width="760" height="1180"/>
+    <rect id="print-area-back" x="1820" y="1050" width="760" height="1180"/>
+  </g>
+  <g id="guides" fill="none" stroke="#8f835f" stroke-width="8" opacity=".7">
+    <rect id="guide-outline" x="280" y="620" width="1040" height="2300"/>
+    <rect id="guide-safe-area" x="420" y="1050" width="760" height="1180"/>
+  </g>
+</svg>

@@ -22,6 +22,7 @@ export type R2Listing = { glb: R2ListingFile[]; mockups: R2ListingFile[]; design
 
 const FAMILY_PRODUCTS: { pattern: RegExp; product: EditorProduct }[] = [
   { pattern: /phone|iphone|case/i, product: "Phone" },
+  { pattern: /bag|tote/i, product: "Bag" },
   { pattern: /shirt|tee|jersey|hoodie|polo/i, product: "T-Shirt" },
 ];
 
@@ -84,6 +85,7 @@ export function packsFromListing(listing: R2Listing | null): PackListingResult {
       series,
       model,
       file: fileStem,
+      ...(product === "Bag" && !mockup ? { mockupUrl: "/editor/mockups/2d/tote-bag.svg" } : {}),
       ...(mockupParts ? { mockupModel: mockupParts[3], mockupFile: stem(mockupParts[4]) } : {}),
       ...(design ? { design: stem(segments(design.key)[2]) } : {}),
       ...(borrowed

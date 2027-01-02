@@ -109,6 +109,16 @@ export const R2_ASSET_PACKS: R2AssetPack[] = [
     design: "iphone-6 Design 1",
   },
   {
+    product: "Bag",
+    variant: "tote-bag",
+    family: "Bags",
+    series: "totes",
+    model: "tote-bag",
+    file: "tote-bag",
+    mockupUrl: "/editor/mockups/2d/tote-bag.svg",
+    modelUrl: `${R2_ASSET_BASE}/GLB/Bags/tote-bag.glb`,
+  },
+  {
     product: "T-Shirt",
     variant: "oversized-crew-neck",
     family: "tshirt",

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerE
 import type { DesignMockupPlacement } from "@/lib/design-draft";
 import { mockupPlacementFrame, mockupPlacementOuterTransform } from "@/lib/mockup-transform";
 import type { EditorProduct } from "@/lib/editor-product";
-import { PHONE_MOCKUP, liveMockupPanel, mockupPrintAreaFor, printAreaFromArtwork, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId, type MockupPanelTransform } from "@/lib/editor-mockups";
+import { BAG_MOCKUP, PHONE_MOCKUP, liveMockupPanel, mockupPrintAreaFor, printAreaFromArtwork, svgPanelModelPlacement, type EditorMockupDefinition, type EditorMockupPanel, type MockupPanelId, type MockupPanelTransform } from "@/lib/editor-mockups";
 import type { SvgMockupPrintArea } from "@/lib/svg-mockup";
 import { useEditorMockupConfig } from "@/lib/use-editor-mockup";
 import { resolveAssetPack } from "@/lib/asset-pack";
@@ -115,6 +115,7 @@ const TSHIRT_MOCKUP: EditorMockupDefinition = {
 export const EDITOR_MOCKUPS: Record<EditorProduct, EditorMockupDefinition> = {
   "T-Shirt": TSHIRT_MOCKUP,
   Phone: PHONE_MOCKUP,
+  Bag: BAG_MOCKUP,
 };
 
 const PACKED_MOCKUPS = new Map<string, EditorMockupDefinition>();

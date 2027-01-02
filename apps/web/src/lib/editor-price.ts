@@ -6,6 +6,7 @@ import type { EditorProduct } from "./editor-product";
 export const EDITOR_BASE_PRICE_KS: Record<EditorProduct, number> = {
   "T-Shirt": 25000,
   Phone: 12000,
+  Bag: 16000,
 };
 
 export const EDITOR_GSM_PRICE_KS: Record<string, number> = {
@@ -36,7 +37,7 @@ export type EditorPriceInput = {
 export function calculateEditorPriceKs({ product, gsm, size }: EditorPriceInput): number | null {
   const base = EDITOR_BASE_PRICE_KS[product];
   if (base === undefined) return null;
-  if (product === "Phone") return base;
+  if (product === "Phone" || product === "Bag") return base;
   if (!gsm || !size) return null;
   const gsmDelta = EDITOR_GSM_PRICE_KS[gsm];
   const sizeDelta = EDITOR_SIZE_PRICE_KS[size];
