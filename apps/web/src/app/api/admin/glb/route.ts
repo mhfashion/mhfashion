@@ -16,7 +16,7 @@ function json(payload: unknown, status = 200) {
   return NextResponse.json(payload, { status, headers: NO_STORE });
 }
 
-function parseManifest(raw: string | null): { version: number; note?: string; models: GlbModelEntry[] } {
+function parseManifest(raw: string | null): { version: number; note?: string; models: GlbModelEntry[] } | null {
   if (!raw) return { version: 1, models: [] };
   try {
     const value = JSON.parse(raw) as Partial<{ version: number; note: string; models: GlbModelEntry[] }>;
@@ -26,7 +26,7 @@ function parseManifest(raw: string | null): { version: number; note?: string; mo
       models: Array.isArray(value.models) ? value.models : [],
     };
   } catch {
-    return { version: 1, models: [] };
+    return null;
   }
 }
 
@@ -69,6 +69,8 @@ export async function POST(request: Request) {
     url,
     fallback: `/glb/${glbModelKey({ brand: brand as GlbModelEntry["brand"], product: product as GlbModelEntry["product"], variant })}/model.glb`,
   };
+  const hadModel = Boolean(await buckets.public.head(key));
+  const manifestKey = "glb/manifest.json";
 
   try {
     await buckets.public.putObject(key, bytes, {
@@ -76,14 +78,18 @@ export async function POST(request: Request) {
       cacheControl: assetCacheControl(key),
       customMetadata: { uploadedBy: decision.via, originalName: file.name || "model.glb" },
     });
-    const manifestKey = "glb/manifest.json";
     const manifest = parseManifest(await buckets.public.get(manifestKey));
+    if (!manifest) {
+      if (!hadModel) await buckets.public.delete(key).catch(() => undefined);
+      return json({ error: "manifest_invalid", phase: "manifest_read", message: "The existing GLB manifest is invalid JSON; upload refused to protect the catalogue." }, 502);
+    }
     const models = manifest.models.filter((model) => glbModelKey(model) !== glbModelKey(entry));
     models.push(entry);
     models.sort((left, right) => glbModelKey(left).localeCompare(glbModelKey(right)));
     await buckets.public.put(manifestKey, JSON.stringify({ ...manifest, version: Math.max(1, manifest.version), models }, null, 2));
     return json({ key, url, manifestKey, model: entry });
   } catch (cause) {
+    if (!hadModel) await buckets.public.delete(key).catch(() => undefined);
     return json({ error: "write_failed", message: cause instanceof Error ? cause.message : String(cause) }, 502);
   }
 }

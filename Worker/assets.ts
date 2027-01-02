@@ -197,19 +197,25 @@ async function adminUpload(request: Request, env: AssetsEnv, deps: AssetsDeps | 
   }
 
   const body = checked.cleaned === undefined ? upload.data : new TextEncoder().encode(checked.cleaned);
-  await buckets.public.putObject(key, body, {
-    contentType: MIME_BY_TYPE[checked.type],
-    customMetadata: { sha256: await sha256Hex(upload.data), uploader: viewer.id },
-  });
-
   const metaKey = metaKeyForAssetKey(key);
-  if (metaKey && Object.keys(upload.meta).length) {
-    await buckets.public.put(metaKey, JSON.stringify(upload.meta, null, 2));
+  const hadKey = Boolean(await buckets.public.head(key));
+  const hadMeta = metaKey ? Boolean(await buckets.public.head(metaKey)) : false;
+  try {
+    await buckets.public.putObject(key, body, {
+      contentType: MIME_BY_TYPE[checked.type],
+      customMetadata: { sha256: await sha256Hex(upload.data), uploader: viewer.id },
+    });
+    if (metaKey && Object.keys(upload.meta).length) {
+      await buckets.public.put(metaKey, JSON.stringify(upload.meta, null, 2));
+    }
+    const kinds = kindsForAssetKeys(metaKey ? [key, metaKey] : [key]);
+    const summary = await rebuildAssetCatalogues(buckets, deps?.now?.() ?? new Date(), deps?.log ?? (() => {}), kinds);
+    return json(200, { key, metaKey, cleaned: checked.notes, rebuilt: summary.kinds.map((entry) => entry.kind) }, cors(env));
+  } catch (error) {
+    if (!hadMeta && metaKey) await buckets.public.delete(metaKey).catch(() => undefined);
+    if (!hadKey) await buckets.public.delete(key).catch(() => undefined);
+    return json(502, { error: "write_failed", phase: "asset_or_catalogue_rebuild", reason: error instanceof Error ? error.message : String(error) }, cors(env));
   }
-
-  const kinds = kindsForAssetKeys(metaKey ? [key, metaKey] : [key]);
-  const summary = await rebuildAssetCatalogues(buckets, deps?.now?.() ?? new Date(), deps?.log ?? (() => {}), kinds);
-  return json(200, { key, metaKey, cleaned: checked.notes, rebuilt: summary.kinds.map((entry) => entry.kind) }, cors(env));
 }
 
 /** `POST /api/admin/glb`: store the authored model under the shelf folder and update its JSON manifest. */
@@ -241,23 +247,31 @@ async function adminGlbUpload(request: Request, env: AssetsEnv, deps: AssetsDeps
     name: String(form.get("name") ?? file.name.replace(/\.glb$/i, "")),
     url: `/${key}`,
   };
-  await buckets.public.putObject(key, bytes, {
-    contentType: "model/gltf-binary",
-    customMetadata: { uploader: viewer.id, originalName: file.name || "model.glb" },
-  });
+  const hadModel = Boolean(await buckets.public.head(key));
   let manifest: { version: number; note?: string; models: GlbModelEntry[] } = { version: 1, models: [] };
   const old = await buckets.public.get("glb/manifest.json");
   if (old) {
     try {
       const parsed = JSON.parse(old) as Partial<typeof manifest>;
       manifest = { version: Number(parsed.version) || 1, ...(parsed.note ? { note: parsed.note } : {}), models: Array.isArray(parsed.models) ? parsed.models : [] };
-    } catch { /* replace a malformed manifest with a valid one */ }
+    } catch {
+      return json(502, { error: "manifest_invalid", phase: "manifest_read", reason: "existing glb/manifest.json is invalid JSON" }, cors(env));
+    }
   }
-  const models = manifest.models.filter((model) => glbModelKey(model) !== glbModelKey(entry));
-  models.push(entry);
-  models.sort((left, right) => glbModelKey(left).localeCompare(glbModelKey(right)));
-  await buckets.public.put("glb/manifest.json", JSON.stringify({ ...manifest, models }, null, 2));
-  return json(200, { key, manifestKey: "glb/manifest.json", model: entry }, cors(env));
+  try {
+    await buckets.public.putObject(key, bytes, {
+      contentType: "model/gltf-binary",
+      customMetadata: { uploader: viewer.id, originalName: file.name || "model.glb" },
+    });
+    const models = manifest.models.filter((model) => glbModelKey(model) !== glbModelKey(entry));
+    models.push(entry);
+    models.sort((left, right) => glbModelKey(left).localeCompare(glbModelKey(right)));
+    await buckets.public.put("glb/manifest.json", JSON.stringify({ ...manifest, models }, null, 2));
+    return json(200, { key, manifestKey: "glb/manifest.json", model: entry }, cors(env));
+  } catch (cause) {
+    if (!hadModel) await buckets.public.delete(key).catch(() => undefined);
+    return json(502, { error: "write_failed", phase: "model_or_manifest_write", reason: cause instanceof Error ? cause.message : String(cause) }, cors(env));
+  }
 }
 
 /** `GET /api/private/<key>`: the bytes of a private file, after the access check of Plan §12.2.6. */
@@ -296,7 +310,7 @@ export async function handleRequest(request: Request, env: AssetsEnv, deps?: Ass
       status: 204,
       headers: {
         ...cors(env),
-        "access-control-allow-methods": "GET, PUT, OPTIONS",
+        "access-control-allow-methods": "GET, PUT, POST, OPTIONS",
         "access-control-allow-headers": "authorization, content-type, if-none-match",
         "access-control-max-age": "86400",
       },

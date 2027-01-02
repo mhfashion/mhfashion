@@ -65,6 +65,8 @@ export async function POST(request: Request) {
     tags: [],
     uploadedBy: decision.via,
   };
+  const hadDesign = Boolean(await buckets.public.head(key));
+  const hadMeta = Boolean(await buckets.public.head(metaKey));
   try {
     await buckets.public.putObject(key, cleaned.svg, {
       contentType: "image/svg+xml",
@@ -84,8 +86,13 @@ export async function POST(request: Request) {
       item: item ?? null,
     }, { headers: NO_STORE });
   } catch (cause) {
+    // Never remove an older version while recovering a failed replacement. Only clean objects that this
+    // request created in an empty slot; the next scheduled catalogue rebuild can then report any issue.
+    if (!hadMeta) await buckets.public.delete(metaKey).catch(() => undefined);
+    if (!hadDesign) await buckets.public.delete(key).catch(() => undefined);
     return NextResponse.json({
       error: "write_failed",
+      phase: "r2_write_or_catalogue_rebuild",
       message: cause instanceof Error ? cause.message : String(cause),
     }, { status: 502, headers: NO_STORE });
   }

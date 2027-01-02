@@ -2,7 +2,7 @@
   // Plan §12.1 part 1 and §12.2.1: the asset service is its own Worker, and this is its whole
   // configuration. The site's own configuration stays in apps/web/wrangler.jsonc.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mh-fashion-assets",
+  "name": "mhfashionwk",
   "main": "Worker/assets.ts",
   "compatibility_date": "2025-04-01",
   "observability": {
