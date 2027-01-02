@@ -65,6 +65,16 @@ export function isSafeR2Segment(segment: string): boolean {
   return SEGMENT.test(segment) && !segment.includes("..") && !/[ .]$/.test(segment);
 }
 
+/** Stable folder slug for catalogue assets; unlike pack names, library slugs are lowercase and URL-safe. */
+export function r2Slug(value: string): string {
+  return value
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
 /** `iphone-6 Design 1` → `iphone-6%20Design%201`; a slash or `..` is refused outright. */
 export function r2EncodeSegment(segment: string): string {
   if (!isSafeR2Segment(segment)) throw new Error(`Unsafe R2 segment: ${segment}`);

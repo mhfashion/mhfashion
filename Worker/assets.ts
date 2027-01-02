@@ -24,6 +24,7 @@ import {
 import type { AssetBuckets } from "../apps/web/src/lib/asset-store";
 import { createR2AssetStore, type R2BucketLike } from "../apps/web/src/lib/asset-store-cloudflare";
 import { verifySupabaseUser, type SupabaseEnv } from "../apps/web/src/lib/asset-session";
+import { glbModelKey, glbSegment, isGlbBytes, isSafeModelVariant, type GlbModelEntry } from "../apps/web/src/lib/glb-models";
 
 export type AssetsEnv = SupabaseEnv & {
   MH_FASHION_ASSETS?: R2BucketLike;
@@ -211,6 +212,54 @@ async function adminUpload(request: Request, env: AssetsEnv, deps: AssetsDeps | 
   return json(200, { key, metaKey, cleaned: checked.notes, rebuilt: summary.kinds.map((entry) => entry.kind) }, cors(env));
 }
 
+/** `POST /api/admin/glb`: store the authored model under the shelf folder and update its JSON manifest. */
+async function adminGlbUpload(request: Request, env: AssetsEnv, deps: AssetsDeps | undefined, buckets: AssetBuckets): Promise<Response> {
+  const viewer = await viewerFor(request, env, deps);
+  if (!viewer) return json(401, { error: "sign_in_required" }, cors(env));
+  if (!canWriteAdmin(viewer)) return json(403, { error: "admin_only" }, cors(env));
+  if (!checkWorkerRateLimit(`admin:${viewer.id}`, WORKER_RATE_LIMITS.adminWrite, deps?.now?.().getTime() ?? Date.now())) {
+    return json(429, { error: "rate_limited", retryAfterSeconds: 60 }, cors(env));
+  }
+  const form = await request.formData();
+  const file = form.get("file");
+  const brand = String(form.get("brand") ?? "MH Fashion").trim();
+  const product = String(form.get("product") ?? "").trim();
+  const variant = String(form.get("variant") ?? "").trim();
+  if (!(file instanceof File)) return json(400, { error: "missing_file" }, cors(env));
+  if (!(brand === "MH Fashion" || brand === "Nyein") || !product || !isSafeModelVariant(variant)) {
+    return json(422, { error: "invalid_model", reason: "brand, product and lowercase dashed variant are required" }, cors(env));
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.byteLength > 50 * 1024 * 1024 || !isGlbBytes(bytes)) {
+    return json(422, { error: "invalid_glb", reason: "the upload must be a binary GLB under 50 MB" }, cors(env));
+  }
+  const key = `glb/${glbSegment(brand)}/${glbSegment(product)}/${variant}/model.glb`;
+  const entry: GlbModelEntry = {
+    brand: brand as GlbModelEntry["brand"],
+    product: product as GlbModelEntry["product"],
+    variant,
+    name: String(form.get("name") ?? file.name.replace(/\.glb$/i, "")),
+    url: `/${key}`,
+  };
+  await buckets.public.putObject(key, bytes, {
+    contentType: "model/gltf-binary",
+    customMetadata: { uploader: viewer.id, originalName: file.name || "model.glb" },
+  });
+  let manifest: { version: number; note?: string; models: GlbModelEntry[] } = { version: 1, models: [] };
+  const old = await buckets.public.get("glb/manifest.json");
+  if (old) {
+    try {
+      const parsed = JSON.parse(old) as Partial<typeof manifest>;
+      manifest = { version: Number(parsed.version) || 1, ...(parsed.note ? { note: parsed.note } : {}), models: Array.isArray(parsed.models) ? parsed.models : [] };
+    } catch { /* replace a malformed manifest with a valid one */ }
+  }
+  const models = manifest.models.filter((model) => glbModelKey(model) !== glbModelKey(entry));
+  models.push(entry);
+  models.sort((left, right) => glbModelKey(left).localeCompare(glbModelKey(right)));
+  await buckets.public.put("glb/manifest.json", JSON.stringify({ ...manifest, models }, null, 2));
+  return json(200, { key, manifestKey: "glb/manifest.json", model: entry }, cors(env));
+}
+
 /** `GET /api/private/<key>`: the bytes of a private file, after the access check of Plan §12.2.6. */
 async function privateFile(request: Request, env: AssetsEnv, deps: AssetsDeps | undefined, buckets: AssetBuckets, key: string): Promise<Response> {
   const viewer = await viewerFor(request, env, deps);
@@ -281,6 +330,7 @@ export async function handleRequest(request: Request, env: AssetsEnv, deps?: Ass
   }
 
   if (request.method === "PUT" && path === "/api/admin/assets") return adminUpload(request, env, deps, buckets);
+  if (request.method === "POST" && path === "/api/admin/glb") return adminGlbUpload(request, env, deps, buckets);
 
   return json(404, { error: "not_found", path }, cors(env));
 }

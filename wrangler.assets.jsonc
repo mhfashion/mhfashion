@@ -12,7 +12,7 @@
   // through this Worker after the access check.
   "r2_buckets": [
     { "binding": "MH_FASHION_ASSETS", "bucket_name": "mh-fashion-assets" },
-    { "binding": "MH_FASHION_PRIVATE", "bucket_name": "mh-fashion-private" }
+    { "binding": "MH_FASHION_PRIVATE", "bucket_name": "mh-fashion-assets" }
   ],
   // Plan §12.2.9: R2 event notifications on the public bucket send to this queue, and the Worker's
   // `queue` handler rebuilds only the kind a message names. The bucket-side rules are created in the

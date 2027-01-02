@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { adminGuardOptionsFromProcess, authorizeAdmin, unauthorizedResponse } from "@/lib/admin-api-guard";
 import { cleanSvg } from "@/lib/asset-file-type";
+import { writeAssetCatalogue } from "@/lib/asset-catalogue";
 import { assetCacheControl } from "@/lib/asset-store";
 import { resolveAssetBuckets } from "@/lib/asset-store-r2";
 import { RATE_LIMITS, enforceRateLimit } from "@/lib/rate-limit";
-import { R2_ASSET_BASE, isSafeR2Segment } from "@/lib/r2-assets";
+import { R2_ASSET_BASE, isSafeR2Segment, r2Slug } from "@/lib/r2-assets";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,9 @@ const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_SVG_BYTES = 2 * 1024 * 1024;
 
 /**
- * A design uploaded in the admin is written straight into the public bucket at
- * `designs/<Family>/<Name>.svg` — the folder the product page and the editor read from. The answer is
- * the public URL, which the admin stores as the design's artwork.
+ * A design uploaded in the admin is written straight into the public bucket at the canonical
+ * `designs/<slug>/design.svg` plus `meta.json`, then the private JSON catalogue is rebuilt. Consumers do
+ * not list R2 or guess keys; they read `/api/assets/designs`.
  *
  * `authorizeAdmin` runs before the body is read, so an anonymous caller never reaches the bucket.
  */
@@ -52,13 +53,36 @@ export async function POST(request: Request) {
   }
 
   const cleaned = cleanSvg(svg);
-  const key = `designs/${family}/${name}.svg`;
+  const slug = r2Slug(name);
+  if (!slug) return NextResponse.json({ error: "invalid_design", issues: ["The design name must contain letters or numbers."] }, { status: 422, headers: NO_STORE });
+  const key = `designs/${slug}/design.svg`;
+  const metaKey = `designs/${slug}/meta.json`;
+  const meta = {
+    slug,
+    name,
+    files: [key],
+    family,
+    tags: [],
+    uploadedBy: decision.via,
+  };
   try {
     await buckets.public.putObject(key, cleaned.svg, {
       contentType: "image/svg+xml",
       cacheControl: assetCacheControl(key),
       customMetadata: { uploadedBy: "admin" },
     });
+    await buckets.public.put(metaKey, JSON.stringify(meta, null, 2));
+    const catalogue = await writeAssetCatalogue(buckets.public, buckets.private, "designs");
+    const item = catalogue.catalogue.items.find((entry) => (entry as { slug?: string }).slug === slug);
+    return NextResponse.json({
+      key,
+      metaKey,
+      url: `${R2_ASSET_BASE}/${key.split("/").map(encodeURIComponent).join("/")}`,
+      size: new TextEncoder().encode(cleaned.svg).byteLength,
+      removed: cleaned.removed,
+      catalogueWritten: catalogue.written,
+      item: item ?? null,
+    }, { headers: NO_STORE });
   } catch (cause) {
     return NextResponse.json({
       error: "write_failed",
@@ -66,6 +90,4 @@ export async function POST(request: Request) {
     }, { status: 502, headers: NO_STORE });
   }
 
-  const url = `${R2_ASSET_BASE}/${key.split("/").map(encodeURIComponent).join("/")}`;
-  return NextResponse.json({ key, url, size: new TextEncoder().encode(cleaned.svg).byteLength, removed: cleaned.removed }, { headers: NO_STORE });
 }

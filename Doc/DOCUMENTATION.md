@@ -16,6 +16,16 @@ This file consolidates the website work log, code audit, Guide content maintenan
 <a id="work-log"></a>
 ## Website Work Log
 
+## 2027-01-02 — Admin Design and GLB uploads write directly to R2
+
+Owner requirement: an Admin upload must arrive in `mh-fashion-assets` immediately, and the Editor/Admin must consume assets through JSON rather than listing R2 objects in the browser.
+
+- Admin Design uploads now write `designs/<slug>/design.svg` and `designs/<slug>/meta.json` through the authenticated `/api/admin/designs` route. The route rebuilds `catalog/designs.json` in the private catalogue store, and returns the public SVG URL plus catalogue result.
+- Admin GLB uploads now write `glb/<brand>/<product>/<variant>/model.glb` through `/api/admin/glb`, update the matching entry in `glb/manifest.json`, and refresh the Admin model shelf without a client-side R2 listing. The drawer uses the existing product → variant selection before showing the direct R2 upload control.
+- The standalone `Worker/assets.ts` now exposes the same authenticated `POST /api/admin/glb` contract, validates the GLB magic bytes, writes the model and JSON manifest, and keeps the existing generic JSON-catalogue routes for other asset kinds.
+- `wrangler.assets.jsonc` now points both `MH_FASHION_ASSETS` and `MH_FASHION_PRIVATE` to the requested `mh-fashion-assets` bucket, matching the Next app binding configuration. No R2 credentials are exposed to the browser.
+- Remaining operational dependency: the authenticated Cloudflare connector/deployment credentials must be available when deploying the Worker/site; this source change does not itself prove a production deployment.
+
 ## 2026-12-13 — The mockup is the product's own files from R2
 
 Owner: the editor's mockup must be product-accurate, and the mockups are uploaded to R2, not `public/`.

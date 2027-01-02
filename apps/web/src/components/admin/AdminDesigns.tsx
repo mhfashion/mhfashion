@@ -68,10 +68,12 @@ export default function AdminDesigns() {
   const [issues, setIssues] = useState<string[]>([]);
   const [tagText, setTagText] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [glbUploading, setGlbUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const glbFileRef = useRef<HTMLInputElement | null>(null);
 
   const designs = useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -109,6 +111,38 @@ export default function AdminDesigns() {
       setIssues([cause instanceof Error ? cause.message : "That SVG could not be read."]);
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function uploadGlb(file: File | null) {
+    if (!file || !draft || !draft.glbProduct || !draft.glbVariant) {
+      setIssues(["Choose the GLB product and variant before uploading the model."]);
+      return;
+    }
+    setGlbUploading(true);
+    setIssues([]);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("brand", draft.glbBrand || "MH Fashion");
+      form.set("product", draft.glbProduct);
+      form.set("variant", draft.glbVariant);
+      form.set("name", file.name.replace(/\.glb$/i, ""));
+      const response = await fetch("/api/admin/glb", { method: "POST", body: form });
+      const payload = (await response.json().catch(() => ({}))) as { model?: GlbModelEntry; error?: string; message?: string };
+      if (!response.ok || !payload.model) {
+        setIssues([payload.message ?? payload.error ?? "The GLB could not be uploaded to R2."]);
+        return;
+      }
+      const entry = payload.model;
+      setBucketModels((current) => ({ ...(current ?? GLB_MODELS), [glbModelKey(entry)]: entry }));
+      setDraft((current) => current ? { ...current, glbModel: glbModelKey(entry) } : current);
+      setNotice(`Saved GLB to R2: ${glbModelKey(entry)}/model.glb`);
+    } catch {
+      setIssues(["The GLB upload could not be reached. Try again."]);
+    } finally {
+      setGlbUploading(false);
+      if (glbFileRef.current) glbFileRef.current.value = "";
     }
   }
 
@@ -486,6 +520,20 @@ export default function AdminDesigns() {
                     ? `/glb/${draft.glbModel}/model.glb`
                     : "A design cannot be posted until its model is chosen."}
                 </p>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <AdminButton compact variant="secondary" onClick={() => glbFileRef.current?.click()} disabled={glbUploading} data-design-glb-upload>
+                  <ImagePlus size={12} /> {glbUploading ? "Uploading GLB…" : "Upload GLB to R2"}
+                </AdminButton>
+                <input
+                  ref={glbFileRef}
+                  type="file"
+                  accept="model/gltf-binary,.glb"
+                  className="sr-only"
+                  aria-label="Model GLB file"
+                  onChange={(event) => void uploadGlb(event.target.files?.[0] ?? null)}
+                />
+                <span className="text-[9px] text-[#7b8794]">The upload updates <code>glb/manifest.json</code> automatically.</span>
               </div>
               {missingCuttingModels.length ? (
                 <p className="mt-1 text-[9px] font-semibold text-[#a2701e]" data-design-glb-missing>
